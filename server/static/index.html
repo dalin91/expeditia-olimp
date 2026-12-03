@@ -402,7 +402,8 @@ async function parentGate(){if(parentMode){location.hash='parinte';return}
   $('#pwOk',m).onclick=go;$('#pw',m).onkeydown=e=>{if(e.key==='Enter')go()};$('#pwNo',m).onclick=closeModal;setTimeout(()=>$('#pw',m).focus(),50)}
 function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=null;peek.clear()}
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
-async function renderParent(){if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
+async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
+  if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
   if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull())drawParent()},20000);drawParent()}
 function drawParent(){
   let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
