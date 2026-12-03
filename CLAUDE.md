@@ -9,9 +9,19 @@ Proiectul are trei părți:
 2. **Jocul „Expediția Olimp”** (`server/static/index.html`): aplicație web instalabilă pe iPhone (PWA, „Adaugă pe ecranul principal”). Hartă cu 14 planete, 26 de misiuni (fișele), 3 stații finale cu subiecte reale (NP 2026, olimpiada București 2026 etapa pe școală, etapa pe sectoare 2026).
 3. **Serverul** (`server/`): Python standard (fără dependențe), SQLite, rulează în Docker pe serverul de acasă (Raspberry Pi 5 / Linux), acces din LAN și prin Tailscale.
 
+## Plan de dezvoltare → `docs/PLAN.md`
+Toate schimbările viitoare sunt în [`docs/PLAN.md`](docs/PLAN.md) (versiunea de lucru a planului). Reguli pentru implementare:
+- Se lucrează **pe etape, în ordinea din secțiunea „Etape propuse”**. O etapă se încheie doar cu teste trecute (`scripts/verify_answers.sh`, `tests/test_server_e2e.py` pe o instanță de test) și cu actualizarea secțiunii „Stare” de mai jos.
+- **Jocul trebuie să se comporte exact ca acum** pentru Robert când se mută verificarea pe server (etapa 2): aceleași mesaje, aceleași stele, același flux.
+- Toate valorile de recompensă (cristale) și orele de notificare sunt **setări din zona de părinte**, nu constante în cod. Cristalele au un **jurnal** pe server (câștig/cheltuială + motiv), ca să se poată recalcula.
+- Motorul se separă de conținut (etapa 6): matematica devine primul pachet, engleza al doilea. Nu se construiește nimic pentru alte materii până nu se cere.
+- Totul rulează local (Pi 5: aplicația, ntfy existent, Piper; Dell Wyse: Whisper, opțional Ollama). API-ul Anthropic doar opțional, cu cheie în `.env`.
+- Înainte de etapa de engleză: **research-ul de conținut** (Cambridge A2 Key/B1/B2, programa clasei a V-a, manualul lui Robert, cărțile părintelui) este prioritatea numărul unu și se face împreună cu părintele.
+- Întrebările deschise sunt în „De decis la calculator”; nu le ghici, întreabă părintele.
+
 ## Reguli de joc (implementate, nu le schimba fără cerere)
 - 3 indicii pe problemă; fiecare indiciu scade o stea și face stelele probei **argintii** (aurii = fără ajutor).
-- După indiciul 3 sau dacă vede soluția înainte să termine → **problemă geamănă** (aceeași idee, alte numere, fără indicii). Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
+- După indiciul 3 sau dacă vede soluția înainte să termine → **problemă geamănă** (aceeași idee, alte numere, fără indicii). *(Etapa 2 din plan schimbă asta: soluția și geamăna devin pe fiecare punct a/b/c.)* Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
 - Soluția văzută DUPĂ ce a rezolvat totul nu e penalizată; la demonstrații soluția e necesară pentru autoevaluare.
 - Medalia **SOLO** = misiune fără niciun ajutor. Robo (AI) folosit → stele argintii.
 - Demonstrațiile („arătați că…”) sunt autoevaluate: Complet (3★), Aproape (2★), Ideea (1★), Nu (0★).
@@ -78,5 +88,6 @@ Verificat în sesiunea cloud:
 - Fără HTTPS (doar http://IP:8080) nu se înregistrează service worker-ul → fără copia offline; restul merge.
 
 ## Linkuri
-- Planul de pregătire (document Claude): https://claude.ai/artifact/SJEfGkBycznoHMkhmADFYn
+- Planul de pregătire la matematică (fișele, calendarul): https://claude.ai/artifact/SJEfGkBycznoHMkhmADFYn
+- Planul de dezvoltare a aplicației: `docs/PLAN.md` (copie de lucru a https://claude.ai/artifact/64Z8aWbv76d7AdNAMcutAy)
 - Versiunea veche a jocului (artifact Claude): https://claude.ai/artifact/4w5bg33MZq8PevGZ2UhXYH
