@@ -89,9 +89,15 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 7. Piper și pachetul de engleză (clasa a V-a și A2 Key).
 8. Whisper pe Dell Wyse pentru vorbit; opțional Ollama și Haiku.
 
+## Decizii din 3 decembrie (seara, pe Pi 5)
+
+- **Demonstrațiile (etapa 3): B + C + A.** (B) la fiecare demonstrație, un **pas de control** verificat automat de server (rezultatul-cheie din calcul sau o întrebare cu variante); corect → **1★ imediat**. (C) **poză cu foaia** făcută din aplicație, păstrată doar pe Pi (~60 de zile). (A) **părintele validează** restul stelelor (complet / jumătate / nimic) din zona Părinte, cu notificare. Autoevaluarea lui Robert rămâne doar ca propunere pentru părinte. Până la validare, misiunea apare „terminată, așteaptă confirmarea părintelui”, ca să poată merge mai departe. Pași de control de scris: 40 de puncte în probleme + 28 în gemene, verificați prin calcul.
+- **Pașii pe foaie** (mesaj repetat): ca la examen, se punctează și rezolvările parțiale; pe foaie se scriu toți pașii, nu doar rezultatul, ca să nu piardă puncte și să evite greșelile de neatenție. Apare la începutul misiunii, la fiecare demonstrație, deasupra soluțiilor („fiecare pas are punctele lui”) și în validarea părintelui (bifa „Lipsesc pași” → mesaj pentru Robert).
+- **ntfy propriu pe Pi 5** (instalat pe 3 decembrie): container `ntfy` (`/opt/docker/ntfy`, v2.38.3), LAN `http://ntfy.lab`, iPhone `https://pi5-1.tail813aa2.ts.net:8444` (iOS cere HTTPS; ntfy.sh primește doar semnalul „mesaj nou”). Acces doar cu cont: `alin` (admin), `robert` (citește `olimp-robert`), `olimp` (serverul jocului, scrie `olimp-*`, token), `kuma` (Uptime Kuma, scrie `alerte`, token). Subiecte: **`olimp-parinte`**, **`olimp-robert`**, `alerte`. Uptime Kuma a fost mutat de pe ntfy.sh pe ntfy.lab.
+
 ## De decis la calculator
 
-- Adresa ntfy și subiectul notificărilor.
+- ~~Adresa ntfy și subiectul notificărilor.~~ Decis: vezi „Decizii din 3 decembrie (seara)”.
 - Valorile exacte ale cristalelor și, după observație, câte minute valorează un cristal.
 - În ce zile din săptămână se așteaptă sesiunile.
 - Dacă se activează Haiku pentru ajutor la corectare.
