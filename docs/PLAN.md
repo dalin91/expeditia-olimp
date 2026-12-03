@@ -42,6 +42,8 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 - Exerciții: completare de goluri, variantă corectă, potrivire cuvânt–traducere, citire; compunerile și partea de vorbit le validează părintele.
 - Ascultare cu voce generată local (Piper); voci mai naturale plătite doar dacă va fi nevoie.
 
+**Manualele lui Robert** (Art Klett, clasa a V-a, curs normal și intensiv): harta materiei în [`docs/engleza/manuale.md`](engleza/manuale.md).
+
 **Primul pas: test de plasare (decis în apelul din 3 decembrie)**
 
 - Ordinea nivelurilor Cambridge: Starters, Movers, Flyers, A2 Key, B1 Preliminary, B2 First. Nu e sigur ce nivel a dat Robert, de aceea testul stabilește punctul de pornire.
