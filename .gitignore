@@ -6,3 +6,6 @@ tools/tmp/
 server/.env
 server/data/
 worksheets/tmp/
+content/content.full.json
+content/package-lock.json
+tests/.parity/

@@ -2,7 +2,7 @@ import sys, os, re, json
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); os.chdir(HERE)
 import data_a, data_b, data_c
 from meta import M, GRID_HINTS, BOSSES
-from twins import T as TW
+from twins import T as TW, TWMAP
 
 def esc(t): return t.replace('&','&amp;')
 def find_brace(s,i):
@@ -64,6 +64,41 @@ def part(p):
     if p['t']=='mc': p['o']=list(p['o'])
     return p
 
+
+# ---- etapa 2: soluția și geamăna pe fiecare punct (a, b, c) ----
+SPL=re.compile(r'(?:(?<=^)|(?<=[\s>(]))([a-e])\)\s')
+def unit_of(q):
+    m=re.match(r'^([a-e])\)',q.strip()); return m.group(1) if m else None
+def units(parts):
+    us=[unit_of(p['q']) for p in parts]
+    if any(u is None for u in us): return ['*']*len(us)   # fără puncte: toată problema e un singur punct
+    return us
+def split_sol(sol, us):
+    """Împarte soluția (LaTeX) pe puncte. Textul de dinainte de primul 'a)' e comun și se pune la fiecare punct,
+    cu excepția cazului în care lipsește chiar 'a)' (atunci textul de început ESTE punctul a)."""
+    if sol is None: return None
+    want=sorted(set(us))
+    if want==['*']: return {'*':sol}
+    ms=list(SPL.finditer(sol)); seg={}
+    pre=sol[:ms[0].start()].strip() if ms else sol.strip()
+    for i,m in enumerate(ms):
+        e=ms[i+1].start() if i+1<len(ms) else len(sol)
+        seg.setdefault(m.group(1),[]).append(sol[m.start():e].strip())
+    seg={k:'\n'.join(v) for k,v in seg.items()}
+    if pre and want[0] not in seg: seg[want[0]]=want[0]+') '+pre; pre=''
+    missing=[u for u in want if u not in seg]
+    if missing: raise SystemExit('soluția nu are punctele %s: %s'%(missing,sol[:80]))
+    return {u:((pre+'\n') if pre else '')+seg[u] for u in want}
+def twin_map(key, ous, tus):
+    oset=sorted(set(ous)); tset=sorted(set(tus))
+    if key in TWMAP:
+        mp=TWMAP[key]; assert sorted(mp)==oset and all(set(v)<=set(tset) for v in mp.values()), ('TWMAP greșit',key)
+        return mp
+    if oset==['*'] or tset==['*']: return {u:tset for u in oset}
+    bad=[u for u in oset if u not in tset]
+    if bad: raise SystemExit('geamăna %s nu are punctele %s; completează TWMAP'%(key,bad))
+    return {u:[u] for u in oset}
+
 PLANETS=[(1,'Puteris','Calcul cu puteri'),(2,'Cifronia','Ultima cifră'),(3,'Digitalia','Ecuații cu cifre'),(4,'Restopia','Împărțirea cu rest'),
 (5,'Orbis','Cerc, tabele, paritate'),(6,'Quadra','Pătrate și cuburi'),(7,'Mixtar','Antrenament de concurs'),(8,'Sumcifra','Suma cifrelor'),
 (9,'Șirion','Șiruri și vârste'),(10,'Metodia','Metode aritmetice'),(11,'Arena','Grile și stil București'),(12,'Divizia','Divizibilitate'),
@@ -80,9 +115,13 @@ for f in allf:
         d['probs']=[]
         for i,(st,sol) in enumerate(zip(f['probleme'],f['solutii']),1):
             hints,parts=M[(f['nr'],i)]
-            pr=dict(html=tex2html(st),hints=[tex2html(h) for h in hints],parts=[part(p) for p in parts],sol=tex2html(sol,nl_br=True))
+            us=units(parts)
+            pr=dict(html=tex2html(st),hints=[tex2html(h) for h in hints],parts=[dict(part(p),u=u) for p,u in zip(parts,us)],sol=tex2html(sol,nl_br=True),
+                    sols={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()})
             if (f['nr'],i) in TW:
-                ts,tp,tsol=TW[(f['nr'],i)]; pr['tw']=dict(html=tex2html(ts),parts=[part(p) for p in tp],sol=tex2html(tsol,nl_br=True))
+                ts,tp,tsol=TW[(f['nr'],i)]; tus=units(tp)
+                pr['tw']=dict(html=tex2html(ts),parts=[dict(part(p),u=u) for p,u in zip(tp,tus)],sol=tex2html(tsol,nl_br=True),
+                              sols={u:tex2html(x,nl_br=True) for u,x in split_sol(tsol,tus).items()},map=twin_map((f['nr'],i),us,tus))
             d['probs'].append(pr)
     fise[f['nr']]=d
 planets=[]
@@ -96,9 +135,12 @@ bosses=[]
 for b in BOSSES:
     bb=dict(id=b['id'],after=b['after'],nr=b['nr'],titlu=b['titlu'],sub=b['sub'],link=b['link'],probs=[])
     for i,(hints,parts) in enumerate(b['meta']):
-        pr=dict(hints=[tex2html(h) for h in hints],parts=[part(p) for p in parts])
-        if b['probleme']: pr['html']=tex2html(b['probleme'][i]); pr['sol']=tex2html(NPSOL[i].replace(r'\n','\n'),nl_br=True)
-        else: pr['html']=None; pr['sol']=None
+        us=units(parts)
+        pr=dict(hints=[tex2html(h) for h in hints],parts=[dict(part(p),u=u) for p,u in zip(parts,us)])
+        if b['probleme']:
+            sol=NPSOL[i].replace(r'\n','\n'); pr['html']=tex2html(b['probleme'][i]); pr['sol']=tex2html(sol,nl_br=True)
+            pr['sols']={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()}
+        else: pr['html']=None; pr['sol']=None; pr['sols']=None
         bb['probs'].append(pr)
     bosses.append(bb)
 content=dict(planets=planets,fise=fise,bosses=bosses)

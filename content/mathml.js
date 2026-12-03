@@ -18,4 +18,6 @@ const conv=s=>s.replace(re,(all,tag,cls,tex)=>{n++;tex=un(tex);if(cls==='md')ret
   return segs.map(([ty,x])=>{if(ty==='o')return '<span class="ovl">'+x.replace(/[a-z]/g,'<i>$&</i>')+'</span>';
     if(!x.trim())return x.length?' ':'';const ch=split(x);if(ch.length>1)sp++;return ch.map(y=>ml(y,false)).join('<wbr>')}).join('')});
 const walk=o=>{if(Array.isArray(o))return o.map(walk);if(o&&typeof o==='object'){const r={};for(const k in o)r[k]=walk(o[k]);return r}return typeof o==='string'?conv(o):o};
-const out=walk(c);const OUT=__dirname+'/../server/static/content.json';fs.writeFileSync(OUT,JSON.stringify(out));console.log('converted',n,'split',sp,'bytes',fs.statSync(OUT).size);
+const out=walk(c);const OUT=__dirname+'/content.full.json';
+// apoi split_content.py împarte în conținut public + răspunsuri private
+fs.writeFileSync(OUT,JSON.stringify(out));console.log('converted',n,'split',sp,'bytes',fs.statSync(OUT).size);

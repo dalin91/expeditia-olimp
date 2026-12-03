@@ -146,8 +146,8 @@ T = {
  [YN("a)","nu"), YN("b)","da"), ARR("b) Linia de sus (9 numere), apoi cea de jos","cols",r=2,c=9,mode="equal")],
  r"""Suma $171$. a) Impară. b) $19$ pe coloană: $(1,18),(2,17),\dots$"""),
 (22,2): (r"""Fie $N = 2\cdot 7^{2022}+7^{2023}$.
-\begin{enumerate}[a)]\item $N = k\cdot 7^{2022}$. Cât este $k$?\item Arătați că $N$ este pătrat perfect și sumă de două cuburi nenule.\end{enumerate}""",
- [N("a) k = ?",9), P("b)")], r"""a) $7^{2022}(2+7)$, $k = 9$. b) $(3\cdot 7^{1011})^2$; $9 = 8+1$ și $7^{2022} = (7^{674})^3$."""),
+\begin{enumerate}[a)]\item $N = k\cdot 7^{2022}$. Cât este $k$?\item Arătați că $N$ este pătrat perfect și sumă de două cuburi nenule.\item Arătați că $N$ se poate scrie ca sumă de trei pătrate perfecte nenule.\end{enumerate}""",
+ [N("a) k = ?",9), P("b)"), P("c) sumă de trei pătrate")], r"""a) $7^{2022}(2+7)$, $k = 9$. b) $(3\cdot 7^{1011})^2$; $9 = 8+1$ și $7^{2022} = (7^{674})^3$. c) $9 = 4+4+1$, deci $N = (2\cdot 7^{1011})^2+(2\cdot 7^{1011})^2+(7^{1011})^2$."""),
 (23,1): (r"""Câte numere de forma $\overline{5x2y}$ se divid cu $12$? Care este cel mai mare?""",
  [N("Câte?",10), N("Cel mai mare",5928)], r"""$4\mid\overline{2y}$: $y\in\{0,4,8\}$; $3\mid 7+x+y$. Sunt $10$ numere; cel mai mare $5928$."""),
 (23,2): (r"""\begin{enumerate}[a)]\item Aflați cel mai mic număr $\overline{2027ab}$ divizibil cu $36$.\item Arătați că $\overline{abcabc}$ se divide cu $1001$.\end{enumerate}""",
@@ -171,12 +171,22 @@ T = {
  [N("a) Restul",2), P("b)")], r"""a) $5$ dă restul $2$. b) Pătratele dau la $3$ doar resturile $0$ și $1$."""),
 (26,2): (r"""Arătați că suma pătratelor a trei numere impare consecutive nu este pătrat perfect. Ce rest dă această sumă la împărțirea cu $3$?""",
  [N("Restul",2), P("Demonstrația")], r"""$(n-2)^2+n^2+(n+2)^2 = 3n^2+8$, restul $2$ la $3$."""),
-(26,3): (r"""\begin{enumerate}[a)]\item Ce rest dă $2023$ la împărțirea cu $4$?\item Arătați că nu există $a, b$ naturale cu $a^2+b^2 = 2023$.\end{enumerate}""",
- [N("a) Restul",3), P("b)")], r"""a) $3$. b) $a^2+b^2$ dă la $4$ doar resturile $0, 1, 2$."""),
+(26,3): (r"""\begin{enumerate}[a)]\item Ce rest dă $2023$ la împărțirea cu $4$?\item Arătați că nu există $a, b$ naturale cu $a^2+b^2 = 2023$.\item Arătați că suma pătratelor a trei numere impare nu este pătrat perfect.\end{enumerate}""",
+ [N("a) Restul",3), P("b)"), P("c) nu e pătrat perfect")], r"""a) $3$. b) $a^2+b^2$ dă la $4$ doar resturile $0, 1, 2$. c) Pătratul unui număr impar dă restul $1$ la împărțirea cu $4$, deci suma dă restul $3$; un pătrat perfect dă doar resturile $0$ sau $1$."""),
 (28,1): (r"""Ion are $\dfrac{2}{3}$ din banii Mariei. După ce Maria îi dă lui Ion $15$ lei, au sume egale. Câți lei au avut?""",
  [N("Maria",90), N("Ion",60)], r"""Maria 3 părți, Ion 2 părți; o parte $= 30$ lei."""),
 (28,2): (r"""\begin{enumerate}[a)]\item Comparați $\dfrac{2026}{2025}$ și $\dfrac{2027}{2026}$.\item Aflați $n$ pentru care $\dfrac{n+7}{n+1}$ este număr natural.\end{enumerate}""",
  [CMP(r"a) $\frac{2026}{2025}$ ? $\frac{2027}{2026}$",">"), S("b) n",[0,1,2,5])], r"""a) $1+\frac{1}{2025} > 1+\frac{1}{2026}$. b) $n+1\mid 6$: $n\in\{0,1,2,5\}$."""),
 (28,3): (r"""Un drum: prima zi $\dfrac{1}{4}$ din el, a doua zi $\dfrac{1}{3}$ din rest, a treia zi ultimii $30$ km. Cât e drumul?""",
  [N("Km",60)], r"""Rest după prima zi $\frac34$; a doua zi $\frac14$; rămâne $\frac12 = 30$ km."""),
+}
+
+# Ce puncte din geamănă primește copilul când deschide un punct al problemei originale.
+# Implicit: aceeași literă; dacă problema sau geamăna nu au puncte (a, b, c), toată geamăna.
+# Aici sunt doar cazurile în care punctele nu corespund literă cu literă.
+TWMAP = {
+(1,3): {'a': ['a','c'], 'b': ['b']},
+(12,2): {'a': ['a','b'], 'b': ['c']},
+(22,2): {'a': ['a','b'], 'b': ['a','b'], 'c': ['a','c']},
+(26,3): {'a': ['a','b'], 'b': ['a','b'], 'c': ['c']},
 }

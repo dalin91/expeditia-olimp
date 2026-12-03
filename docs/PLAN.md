@@ -81,7 +81,7 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 ## Etape propuse
 
 1. Finalizarea instalării actuale pe Pi 5 (lista NEVERIFICAT din CLAUDE.md). **Făcut pe 3 decembrie**, cu excepția pașilor care țin de părinte (iPhone-ul real, Robo amânat); detalii în CLAUDE.md.
-2. Verificarea pe server + soluție și problemă geamănă pe puncte.
+2. Verificarea pe server + soluție și problemă geamănă pe puncte. **Implementată pe 3 decembrie pe ramura `etapa2`** (offline: răspunsul se păstrează și se verifică la revenire; grile cu răspuns după fiecare întrebare); se trece pe jocul real după ce o încearcă părintele.
 3. Validarea demonstrațiilor de către părinte + notificări ntfy.
 4. Cristale, jurnal, recompense, obiectivul săptămânal.
 5. Recapitulare și încălzire.

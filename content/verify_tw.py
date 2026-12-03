@@ -93,4 +93,8 @@ assert all(28*27**n==(3*3**n)**3+(3**n)**3 for n in range(8))
 assert all(17**(2*n+1)==(4*17**n)**2+(17**n)**2 for n in range(8)) and 3**2028==2*(2*3**1013)**2+(3**1013)**2
 assert all((3**(4*n+2)+1)%10==0 for n in range(30)) and (6**2026+9**2027)%5==0 and (7**2027+2025)%10==8
 assert all((2**(n+3)*5**n+2**n*5**(n+2))%33==0 for n in range(20)) and (5**2026+5**2025+5**2024)%31==0
+# punctele c) adăugate în etapa 2 la gemenele (22,2) și (26,3)
+assert 2*7**2022+7**2023==2*(2*7**1011)**2+(7**1011)**2
+assert all(x*x%4 in (0,1) for x in range(1000))
+assert not any(isqrt(a*a+b*b+c*c)**2==a*a+b*b+c*c for a in range(1,80,2) for b in range(1,80,2) for c in range(1,80,2))
 print('twins',len(T),'mismatch',bad)

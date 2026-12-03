@@ -21,7 +21,10 @@ Toate schimbările viitoare sunt în [`docs/PLAN.md`](docs/PLAN.md) (versiunea d
 
 ## Reguli de joc (implementate, nu le schimba fără cerere)
 - 3 indicii pe problemă; fiecare indiciu scade o stea și face stelele probei **argintii** (aurii = fără ajutor).
-- După indiciul 3 sau dacă vede soluția înainte să termine → **problemă geamănă** (aceeași idee, alte numere, fără indicii). *(Etapa 2 din plan schimbă asta: soluția și geamăna devin pe fiecare punct a/b/c.)* Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
+- **Soluția se deschide pe fiecare punct** (a, b, c; o problemă fără puncte are un singur buton „Soluția”). Dacă deschide soluția unui punct înainte să-l termine, doar părțile acelui punct nu mai primesc stele.
+- **Problema geamănă se dă doar pentru punctele deschise**: soluția unui punct nerezolvat → geamăna acelui punct; indiciul 3 → geamăna punctelor încă nerezolvate. Enunțul gemenei se vede întreg, dar se răspunde doar la punctele corespunzătoare (`TWMAP` în `content/twins.py` pentru gemenele ale căror puncte nu corespund literă cu literă). Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
+- **Verificarea e pe server**: telefonul trimite răspunsul, serverul spune corect/greșit cu aceleași mesaje ca înainte. Fără legătură, răspunsul se păstrează și se verifică singur când revine legătura.
+- **Grilele** dau rezultatul și explicația după fiecare întrebare („Verifică”); răspunsul nu se mai poate schimba după verificare.
 - Soluția văzută DUPĂ ce a rezolvat totul nu e penalizată; la demonstrații soluția e necesară pentru autoevaluare.
 - Medalia **SOLO** = misiune fără niciun ajutor. Robo (AI) folosit → stele argintii.
 - Demonstrațiile („arătați că…”) sunt autoevaluate: Complet (3★), Aproape (2★), Ideea (1★), Nu (0★).
@@ -37,18 +40,23 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   data_a.py data_b.py data_c.py   # fișele 1–28: enunțuri + soluții (LaTeX)
   meta.py          # indicii (3/problemă) + tipurile de răspuns verificabile + stațiile finale (BOSSES)
   twins.py         # 70 de probleme gemene
-  build_content.py → content.latex.json → mathml.js (MathML pre-randat) → server/static/content.json
+  build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
+  split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
   verify_a.py verify_bc.py verify_tw.py   # verifică PRIN CALCUL toate răspunsurile
 worksheets/        # build.py (LaTeX → PDF) + pdf/ (fișele gata de printat)
 scripts/           # build_content.sh, verify_answers.sh
-tests/             # test_server_e2e.py (Playwright) — DOAR pe o instanță de test cu DATA_DIR gol
+tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
+  test_server_e2e.py    # fluxul de bază (Playwright)
+  test_etapa2_e2e.py    # etapa 2: verificare pe server, soluție/geamănă pe puncte, offline, grile (cu aserțiuni)
+  test_check_parity.py  # verificarea din Python = vechea verificare din JS (legacy_check.js) pe ~8 700 de cazuri
 tools/             # make_icons.py (regenerează iconițele)
 legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în contul Claude); nu se mai folosește
 ```
 
 ## Fluxuri de lucru
-- **Modifici o problemă/indiciu/răspuns**: editezi `content/*.py` → `scripts/build_content.sh` → `scripts/verify_answers.sh` (adaugă verificarea noului răspuns în scriptul potrivit) → rebuild container.
+- **Modifici o problemă/indiciu/răspuns**: editezi `content/*.py` → `scripts/build_content.sh` (pe Pi nu există Node: pașii cu Node rulează automat în `node:22-alpine`) → `scripts/verify_answers.sh` (adaugă verificarea noului răspuns în scriptul potrivit) → `python3 tests/test_check_parity.py` → rebuild container. `split_content.py` oprește build-ul dacă vreun răspuns ar ajunge în `content.json`.
+- **Teste pe Pi** (fără Playwright instalat): pornești o instanță de test (`cd server && DATA_DIR=<dir gol> PORT=8099 python3 server.py`), apoi `docker run --rm --network host -v "$PWD:/w:ro" -e OLIMP_URL=http://127.0.0.1:8099/ mcr.microsoft.com/playwright/python:v1.49.1-noble sh -c 'pip install -q playwright==1.49.1; python /w/tests/test_etapa2_e2e.py'`.
 - **Regenerezi PDF-urile**: `cd worksheets && python3 build.py pdf data_a data_b data_c` (cere `pdflatex`, pachetele `enumitem`, `tabularx`, `fancyhdr`, `lmodern`).
 - **Rulezi local fără Docker**: `cd server && DATA_DIR=/tmp/olimp-test PORT=8099 python3 server.py`, apoi `OLIMP_URL=http://localhost:8099/ python3 tests/test_server_e2e.py` (cere `pip install playwright && playwright install chromium`).
 - **Formulele** sunt MathML pre-randat (nu există bibliotecă de matematică în pagină). Notația cu bară $\overline{abc}$ este randată ca `<span class="ovl">` (MathML-ul nu o întindea corect). Formulele inline lungi sunt tăiate la = / + / · ca să încapă pe telefon.
@@ -65,6 +73,12 @@ legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în co
 | POST | /api/password | părinte | {old, new} |
 | GET | /api/export | părinte | copie JSON |
 | POST | /api/robo | — | {key, pi, h, q}; promptul se construiește pe server din robo.json; limită/oră |
+| POST | /api/check | — | {key, pi, sc:'o'/'t', j, val} → {ok, msg}; singura sursă de „corect” (tabela `checks`) |
+| POST | /api/solution | — | {key, pi, sc, u, us?} → {html, answers}; soluția unui punct (sau a punctelor gemenei) + răspunsurile corecte ale lui |
+| POST | /api/twin | — | {key, pi} → {html, parts, map}; geamăna fără răspunsuri |
+| POST | /api/grid | — | {key, i, k} → {ok, k, a, why}; definitiv după prima verificare |
+| POST | /api/reset-mission | părinte | {key}; golește evidența unei misiuni (folosit la „Resetează grila”) |
+`GET /api/state` întoarce și `cv` (versiunea lui answers.json; telefonul își golește copia locală de soluții/gemene când se schimbă). La `PUT /api/progress` serverul **înlocuiește** orice `ok` cu ce a verificat el (`sanitize_progress`). Tabela `events` e jurnalul de verificări / soluții / gemene deschise (`parent=1` când e părintele) — baza pentru cristale (etapa 4) și recapitulare (etapa 5). Migrarea `migrate_v2` (o singură dată, flag `migrated_v2` în kv) preia „corect”-urile din progresul vechi.
 Parola: PBKDF2-SHA256 200k. Sesiuni de părinte: 12 h. Date: volumul Docker `olimp-data` → `/data/olimp.db`, backup zilnic în `/data/backups` (30 de zile).
 CLI: `python server.py reset-password` | `python server.py backup`.
 
@@ -89,6 +103,16 @@ Rămas (ține de părinte):
 - Pe iPhone-ul real: aplicația Tailscale conectată → Safari → Adaugă pe ecranul principal; verificat că progresul apare în zona Părinte de pe laptop.
 - Robo: amânat de părinte (fără `ANTHROPIC_API_KEY`). Când se activează: `server/.env`, apoi `docker compose up -d` și în log trebuie să apară „Robo: activat”.
 - Backup: volumul `server_olimp-data` nu e inclus în Backrest (`pi-config` → QNAP); aplicația face doar backup zilnic local în `/data/backups`.
+
+## Etapa 2 (ramura `etapa2`, 3 dec 2026) — verificarea pe server, soluție și geamănă pe puncte
+Decizii ale părintelui: (1) offline răspunsul se păstrează și se verifică la revenirea legăturii; (2) demonstrațiile rămân autoevaluate până la etapa 3; (3) grilele dau răspunsul după fiecare întrebare.
+Verificat pe Pi 5:
+- `scripts/verify_answers.sh` → ALL OK (cu cele 2 puncte c) noi la gemenele (22,2) și (26,3), verificate prin calcul);
+- `tests/test_check_parity.py` → 248 de puncte, 8 755 de cazuri, 0 diferențe între verificarea nouă (Python) și cea veche (JS);
+- `tests/test_etapa2_e2e.py` → toate aserțiunile trec; `tests/test_server_e2e.py` → fără erori;
+- migrarea `migrate_v2` testată pe progres în formatul vechi (idempotentă); baza reală nu avea încă progres;
+- vizual pe lățime de telefon (390 px): fără depășire; părintele vede soluțiile fără să schimbe starea copilului.
+Rămas: părintele încearcă versiunea pe copia de test (`http://192.168.0.100:8081`, container `olimp-etapa2-test`, volum separat), apoi merge în `main` și rebuild pe jocul real.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
