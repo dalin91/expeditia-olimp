@@ -6,6 +6,7 @@ os.environ["NTFY_URL"], os.environ["NTFY_TOKEN"] = "http://127.0.0.1:9", "test"
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server"))
 import server as S
 S.init_db(); S.load_answers(); S.load_public(); S.load_placement()
+EN_PUBLIC = S.PUBLIC_EN; S.PUBLIC_EN = {}   # întâi: fără traseul de engleză (doar testul de plasare)
 SENT = []
 S.ntfy = lambda topic, title, msg, **kw: SENT.append((topic, title, msg))
 fails = []
@@ -45,6 +46,13 @@ st = S.week_status(D("2026-12-14 18:31"))
 ok(st["engleza"]["target"] == 0, "după test, engleza nu mai e cerută până există traseul")
 t, b = S.reminder_text(0, st)
 ok("engleză" not in b and "2 misiuni de matematică" in b, "luni următoare: doar matematica — " + b)
+# cu traseul de engleză: ținta e 2 misiuni de engleză, iar o misiune de engleză terminată se numără la engleză
+S.PUBLIC_EN = EN_PUBLIC
+ev("mission_done", "e1", D("2026-12-15 17:00"))
+st = S.week_status(D("2026-12-17 18:31"))
+ok(st["engleza"]["ready"] and st["engleza"]["target"] == 2 and st["engleza"]["done"] == 1 and st["mate"]["done"] == 0, "cu traseul de engleză: 1 din 2 misiuni de engleză, matematica separat")
+t, b = S.reminder_text(3, st)
+ok("1 din 2 la engleză" in b and "1 misiune de engleză" in b, "mementoul de joi numără misiunile de engleză — " + b)
 # bucla: trimite o singură dată pe slot, alertă pentru părinte sâmbătă dacă nu e atinsă ținta
 real_now = datetime.datetime
 class FakeDT(datetime.datetime):

@@ -58,6 +58,10 @@ def init_db():
         con.execute("CREATE TABLE IF NOT EXISTS proofs (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
                     "PRIMARY KEY (key, pi, sc, j))")
+        try:
+            con.execute("ALTER TABLE proofs ADD COLUMN text TEXT")      # etapa 7: compunerile de engleză
+        except sqlite3.OperationalError:
+            pass
         con.execute("CREATE TABLE IF NOT EXISTS placement (id TEXT PRIMARY KEY, created INTEGER NOT NULL, updated INTEGER NOT NULL, data TEXT NOT NULL)")
         # etapa 4: cristalele CHELTUITE / corecțiile părintelui (cele câștigate se calculează din jurnal, vezi crystals())
         con.execute("CREATE TABLE IF NOT EXISTS crystal_spend (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, amount REAL NOT NULL, reason TEXT NOT NULL)")
@@ -187,6 +191,9 @@ def load_answers():
     p = APP / "answers.json"
     raw = p.read_bytes() if p.exists() else b"{}"
     ANSWERS = json.loads(raw)
+    pe = APP / "english_answers.json"          # traseul de engleză (cheile e1, e2, …)
+    if pe.exists():
+        raw_en = pe.read_bytes(); ANSWERS.update(json.loads(raw_en)); raw += raw_en
     CONTENT_VERSION = hashlib.md5(raw).hexdigest()[:12]   # telefonul își golește copia de soluții/gemene când se schimbă
 
 def nums(s):
@@ -261,9 +268,26 @@ def check_part(part, raw):
         return False, "O pereche nu verifică." if any(x not in want for x in u) else "Mai sunt perechi."
     if t in ("yn", "cmp", "mc"):
         return (True, "") if raw == part["v"] else (False, "Nu e varianta corectă. Gândește-te din nou.")
+    if t == "txt":      # engleză: fără diferență de majuscule, spații în plus sau punct final
+        return (True, "") if en_norm(raw) in [en_norm(x) for x in part["v"]] else (False, "Nu încă. Mai citește o dată regula de sus.")
+    if t == "fix":      # engleză, „corectează propoziția”: EXACT (majuscule, apostrof, punctuație)
+        r = en_ws(raw)
+        if r in [en_ws(x) for x in part["v"]]:
+            return True, ""
+        if r.lower() in [en_ws(x).lower() for x in part["v"]]:
+            return False, "Aproape! Verifică literele mari."
+        if en_norm(raw) in [en_norm(x) for x in part["v"]]:
+            return False, "Aproape! Verifică apostroful și punctuația."
+        return False, "Mai sunt greșeli în propoziție. Citește-o cuvânt cu cuvânt."
     if t == "arr":
         return check_arr(part, nums(raw))
     return False, ""
+
+def en_ws(x):
+    return re.sub(r"\s+", " ", str(x).replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')).strip()
+
+def en_norm(x):
+    return re.sub(r"[\s.!?,]+$", "", en_ws(x).lower()).strip().strip('"')
 
 def answer_text(part):
     t = part["t"]
@@ -271,13 +295,14 @@ def answer_text(part):
         return ", ".join(map(str, part["v"]))
     if t == "pairs":
         return ", ".join("(" + ", ".join(map(str, x)) + ")" for x in part["v"])
-    if t == "str":
+    if t in ("str", "txt", "fix"):
         return part["v"][0]
     if t == "arr":
         return "vezi soluția"
     return str(part.get("v", ""))
 
-AUTO_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "arr")
+AUTO_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "arr", "txt", "fix")
+VALIDATED = ("proof", "write")   # le notează părintele
 
 def find_prob(key, pi):
     a = ANSWERS.get(key) or {}
@@ -304,8 +329,12 @@ def log_event(con, kind, key=None, pi=None, sc=None, j=None, u=None, val=None, o
                 (int(time.time()), kind, key, pi, sc, j, u, None if val is None else str(val)[:200], ok, 1 if parent else 0))
 
 def record_check(key, pi, sc, j, val, ok, parent=False):
+    """Răspunsurile părintelui (cu parola) se notează doar în jurnal: nu devin progresul copilului."""
     now = int(time.time())
     with LOCK, db() as con:
+        if parent:
+            log_event(con, "check", key, pi, sc, j, val=val, ok=1 if ok else 0, parent=True)
+            return
         con.execute("INSERT INTO checks (key, pi, sc, j, ok, tries, val, ts) VALUES (?,?,?,?,?,1,?,?) "
                     "ON CONFLICT(key, pi, sc, j) DO UPDATE SET ok = MAX(ok, excluded.ok), tries = tries + 1, val = excluded.val, ts = excluded.ts",
                     (key, pi, sc, j, 1 if ok else 0, str(val)[:200], now))
@@ -326,6 +355,16 @@ def sanitize_progress(prog):
     with db() as con:
         for key, pi, sc, j, self_, grade, miss, sub, gr in con.execute("SELECT key, pi, sc, j, self, grade, miss, submitted, graded FROM proofs"):
             pf[(key, pi, sc, j)] = (self_, grade, miss, sub, gr)
+    # ce a verificat serverul apare în progres chiar dacă telefonul nu l-a trimis încă (alt dispozitiv, verificare din coadă)
+    for (key, pi, sc, j), (ok, val) in ver.items():
+        if not ok or sc not in ("o", "t") or key not in ANSWERS or "grid" in ANSWERS[key]:
+            continue
+        mk = m.setdefault(key, {"p": {}, "done": False, "t": 0, "stars": 0})
+        p = mk.setdefault("p", {}).setdefault(str(pi), {"h": 0, "ai": 0, "sol": False, "parts": {}})
+        if sc == "t" and not isinstance(p.get("tw"), dict):
+            continue
+        parts = p.setdefault("parts", {}) if sc == "o" else p["tw"].setdefault("parts", {})
+        parts.setdefault(str(j), {"ok": True, "tries": 1, "gave": False, "self": None, "val": val or ""})
     def fix_proof(st, key, pi, sc, j):
         c = st.get("c") if isinstance(st.get("c"), dict) else {}
         c["ok"] = bool(ver.get((key, pi, sc + "c", j), (0,))[0]); st["c"] = c
@@ -395,12 +434,19 @@ def migrate_v2():
 
 # ---------------- notificări ntfy și etichete (etapa 3) ----------------
 PUBLIC = {}
+PUBLIC_EN = {}
 def load_public():
-    global PUBLIC
+    global PUBLIC, PUBLIC_EN
     p = STATIC / "content.json"
     PUBLIC = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    pe = STATIC / "english.json"
+    PUBLIC_EN = json.loads(pe.read_text(encoding="utf-8")) if pe.exists() else {}
 
 def mission_label(key):
+    if key.startswith("e"):
+        for m in PUBLIC_EN.get("missions") or []:
+            if f"e{m['nr']}" == key:
+                return f"Engleză {m['nr']} · {m['tema']}"
     if key.startswith("f"):
         f = (PUBLIC.get("fise") or {}).get(key[1:]) or {}
         return f"Misiunea {key[1:]} · {f.get('tema', '')}".strip(" ·")
@@ -410,6 +456,12 @@ def mission_label(key):
     return key
 
 def part_label(key, pi, sc, j):
+    if key.startswith("e"):
+        try:
+            sec = next(m for m in PUBLIC_EN["missions"] if f"e{m['nr']}" == key)["probs"][pi]
+            return sec["title"], re.sub(r"<[^>]+>", "", sec["parts"][j]["q"])
+        except Exception:
+            return f"Secțiunea {pi + 1}", ""
     boss = key.startswith("s-")
     try:
         parts = find_prob(key, pi)["parts"] if sc == "o" else find_prob(key, pi)["tw"]["parts"]
@@ -464,10 +516,10 @@ def proof_list(include_graded_days=7):
     cut = int(time.time()) - include_graded_days * 86400
     out = []
     with db() as con:
-        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded FROM proofs "
+        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded, text FROM proofs "
                            "WHERE grade IS NULL OR graded >= ? ORDER BY grade IS NOT NULL, submitted", (cut,)).fetchall()
         ctl = {(k, pi, sc, j): (ok, tries) for k, pi, sc, j, ok, tries in con.execute("SELECT key, pi, sc, j, ok, tries FROM checks WHERE sc IN ('oc','tc')")}
-    for key, pi, sc, j, photo, self_, grade, miss, sub, gr in rows:
+    for key, pi, sc, j, photo, self_, grade, miss, sub, gr, text in rows:
         try:
             pr = find_prob(key, pi); src = pr if sc == "o" else pr["tw"]; part = src["parts"][j]
         except Exception:
@@ -479,7 +531,8 @@ def proof_list(include_graded_days=7):
                     "q": part.get("q") or q, "ctlQ": (part.get("c") or {}).get("q"), "ctlOk": bool(c[0]), "ctlTries": c[1],
                     "ctlAns": answer_text(part["c"]) if part.get("c") else None,
                     "self": self_, "grade": grade, "miss": bool(miss), "submitted": sub, "graded": gr, "photo": bool(photo),
-                    "sol": sols.get(part.get("u", "*")) or None, "twinHtml": pr["tw"]["html"] if sc == "t" else None})
+                    "sol": sols.get(part.get("u", "*")) or None, "twinHtml": pr["tw"]["html"] if sc == "t" else None,
+                    "kind": part["t"], "text": text, "words": len(re.findall(r"[A-Za-z']+", text or "")), "check": part.get("check")})
     return out
 
 # ---------------- test de plasare la engleză ----------------
@@ -572,10 +625,12 @@ def pl_summary(att):
 # Cristalele CÂȘTIGATE nu se stochează: se calculează din jurnalul de pe server (verificări, indicii, soluții, gemene,
 # note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
 # Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
-DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0}
+DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
+                 "en_ok": 0.25, "en_write3": 1.0, "en_write2": 0.5}
 RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
-            "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat"}
+            "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat",
+            "en_ok": "engleză: răspuns corect (înainte de răspunsuri)", "en_write3": "engleză: compunere foarte bună", "en_write2": "engleză: compunere bună, cu de lucru"}
 DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 150, "until": "2027-03-06"}
 
 def crystal_settings():
@@ -623,6 +678,10 @@ def crystals():
         if part["t"] not in AUTO_TYPES:
             continue
         where = f"{lbl} · {part_label(key, pi, sc, j)[0]}"
+        if key.startswith("e"):
+            if not after_sol:
+                earned.append((ts, rules["en_ok"], "engleza", f"{where}: răspuns corect"))
+            continue
         if sc == "t":
             earned.append((ts, rules["twin"], "mate", f"{where}: {RULE_TXT['twin']}"))
             continue
@@ -631,9 +690,10 @@ def crystals():
         r = "ok_help" if was_helped else "ok"
         earned.append((ts, rules[r], "mate", f"{where}: {RULE_TXT[r]}"))
     for key, pi, sc, j, grade, graded in proofs:
-        r = {3: "proof3", 2: "proof2"}.get(grade)
+        en = key.startswith("e")
+        r = ({3: "en_write3", 2: "en_write2"} if en else {3: "proof3", 2: "proof2"}).get(grade)
         if r:
-            earned.append((graded or 0, rules[r], "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}"))
+            earned.append((graded or 0, rules[r], "engleza" if en else "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}"))
     done = sorted(json.loads(d[0]).get("finishedAt") or json.loads(d[0]).get("updated", 0) // 1000 for d in pls if json.loads(d[0]).get("finished"))
     if done:
         earned.append((int(done[0]), rules["placement"], "engleza", RULE_TXT["placement"]))
@@ -676,11 +736,15 @@ def week_status(now=None):
     start, end = week_bounds(now)
     t0, t1 = int(start.timestamp()), int(end.timestamp())
     with db() as con:
-        mate = [r[0] for r in con.execute("SELECT key FROM events WHERE kind='mission_done' AND parent=0 AND ts>=? AND ts<?", (t0, t1))]
+        done_keys = [r[0] for r in con.execute("SELECT key FROM events WHERE kind='mission_done' AND parent=0 AND ts>=? AND ts<?", (t0, t1))]
+        mate = [k for k in done_keys if not k.startswith("e")]
+        eng_missions = [k for k in done_keys if k.startswith("e")]
         pls = [json.loads(r[0]) for r in con.execute("SELECT data FROM placement")]
     eng_done = [a for a in pls if a.get("finished") and t0 <= int(a.get("finishedAt") or a.get("updated", 0) // 1000) < t1]
     placement_ever = any(a.get("finished") for a in pls)
-    english_ready = False          # devine True când există traseul de engleză (etapa 7)
+    english_ready = bool(PUBLIC_EN.get("missions"))      # traseul de engleză există (etapa 7)
+    if english_ready:
+        eng_done = eng_missions
     eng_target = w["engleza"] if english_ready else (0 if placement_ever and not eng_done else 1)
     c = crystals()
     week_cry = round(sum(x["delta"] for x in c["journal"] if x["delta"] > 0 and t0 <= x["ts"] < t1), 2)
@@ -692,7 +756,8 @@ def week_status(now=None):
         until, weeks_left = None, None
     need = max(0.0, g["crystals"] - c["balance"])
     return {"start": start.strftime("%Y-%m-%d"), "mate": {"done": len(mate), "target": w["mate"], "missions": [mission_label(k) for k in mate]},
-            "engleza": {"done": len(eng_done), "target": eng_target, "ready": english_ready, "placementDone": placement_ever},
+            "engleza": {"done": len(eng_done), "target": eng_target, "ready": english_ready, "placementDone": placement_ever,
+                        "missions": [mission_label(k) for k in eng_missions] if english_ready else []},
             "crystalsWeek": week_cry, "balance": c["balance"], "goal": g, "need": round(need, 2), "weeksLeft": weeks_left,
             "pace": round(need / weeks_left, 1) if weeks_left else None, "daysLeft": (end - now).days + (1 if (end - now).seconds else 0),
             "pause": w["pause"], "settings": w}
@@ -707,7 +772,7 @@ def reminder_text(slot, st):
     left_m, left_e = max(0, m["target"] - m["done"]), max(0, e["target"] - e["done"])
     todo = []
     if left_m: todo.append(f"{left_m} {'misiune' if left_m == 1 else 'misiuni'} de matematică")
-    if left_e: todo.append("testul de engleză" if not e["ready"] else f"{left_e} {'ședință' if left_e == 1 else 'ședințe'} de engleză")
+    if left_e: todo.append("testul de engleză" if not e["ready"] else f"{left_e} {'misiune' if left_e == 1 else 'misiuni'} de engleză")
     goal_line = (f"💎 {ro(st['balance'])} din {ro(g['crystals'])} pentru {g['label']}"
                  + (f"; ca să ajungi la timp, cam {ro(st['pace'])} pe săptămână" if st["pace"] and st["need"] > 0 else "")
                  + ("; obiectivul e atins!" if st["need"] <= 0 else "") + ".")
@@ -834,6 +899,7 @@ class H(BaseHTTPRequestHandler):
             auth, _ = kv_get("auth")
             settings, _ = kv_get("settings", {"name": "", "unlockAll": False})
             progress, upd = kv_get("progress", {"m": {}})
+            progress = sanitize_progress(progress)
             return self.send(200, {"setup": bool(auth), "hasName": bool(settings.get("name")), "settings": settings,
                                    "progress": progress, "updatedAt": upd, "robo": bool(API_KEY), "cv": CONTENT_VERSION},
                              extra={"Cache-Control": "no-store"})
@@ -1069,7 +1135,7 @@ class H(BaseHTTPRequestHandler):
             try:
                 key, pi, sc, j = str(b.get("key", "")), b.get("pi"), str(b.get("sc", "o")), b.get("j")
                 part = find_part(key, pi, sc, j)
-                if part["t"] != "proof" or sc not in ("o", "t"):
+                if part["t"] not in VALIDATED or sc not in ("o", "t"):
                     raise ValueError
                 self_ = int(b.get("self")) if b.get("self") is not None else None
                 if self_ is not None and not 0 <= self_ <= 3:
@@ -1094,13 +1160,17 @@ class H(BaseHTTPRequestHandler):
                 name = f"{re.sub(r'[^a-z0-9-]', '', key)}_{pi}_{sc}_{j}_{int(time.time())}.jpg"
                 (DATA / "photos" / name).write_bytes(data)
             now = int(time.time())
+            text = str(b.get("text") or "")[:6000] or None
+            if part["t"] == "write" and not (text and text.strip()):
+                return self.send(400, {"error": "Scrie compunerea înainte s-o trimiți."})
             with LOCK, db() as con:
-                con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted, graded) VALUES (?,?,?,?,?,?,NULL,0,?,NULL) "
-                            "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted",
-                            (key, pi, sc, j, name, self_, now))
+                con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted, graded, text) VALUES (?,?,?,?,?,?,NULL,0,?,NULL,?) "
+                            "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted, text = COALESCE(excluded.text, text)",
+                            (key, pi, sc, j, name, self_, now, text))
                 log_event(con, "proof_submit", key, pi, sc, j, val=self_, parent=valid_session(self.token()))
             lbl, q = part_label(key, pi, sc, j)
-            ntfy(NTFY_PARENT, "Demonstrație de validat", f"{mission_label(key)} · {lbl}" + ("" if name else " (fără poză)"),
+            ntfy(NTFY_PARENT, "Compunere de notat" if part["t"] == "write" else "Demonstrație de validat",
+                 f"{mission_label(key)} · {lbl}" + ("" if name or part["t"] == "write" else " (fără poză)"),
                  click=(APP_URL + "#parinte") if APP_URL else None, tags=["pencil"])
             return self.send(200, {"ok": True, "photo": bool(name)})
         if p == "/api/grade":
@@ -1124,8 +1194,12 @@ class H(BaseHTTPRequestHandler):
             stars = grade if grade else (1 if ctl_ok and ctl_ok[0] else 0)
             lbl, q = part_label(key, pi, sc, j)
             verdict = {3: "complet", 2: "jumătate", 0: "nu e încă bună"}[grade]
+            if key.startswith("e"):
+                verdict = {3: "foarte bună", 2: "bună, cu de lucru", 0: "de refăcut"}[grade]
             msg = f"{mission_label(key)} · {lbl}: {verdict} · {'★' * stars or 'fără stele'}"
-            if miss:
+            if miss and key.startswith("e"):
+                msg += "\nIdeile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți."
+            elif miss:
                 msg += "\nRezultatul e bun, dar pe foaie lipsesc pași. La concurs ai fi pierdut puncte, așa că data viitoare scrie fiecare pas."
             ntfy(NTFY_CHILD, "Părintele a verificat demonstrația", msg, click=APP_URL or None, tags=["star"])
             prog, _ = kv_get("progress", {"m": {}})

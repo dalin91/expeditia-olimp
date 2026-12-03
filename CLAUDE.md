@@ -47,6 +47,7 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
+  english_b1.py    # traseul de engleză B1→B2 (misiuni originale) → build_english.py → server/static/english.json + server/english_answers.json
   placement_en.py  # SURSA testului de engleză (50 de itemi originali, Movers→B2 First, scrieri, grile)
   build_placement.py → validează și scrie server/placement_en.json
   verify_a.py verify_bc.py verify_tw.py verify_controls.py   # verifică PRIN CALCUL toate răspunsurile și pașii de control
@@ -59,6 +60,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_etapa3_e2e.py    # etapa 3: pas de control, poză, validare, notificări (server ntfy fals pe :8097)
   test_etapa4_e2e.py    # etapa 4: cristale (sume exacte, reguli, recompense, obiectiv)
   test_week.py          # etapa 4: săptămâna și mementourile (fără browser)
+  test_engleza_e2e.py   # etapa 7: traseul de engleză
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -155,6 +157,15 @@ Decizia părintelui: munca pe ~3 luni (2 sesiuni/săptămână la matematică + 
 - API: `GET /api/crystals` (sold, obiectiv, reguli, jurnal; fără parolă doar ultimele 60 de rânduri), `POST /api/crystals/spend` {amount, reason} (negativ = corecție în plus), `/api/crystals/undo` {id}, `/api/crystals/settings` {rules, goal} — toate trei cu parola de părinte.
 - Robert vede soldul sus (💎) și, la apăsare, obiectivul și jurnalul. Părintele: cardul „Cristale” din zona Părinte.
 **Săptămâna (luni–duminică) și mementourile** (decizia părintelui): ținta implicită 2 misiuni de matematică + 2 ședințe de engleză; ședință de matematică = misiune terminată (eveniment `mission_done`), la engleză — până există traseul — testul de plasare. Mementouri pentru Robert (`olimp-robert`) **luni 18:30, joi 18:30, sâmbătă 10:00**, adaptate la ce a făcut, ce mai are, câte zile și ritmul de cristale necesar până la obiectiv (`reminder_text`); sâmbătă, dacă ținta nu e atinsă, alertă și pentru părinte. Bucla `week_loop` verifică în fiecare minut; ce s-a trimis e în kv `reminders_sent` (un restart nu dublează). Mod pauză și orele: zona Părinte → „Săptămâna și mementourile” (`GET /api/week`, `POST /api/week/settings`, `POST /api/week/test` = probă trimisă părintelui). Copia de test rulează cu `REMINDERS=0`. Calendarul vacanțelor nu e folosit (părintele a ales să rămână pe obiectivul săptămânal; în vacanță se folosește pauza). Test: `tests/test_week.py`.
+
+## Etapa 7, început (3 dec 2026) — traseul de engleză B1 → B2
+Decizii: Robert e B1, aproape de B2 (testul de plasare, `docs/engleza/plasare-2026-12.md`); manualul de la școală (Art Klett, curs normal, ~A1) e sub nivelul lui, părintele vrea mai mult → materia școlii doar ca recapitulare scurtă. Examen țintă: **B1 Preliminary for Schools în mai–iunie 2027** (rezultat foarte bun), apoi B2 First. 2 misiuni de engleză pe săptămână, 40–60 de minute.
+- Conținut: `content/english_b1.py` (ORIGINAL, format Cambridge; nu copiat), 4 misiuni × 7 secțiuni: gramatică, vocabular, citire, ascultare (vocea telefonului, max. 2 redări), atenție la scris (exerciții din greșelile lui reale), școală, compunere. `content/build_english.py` validează (răspunsuri acceptate trec verificarea serverului, propozițiile greșite nu, lungimi, poziția răspunsurilor corecte) și scrie `server/static/english.json` (public) + `server/english_answers.json` (server).
+- Tipuri noi: `txt` (fără majuscule / punct final), `fix` (exact: majuscule, apostrof; mesaje „Verifică literele mari” / „apostroful și punctuația”), `write` (compunere trimisă părintelui; nota Foarte bună 3 / Bună 2 / De refăcut 0 + bifa „greșeli de scriere”; tabela `proofs`, coloana `text`).
+- Cristale: `en_ok` 0,25 pe răspuns corect (0 după „Răspunsurile”), `en_write3` 1, `en_write2` 0,5 → cel mult ~7,25 pe misiune, ca la matematică. Săptămâna numără misiunile de engleză terminate.
+- Harta: file „Matematică / Engleză”; cheile misiunilor `e1…e4`.
+- Răspunsurile date de părinte (cu parola) se notează doar în jurnal, nu devin progresul copilului. `GET /api/state` trece și el prin `sanitize_progress` (serverul completează ce a verificat).
+- Test: `tests/test_engleza_e2e.py`.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

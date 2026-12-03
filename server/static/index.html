@@ -91,7 +91,12 @@ button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .row input{flex:1 1 160px}
 .fb{font-size:15px;margin-top:6px;min-height:0}
 .fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
-.ctl{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}.ctl .q{font-size:15.5px}
+.ctl{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.tabs{display:flex;gap:8px;margin:12px 0 4px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#1a0d08;font-weight:800}
+.stack{display:flex;flex-direction:column;gap:6px;margin-top:4px}.stack button{align-self:flex-start;min-width:120px}
+.rule{background:#1d2a5c;border-left:4px solid #7ad3ff;border-radius:10px;padding:8px 12px;font-size:15.5px;margin-bottom:8px}
+.etext{background:var(--bg2);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.55}.etext p{margin:0 0 8px}
+textarea.wr{min-height:180px;font-size:16px;line-height:1.5}.wc{font-size:14px;margin:4px 0}.wtext{white-space:pre-wrap;background:var(--bg2);border-radius:12px;padding:10px 12px;font-size:15.5px}.ctl .q{font-size:15.5px}
 .pstat{margin-top:8px;font-size:15px}.pstat.wait{color:var(--gold)}
 .thumb{max-width:120px;max-height:120px;border-radius:10px;display:block;margin:6px 0}
 .pf{border-top:1px solid var(--line);padding:12px 0}.pf:first-of-type{border-top:0}.pf img{max-width:100%;border-radius:12px;margin:6px 0}
@@ -178,14 +183,15 @@ function pt(p,j){return p.parts[j]||(p.parts[j]={ok:false,tries:0,gave:false,sel
 /* ---------- noduri hartă ---------- */
 function buildNodes(){NODES=[];C.planets.forEach((pl,pi)=>{pl.fise.forEach(nr=>{NODES.push({key:'f'+nr,type:C.fise[nr].grid?'grid':'mis',nr,pl:pi});
   C.bosses.filter(b=>b.after===nr).forEach(b=>NODES.push({key:'s-'+b.id,type:'boss',boss:b,pl:pi}))})});
+  if(EN)EN.missions.forEach(m=>NODES.push({key:'e'+m.nr,type:'mis',nr:m.nr,en:true,em:m}));   // traseul de engleză
   NODES.forEach(n=>{if(n.type!=='grid')partsOf(n).forEach((pr,i)=>{pr._k=n.key;pr._i=i})})}
 const isDone=k=>!!(S.m[k]&&S.m[k].done);
-function unlocked(i){return S.unlockAll||i===0||isDone(NODES[i-1].key)}
-function nodeData(n){return n.type==='boss'?n.boss:C.fise[n.nr]}
+function unlocked(i){if(S.unlockAll)return true;const en=!!NODES[i].en;for(let k=i-1;k>=0;k--)if(!!NODES[k].en===en)return isDone(NODES[k].key);return true}
+function nodeData(n){return n.en?n.em:n.type==='boss'?n.boss:C.fise[n.nr]}
 function partsOf(n){return n.type==='grid'?null:nodeData(n).probs}
 
 /* ---------- scor ---------- */
-const AUTO=t=>!['proof','self'].includes(t);
+const AUTO=t=>!['proof','self','write'].includes(t);
 function ensureTw(p){return p.tw||(p.tw={on:false,parts:{},gave:false,sol:false,us:[]})}
 function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
 /* ---------- etapa 2: răspunsuri, soluții și gemene vin de la server ---------- */
@@ -207,8 +213,8 @@ function twinOn(pr,p,us){const t=ensureTw(p);if(!t.on){t.on=true;t.us=[]}t.us=[.
 function applyAns(p,sc,r){if(!r||!r.answers)return;Object.entries(r.answers).forEach(([j,a])=>{const c=j[0]==='c',jj=+(c?j.slice(1):j),st=sc==='t'?tpt(p,jj):pt(p,jj);if(c){st.c=st.c||{ok:false,tries:0,gave:false,val:''};st.c.ans=a}else st.ans=a})}
 function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}
 const ctlOk=st=>!!(st&&st.c&&st.c.ok&&!st.c.gave);
-function partStars(p,part,st){if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;return Math.max(1,3-p.h)}
-function partResolved(part,st){if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
+function partStars(p,part,st){if(part.t==='write')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;return Math.max(1,3-p.h)}
+function partResolved(part,st){if(part.t==='write')return !!st.sub;if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
 const ctlOpen=(part,st)=>part.t==='proof'&&!(st.c&&(st.c.ok||st.c.gave));
 const proofWaiting=m=>Object.values((m&&m.p)||{}).some(p=>[...Object.values(p.parts||{}),...Object.values((p.tw&&p.tw.parts)||{})].some(x=>x&&x.sub&&x.grade==null));
 function twinState(pr,p){if(!pr.tw||!p.tw||!p.tw.on)return 'none';const t=p.tw;if(t.gave)return 'lost';
@@ -233,6 +239,7 @@ function weekHTML(W){const row=(t,x)=>x.target?`<span>${t}: <b>${x.done} din ${x
   const e=W.engleza,eTxt=!e.target?'':e.ready?row('Engleză',e):`<span>Engleză: <b>${e.done?'testul e gata ✓':'testul de plasare'}</b></span>`;
   return `<div class="card" style="margin:10px 0;padding:10px 12px"><b>Săptămâna asta</b>${W.pause?' <span class="tag">pauză</span>':''}<div class="row" style="gap:14px;margin-top:4px;font-size:15px">${row('Matematică',W.mate)}${eTxt}<span>💎 +${fmtC(W.crystalsWeek)}</span></div>`+
    (W.pace&&W.need>0?`<p class="note" style="margin:4px 0 0">Ca să ajungi la obiectiv la timp: cam ${fmtC(W.pace)} cristale pe săptămână, mai sunt ${W.weeksLeft} săptămâni.</p>`:'')+`</div>`}
+let EN=null,TRACK=(()=>{try{return localStorage.getItem('olimp-track')||'mate'}catch(e){return 'mate'}})();
 let CRY=null;const fmtC=x=>(Math.round((x||0)*100)/100).toLocaleString('ro-RO');
 async function loadCry(){try{CRY=await api('GET','/api/crystals',null,parentMode);$('#cryTot').textContent=fmtC(CRY.balance)}catch(e){}}
 function cryGoalHTML(c){const g=c.goal,p=Math.min(100,c.balance/g.crystals*100),left=Math.max(0,g.crystals-c.balance);
@@ -260,13 +267,19 @@ function heroSVG(){return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidY
  <g transform="translate(265 165) rotate(-38)"><path d="M0-34c10 10 13 26 10 44H-10c-3-18 0-34 10-44z" fill="#f3f1ff"/><circle cy="-8" r="5" fill="#7ad3ff"/>
  <path d="M-10 6l-9 12h9zM10 6l9 12h-9z" fill="#ff6b4a"/><path d="M-6 12q6 22 12 0" fill="#ffd166"/></g>
  <defs><radialGradient id="sh" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120f33" stop-opacity=".55"/></radialGradient></defs></svg>`}
-function renderMap(){curKey=null;stopTick();const curI=NODES.findIndex((n,i)=>unlocked(i)&&!isDone(n.key));
-  let h=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>${C.planets.length} planete, 26 de misiuni și 3 stații de control până la olimpiadă.</p></div></section>`;
-  if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
+function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
+  const curI=NODES.findIndex((n,i)=>inT(n)&&unlocked(i)&&!isDone(n.key));
+  let h=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>${TRACK==='en'?'Engleză: de la B1 spre B2, câte o misiune de 40–60 de minute.':C.planets.length+' planete, 26 de misiuni și 3 stații de control până la olimpiadă.'}</p></div></section>`;
+  if(EN)h+=`<div class="tabs" role="tablist"><button data-track="mate" class="${TRACK==='mate'?'on':''}" role="tab">Matematică</button><button data-track="en" class="${TRACK==='en'?'on':''}" role="tab">Engleză</button></div>`;
+  if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.en?'Engleză '+n.nr+' · '+escT(n.em.tema):n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
   else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
   h+=`<p class="sync" id="sync"></p><div class="path">`;
   let lastPl=-1;
-  NODES.forEach((n,i)=>{const pl=C.planets[n.pl];if(n.pl!==lastPl){if(lastPl>=0)h+='</div>';lastPl=n.pl;
+  if(TRACK==='en'){h+=`<div class="planet"><div class="ph"><span class="orb" style="background:#7ad3ff"></span><span><b>Insula Engleză</b><small>B1 Preliminary → B2 First · 2 misiuni pe săptămână</small></span></div>`;
+    NODES.forEach((n,i)=>{if(!n.en)return;const m=S.m[n.key],ok=unlocked(i);
+      h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}"><span class="n">${n.nr}</span><span class="t"><b>${escT(n.em.tema)}</b><small>${n.em.probs.length} secțiuni · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${proofWaiting(m)?' · <span class="tag">compunerea așteaptă nota</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,21)}</span>`:''}</span></button>`});
+    h+='</div>'}
+  NODES.forEach((n,i)=>{if(TRACK==='en'||n.en)return;const pl=C.planets[n.pl];if(n.pl!==lastPl){if(lastPl>=0)h+='</div>';lastPl=n.pl;
       h+=`<div class="planet"><div class="ph"><span class="orb" style="background:${COLORS[n.pl%COLORS.length]}"></span><span><b>Planeta ${escT(pl.name)}</b><small>Săptămâna ${pl.w} · ${escT(pl.sub)}</small></span></div>`}
     const m=S.m[n.key],ok=unlocked(i),st=m?m.stars||0:0;
     if(n.type==='boss'){h+=`<button class="station ${ok?'':'lock'}" data-go="${n.key}" ${ok?'':'aria-disabled="true"'}>
@@ -274,7 +287,8 @@ function renderMap(){curKey=null;stopTick();const curI=NODES.findIndex((n,i)=>un
       <span class="t"><b>${escT(n.boss.titlu)}</b><small>${escT(n.boss.sub)}</small><br><span class="stars">${m&&m.done?starsHTML(m.gold||0,m.silver||0,12)+(m.solo?' <span class="solo">SOLO</span>':''):ok?'Deschisă':'Se deschide după misiunile de dinainte'}</span></span></button>`}
     else{const f=C.fise[n.nr];h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}">
       <span class="n">${n.nr}</span><span class="t"><b>${escT(f.tema)}</b><small>${n.type==='grid'?'Grilă · 12 întrebări':'3 probe'} · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${openTwins(n.key)?' · <span class="tag">geamănă de rezolvat</span>':''}${m&&m.done&&m.silver?' · <span class="tag">cu ajutor</span>':''}${proofWaiting(m)?' · <span class="tag">așteaptă confirmarea părintelui</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,9)}${m.solo?' <span class="solo">SOLO</span>':''}</span>`:''}</span></button>`}});
-  h+='</div></div>';$('#app').innerHTML=h;renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+  h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+  $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-go]').forEach(b=>b.onclick=()=>{const i=NODES.findIndex(n=>n.key===b.dataset.go);if(!unlocked(i)&&!parentMode){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go});
   const cur=$('.mis.cur');if(cur&&window.scrollY<10)setTimeout(()=>{},0)}
 
@@ -290,30 +304,33 @@ const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60)
 function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(unlocked(i)||parentMode)){location.hash='harta';return}
   curKey=key;const n=NODES[i],m=ms(key),d=nodeData(n),boss=n.type==='boss',limit=boss?10800:3600;
   let h=`<div class="mhead"><button class="back" data-back>← Harta</button>
-   <small>${boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
+   <small>${n.en?'Engleză · Misiunea '+n.nr:boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
    <h2>${escT(boss?d.titlu:d.tema)}</h2>${boss?`<p class="note">${escT(d.sub)}</p>`:''}</div>
    <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
   if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
      ${d.link?`<p><a href="${d.link}" target="_blank" rel="noopener">Deschide subiectul oficial (PDF)</a></p>`:''}</div>`}
+  else if(n.en)h+=`<p class="note">Lucrează în ordine: citește regula din fiecare secțiune, apoi răspunde. Butonul „Răspunsurile” arată soluțiile secțiunii, dar după el întrebările nerezolvate nu mai aduc cristale. Ascultarea o poți porni de cel mult două ori. Compunerea o trimiți părintelui.</p><div class="steps">Înainte să trimiți ceva scris, recitește-l: litere mari (I, English, Monday), apostroful (don't, it's, I'm) și ortografia. La examen, greșelile de atenție costă puncte.</div>`;
   else if(n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. Probleme în plus: ${escT(d.sursa)}.</p><div class="steps">Ca la concurs: pe foaie scrii toți pașii, nu doar rezultatul. Și o rezolvare parțială primește puncte, iar un rezultat scris fără pași poate pierde puncte, chiar dacă e corect. Pașii te feresc și de greșelile de neatenție.</div>`;
   if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
   h+=`<p class="sync" id="sync"></p>`;$('#app').innerHTML=h;math($('#app'));bindMission(n);if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
 
 function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aided(p),pk=n.key+':'+pi,us=unitsOf(pr);
   const shown=u=>solShown(p,u)||peek.has(pk+':'+u);
-  let h=`<section class="card" id="pr${pi}"><h3><span>${boss?'Problema':'Proba'} ${pi+1}${ad?' <span class="tag">cu ajutor</span>':''}</span><span class="stars">${starsHTML(ad?0:stars,ad?stars:0,3)}</span></h3>`;
-  if(pr.html)h+=`<div class="stmt">${pr.html}</div>`;else h+=`<p class="note">Enunțul este în subiectul oficial (problema ${pi+1}).</p>`;
+  let h=`<section class="card" id="pr${pi}"><h3><span>${n.en?escT(pr.title):(boss?'Problema':'Proba')+' '+(pi+1)}${ad?' <span class="tag">cu ajutor</span>':''}</span><span class="stars">${starsHTML(ad?0:stars,ad?stars:0,3)}</span></h3>`;
+  if(pr.html)h+=`<div class="stmt">${pr.html}</div>`;else if(!n.en)h+=`<p class="note">Enunțul este în subiectul oficial (problema ${pi+1}).</p>`;
+  if(pr.audio){const left=Math.max(0,2-(p.plays||0));h+=`<div class="row" style="margin:6px 0"><button class="pri" data-play="${pi}" ${left||parentMode?'':'disabled'}>▶ Ascultă${parentMode?'':` (${left} ${left===1?'dată rămasă':'ori rămase'})`}</button></div>`}
   h+=`<div class="parts">${pr.parts.map((part,j)=>partHTML(pi,'o',part,j,pt(p,j),shown(part.u))).join('')}</div>`;
   h+=`<div class="hints">${pr.hints.slice(0,p.h).map((x,k)=>`<div class="hint"><b>Indiciul ${k+1}.</b> ${x}</div>`).join('')}</div>`;
   const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
-  h+=`<div class="tools"><button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`;
+  h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
   if(ROBO)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
-  h+=us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${shown(u)?'Ascunde soluția':'Soluția'}${uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
+  const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;
+  h+=wrOpen?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
   us.filter(shown).forEach(u=>{let body;
     if(!pr.sol)body=`Verifică-te cu baremul oficial: <a href="${nodeData(n).link}" target="_blank" rel="noopener">subiect și barem</a>.`;
     else{const id=`${n.key}:${pi}:o:${u}`,r=X.sol[id];
       if(r)body=r.html||'';else{body='<span class="note">Se încarcă soluția… (are nevoie de legătura cu serverul)</span>';fetchX('sol',id,'/api/solution',{key:n.key,pi,sc:'o',u}).then(r=>{if(r){applyAns(p,'o',r);rrCur()}})}}
-    h+=`<div class="sol">${us.length>1?`<b>Soluția${uLbl(u)}</b><br>`:''}${pr.sol?'<p class="note" style="margin:0 0 6px">Uite cum se punctează: fiecare pas are punctele lui, ca la concurs.</p>':''}${body}</div>`});
+    h+=`<div class="sol">${us.length>1?`<b>Soluția${uLbl(u)}</b><br>`:''}${pr.sol&&!n.en?'<p class="note" style="margin:0 0 6px">Uite cum se punctează: fiecare pas are punctele lui, ca la concurs.</p>':''}${body}</div>`});
   if(pr.tw&&p.tw&&p.tw.on)h+=twinHTML(pr,pi,p);
   return h+`</section>`}
 function twinHTML(pr,pi,p){const t=p.tw,td=twData(pr);
@@ -334,10 +351,18 @@ function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${p
     h+=`<div class="row choice">${opts.map(o=>`<button data-pick="${key}" data-v="${escT(o)}" class="${st.val===o?'sel':''}" ${dis}>${part.t==='yn'?(o==='da'?'Da':'Nu'):escT(o)}</button>`).join('')}</div>`}
   else if(part.t==='arr'){h+=`<div class="row"><input id="in_${id}" inputmode="decimal" autocomplete="off" placeholder="numere separate prin virgulă" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div><div class="prev" id="pv_${id}"></div>`}
   else if(part.t==='proof')h+=proofHTML(pi,sc,part,j,st,solShown,key);
+  else if(part.t==='txt'||part.t==='fix')h+=`<div class="stack"><input id="in_${id}" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${part.t==='fix'?'scrie propoziția corectată':'răspunsul tău'}" value="${escT(st.val!=null&&st.val!==''?st.val:(part.t==='fix'?part.orig:''))}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`;
+  else if(part.t==='write')h+=writeHTML(pi,sc,part,j,st,key);
   else if(part.t==='self'){h+=st.self?`<div class="fb ok">Gata · ★★★</div>`:`<button data-selfdone="${key}">Am rezolvat</button>`}
   if(AUTO(part.t)){if(st.ok)h+=`<div class="fb ok">Corect! ${st.tries>1?'(din '+st.tries+' încercări)':''}</div>`;else if(st.gave)h+=`<div class="fb no">Răspunsul corect: ${escT(st.ans||'vezi soluția')}</div>`;
     else if(pend)h+=`<div class="fb" id="fb_${id}">${PEND_MSG}</div>`;else h+=`<div class="fb" id="fb_${id}"></div>`}
   return h+`</div>`}
+function writeHTML(pi,sc,part,j,st,key){const wc=t=>(String(t||'').match(/[A-Za-z']+/g)||[]).length;
+  if(st.sub){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru',0:'De refăcut'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'');
+    return `<div class="pstat wait">Trimisă părintelui · așteaptă nota. Uită-te la model și la lista de verificare de mai jos.</div>`}
+  const n=wc(st.draft);
+  return `<textarea class="wr" id="wr_${key.replace(/:/g,'_')}" data-wdraft="${key}" autocapitalize="sentences" spellcheck="false" placeholder="Scrie aici (${part.min}–${part.max} de cuvinte)">${escT(st.draft||'')}</textarea>
+   <p class="wc note" id="wc_${key.replace(/:/g,'_')}">${n} cuvinte · cerut ${part.min}–${part.max}</p><div class="row"><button class="pri" data-wsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button></div>`}
 const PHOTOS={};   // poza aleasă, până la trimitere (doar în memorie)
 const GRADE_TXT={3:'Complet',2:'Jumătate',0:'Nu e încă bună'};
 function proofHTML(pi,sc,part,j,st,solShown,key){const c=part.c,cs=st.c||{},cid=`p${pi}${sc}c_${j}`,ckey=`${pi}:${sc}c:${j}`,cres=cs.ok||cs.gave,cpend=cs.pend!=null&&!cs.ok;
@@ -390,7 +415,7 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
     if(r===null){g.st.pend=val;touch();rr();return}
     if(r.ok){g.st.ok=true;afterChange(n,rr)}
     else{btns.forEach(x=>x.disabled=false);const f=$(fbId(g));if(f){f.className='fb no';f.textContent=r.msg}onNo&&onNo();touch();
-      if(g.sc==='o'&&g.st.tries===3&&g.p.h<3)toast('Ai încercat de 3 ori. Recitește enunțul și verifică fiecare pas înainte să ceri un indiciu.')}};
+      if(!n.en&&g.sc==='o'&&g.st.tries===3&&g.p.h<3)toast('Ai încercat de 3 ori. Recitește enunțul și verifică fiecare pas înainte să ceri un indiciu.')}};
   $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);send(g,inp.value,[b])});
   $$('input[id^=in_]').forEach(inp=>{inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=inp.parentElement.querySelector('[data-chk]');if(b&&!b.disabled)b.click()}};
     const mm=inp.id.match(/^in_p(\d+)([ot])_(\d+)$/);if(!mm)return;const g=get(mm[1]+':'+mm[2]+':'+mm[3]);if(g.part.t==='arr'){const pv=$('#pv_p'+mm[1]+mm[2]+'_'+mm[3]);const up=()=>preview(g.part,nums(inp.value),pv);inp.oninput=up;up()}});
@@ -414,7 +439,8 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
       pr.parts.forEach((part,j)=>{const st=pt(p,j);if(!inU(part))return;if(AUTO(part.t)&&!st.ok){st.gave=true;delete st.pend}
         if(ctlOpen(part,st)){st.c=st.c||{ok:false,tries:0,val:''};st.c.gave=true;delete st.c.pend}});
       applyAns(p,'o',r);afterChange(n,rr)};
-    if(open)confirmBox(`Vezi soluția${uLbl(u)} înainte să termini?`,`${u==='*'?'Părțile nerezolvate':'Părțile nerezolvate de la acest punct'} nu mai primesc stele, stelele probei devin argintii${pr.tw?' și primești o problemă geamănă de rezolvat singur':''}.`,'Vreau soluția',go);else go()});
+    if(open&&n.en)confirmBox('Vezi răspunsurile înainte să termini?','Întrebările nerezolvate din această secțiune nu mai aduc cristale.','Vreau răspunsurile',go);
+    else if(open)confirmBox(`Vezi soluția${uLbl(u)} înainte să termini?`,`${u==='*'?'Părțile nerezolvate':'Părțile nerezolvate de la acest punct'} nu mai primesc stele, stelele probei devin argintii${pr.tw?' și primești o problemă geamănă de rezolvat singur':''}.`,'Vreau soluția',go);else go()});
   $$('[data-tsol]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.tsol,p=ps(m,pi),pr=probs[pi],t=ensureTw(p),tp=twParts(pr,p);
     const open=tp.some(({part,j})=>(AUTO(part.t)&&!tpt(p,j).ok&&!tpt(p,j).gave)||ctlOpen(part,tpt(p,j)));
     const go=()=>{t.sol=true;tp.forEach(({part,j})=>{const st=tpt(p,j);if(AUTO(part.t)&&!st.ok){st.gave=true;delete st.pend}if(ctlOpen(part,st)){st.c=st.c||{ok:false,tries:0,val:''};st.c.gave=true;delete st.c.pend}});afterChange(n,rr)};
@@ -422,6 +448,15 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-tgive]').forEach(b=>b.onclick=()=>{const p=ps(m,+b.dataset.tgive);confirmBox('Renunți la geamănă?','Stelele probei nu se mai recuperează.','Renunț',()=>{ensureTw(p).gave=true;afterChange(n,rr)})});
   $$('[data-self]').forEach(b=>b.onclick=()=>{const k=b.dataset.self.split(':'),g=get(k.slice(0,3).join(':'));g.st.self=+k[3];afterChange(n,rr)});
   $$('[data-selfdone]').forEach(b=>b.onclick=()=>{get(b.dataset.selfdone).st.self=3;afterChange(n,rr)});
+  $$('[data-play]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.play,p=ps(m,pi),pr=probs[pi];if(!parentMode){if((p.plays||0)>=2)return;p.plays=(p.plays||0)+1;touch()}
+    b.disabled=true;b.textContent='🔊 Ascultă cu atenție…';speakEN(pr.audio,0.9,()=>rr())});
+  $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);
+    const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max});
+  $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;
+    if(!txt){toast('Scrie întâi compunerea.');return}
+    const go=async()=>{b.disabled=true;try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,text:txt});g.st.sub=true;g.st.text=txt;afterChange(n,rr);toast('Am trimis compunerea părintelui. Acum poți vedea modelul și lista de verificare.')}
+      catch(e){b.disabled=false;toast(e.status?e.message:'Nu am putut trimite: nu e legătură cu serverul. Textul e păstrat; încearcă din nou puțin mai târziu.')}};
+    confirmBox('Trimiți compunerea?',`Are ${w} cuvinte (cerut ${g.part.min}–${g.part.max}). Ai verificat literele mari, apostroful și ortografia? După trimitere nu se mai poate schimba.`,'Trimite',go)});
   $$('[data-photo]').forEach(inp=>inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
     try{PHOTOS[n.key+':'+inp.dataset.photo]=await shrinkPhoto(f);rr()}catch(e){toast('Poza nu s-a putut deschide. Încearcă din nou.')}});
   $$('[data-nophoto]').forEach(b=>b.onclick=()=>{get(b.dataset.nophoto).st.nophoto=true;touch();rr()});
@@ -438,6 +473,15 @@ async function verifyPart(key,g,val){try{const r=await api('POST','/api/check',{
 function hq(){try{return JSON.parse(localStorage.getItem('olimp-hq')||'[]')}catch(e){return[]}}
 function logHint(key,pi,grid,nr){const q=hq();q.push({key,pi,grid,n:nr});try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}flushHints()}
 async function flushHints(){let q=hq();while(q.length){try{await api('POST','/api/hint',q[0])}catch(e){if(e.status&&e.status<500){}else return}q.shift();try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}}}
+const NOVELTY=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i;
+const hasTTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
+function pickVoice(){if(!hasTTS)return null;const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)&&!NOVELTY.test(v.name));
+  return vs.find(v=>/en[-_]GB/i.test(v.lang)&&/daniel|serena|kate|arthur|martha|google uk/i.test(v.name))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/samantha|google us/i.test(v.name))||vs[0]||null}
+if(hasTTS){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}
+function speakEN(text,rate,onend){if(!hasTTS){toast('Telefonul nu poate citi textul cu voce. Spune-i părintelui.');onend&&onend();return}
+  speechSynthesis.cancel();const v=pickVoice(),parts=text.match(/[^.!?]+[.!?]+["”]?|[^.!?]+$/g)||[text];let done=false;
+  const fin=()=>{if(done)return;done=true;clearTimeout(tm);onend&&onend()},tm=setTimeout(fin,((text.split(/\s+/).length)/(2.4*rate)+5)*1000);
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang=v?v.lang:'en-GB';if(v)u.voice=v;u.rate=rate;if(i===parts.length-1){u.onend=fin;u.onerror=fin}speechSynthesis.speak(u)})}
 let pendBusy=false;
 async function processPending(){if(pendBusy||!C)return;flushHints();pendBusy=true;let done=0,okN=0;
   try{for(const n of NODES){const m=S.m[n.key];if(!m)continue;
@@ -489,7 +533,7 @@ function closeModal(){$('#modalRoot').innerHTML=''}
 function confirmBox(t,txt,ok,fn){const m=modal(`<h3>${escT(t)}</h3><p>${escT(txt)}</p><div class="row"><button class="pri" id="cOk">${escT(ok)}</button><button class="ghost" id="cNo">Înapoi</button></div>`);
   $('#cOk',m).onclick=()=>{closeModal();fn()};$('#cNo',m).onclick=closeModal}
 function toast(t){const m=modal(`<p style="color:var(--ink);margin:0 0 12px">${escT(t)}</p><button class="pri" id="tOk">Bine</button>`);$('#tOk',m).onclick=closeModal}
-function celebrate(n){const m=S.m[n.key],boss=n.type==='boss',mx=boss?12:9;
+function celebrate(n){const m=S.m[n.key],boss=n.type==='boss',mx=n.en?21:boss?12:9;
   const md=modal(`<h2 style="text-align:center">${boss?'Stație cucerită!':'Misiune îndeplinită!'}</h2><div class="big-stars">${starsHTML(m.gold||0,m.silver||0,mx)}</div>
    ${m.solo?`<p style="text-align:center"><span class="solo big">MEDALIA SOLO</span><br>Ai făcut totul singur, ${escT(S.name||'explorator')}!</p>`:`<p style="text-align:center">${m.silver?'Stelele argintii sunt cele obținute cu ajutor. Data viitoare încearcă mai mult singur, pentru medalia SOLO.':'Bravo!'}</p>`}
    <button class="pri" style="width:100%" id="cel">Înapoi pe hartă</button>`);
@@ -549,7 +593,7 @@ let PROOFS=null;const PHURL={};
 function proofsHTML(){if(!PROOFS)return '<p class="note">Se încarcă…</p>';
   const wait=PROOFS.filter(x=>x.grade==null),done=PROOFS.filter(x=>x.grade!=null);
   const self=['Nu am știut','Am avut ideea, dar nu am terminat','Aproape, mi-a lipsit ceva','Complet și corect'];
-  const one=(x,i)=>{const id=`pf${i}`;return `<div class="pf" id="${id}"><b>${escT(x.mission)} · ${escT(x.label)}</b><div class="q" style="margin-top:4px">${x.q||''}</div>
+  const one=(x,i)=>{const id=`pf${i}`;if(x.kind==='write')return writePf(x,i);return `<div class="pf" id="${id}"><b>${escT(x.mission)} · ${escT(x.label)}</b><div class="q" style="margin-top:4px">${x.q||''}</div>
     ${x.twinHtml?`<details><summary class="note">Enunțul gemenei</summary><div class="stmt">${x.twinHtml}</div></details>`:''}
     <p class="note" style="margin:6px 0">Pasul de control: ${x.ctlOk?'<span style="color:var(--ok)">corect</span> (1★)':'<span style="color:var(--bad)">nerezolvat</span>'}${x.ctlQ?` · <i>${escT(x.ctlQ.replace('Pasul de control: ',''))}</i> → ${escT(x.ctlAns||'')}`:''}<br>
     Robert crede: <b>${x.self!=null?self[x.self]:'—'}</b></p>
@@ -561,6 +605,13 @@ function proofsHTML(){if(!PROOFS)return '<p class="note">Se încarcă…</p>';
   return (wait.length?wait.map(x=>one(x,PROOFS.indexOf(x))).join(''):'<p class="note">Nimic de validat acum.</p>')+
     (done.length?`<details style="margin-top:10px"><summary class="note">Validate în ultimele 7 zile (${done.length})</summary>${done.map(x=>one(x,PROOFS.indexOf(x))).join('')}</details>`:'')+
     `<p class="note">„Nimic” lasă doar steaua pasului de control, dacă a fost corect. Pozele se păstrează 60 de zile.</p>`}
+function writePf(x,i){const id=`pf${i}`;return `<div class="pf" id="${id}"><b>${escT(x.mission)} · compunere</b><div class="q" style="margin-top:4px">${x.q||''}</div>
+    <p class="note" style="margin:6px 0">${x.words} cuvinte</p><div class="wtext">${escT(x.text||'')}</div>
+    ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
+    ${x.sol?`<details><summary class="note">Model</summary><div class="sol">${x.sol}</div></details>`:''}
+    ${x.grade!=null?`<p class="fb ok">Notată: ${({3:'Foarte bună',2:'Bună, cu de lucru',0:'De refăcut'})[x.grade]}${x.miss?' · greșeli de scriere':''}. Poți schimba nota:</p>`:''}
+    <label class="row" style="flex-wrap:nowrap;margin:8px 0;font-size:15px"><input type="checkbox" id="${id}miss" ${x.miss?'checked':''} style="width:22px;min-height:22px;flex:none"> Greșeli de scriere: majuscule, apostrof, ortografie (Robert primește un mesaj)</label>
+    <div class="row">${[[3,'Foarte bună ★★★'],[2,'Bună ★★'],[0,'De refăcut']].map(([g,t])=>`<button class="${g===3?'pri':''}" data-grade="${i}:${g}">${t}</button>`).join('')}</div></div>`}
 async function loadProofs(){try{const r=await api('GET','/api/proofs',null,true);PROOFS=r.proofs}catch(e){PROOFS=PROOFS||[]}
   const el=$('#proofsList');if(!el)return;el.innerHTML=proofsHTML();bindProofs()}
 function bindProofs(){(PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}ph`);if(!box||!x.photo)return;const pid=`${x.key}:${x.pi}:${x.sc}:${x.j}:${x.submitted}`;
@@ -574,7 +625,7 @@ function drawParent(){
     if(n.type!=='grid')(partsOf(n)||[]).forEach((pr,i)=>{const p=(m.p||{})[i];if(!p)return;hints+=p.h||0;ai+=p.ai||0;if(p.solAid)sols++;Object.values(p.parts||{}).forEach(x=>tries+=x.tries||0);
       if(p.tw&&p.tw.on){twT++;if(twinState(pr,p)==='won')twW++}});
     if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
-    rows+=`<tr><td>${n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
+    rows+=`<tr><td>${n.en?'Engleză '+n.nr+'. '+escT(d.tema):n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
   $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Raportul se actualizează singur la 20 de secunde. Cât timp ești aici poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
    <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>💎 Cristale</h3><div id="cryPar">${cryParHTML()}</div></div>
@@ -617,7 +668,7 @@ function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibi
 /* ---------- rutare ---------- */
 function route(){const h=location.hash.slice(1);closeModal();if(!C)return;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
-  if(h==='parinte')renderParent();else if(/^(f\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
+  if(h==='parinte')renderParent();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
 addEventListener('hashchange',route);
 $('#cryBtn').onclick=showCry;
 $('#btnParent').onclick=parentGate;
@@ -627,6 +678,7 @@ addEventListener('online',()=>{if(dirty)flush();processPending()});
 
 /* ---------- pornire ---------- */
 (async()=>{
+  try{EN=await (await fetch('english.json')).json()}catch(e){EN=null}
   try{C=await (await fetch('content.json')).json()}catch(e){$('#app').innerHTML='<p class="note" style="padding-top:30px">Jocul nu s-a putut încărca. Verifică legătura cu serverul și redeschide aplicația.</p>';return}
   buildNodes();
   let st=null;try{st=await api('GET','/api/state')}catch(e){}
