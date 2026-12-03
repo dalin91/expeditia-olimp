@@ -127,7 +127,7 @@ Rămas (ține de părinte):
 - Robo: amânat de părinte (fără `ANTHROPIC_API_KEY`). Când se activează: `server/.env`, apoi `docker compose up -d` și în log trebuie să apară „Robo: activat”.
 - Backup: volumul `server_olimp-data` nu e inclus în Backrest (`pi-config` → QNAP); aplicația face doar backup zilnic local în `/data/backups`.
 
-## Etapa 2 (ramura `etapa2`, 3 dec 2026) — verificarea pe server, soluție și geamănă pe puncte
+## Etapa 2 (3 dec 2026) — verificarea pe server, soluție și geamănă pe puncte
 Decizii ale părintelui: (1) offline răspunsul se păstrează și se verifică la revenirea legăturii; (2) demonstrațiile rămân autoevaluate până la etapa 3; (3) grilele dau răspunsul după fiecare întrebare.
 Verificat pe Pi 5:
 - `scripts/verify_answers.sh` → ALL OK (cu cele 2 puncte c) noi la gemenele (22,2) și (26,3), verificate prin calcul);
@@ -135,9 +135,9 @@ Verificat pe Pi 5:
 - `tests/test_etapa2_e2e.py` → toate aserțiunile trec; `tests/test_server_e2e.py` → fără erori;
 - migrarea `migrate_v2` testată pe progres în formatul vechi (idempotentă); baza reală nu avea încă progres;
 - vizual pe lățime de telefon (390 px): fără depășire; părintele vede soluțiile fără să schimbe starea copilului.
-Rămas: părintele încearcă versiunea pe copia de test (`http://192.168.0.100:8081`, container `olimp-etapa2-test`, volum separat), apoi merge în `main` și rebuild pe jocul real.
+**Pe jocul real din 3 dec 2026** (după confirmarea părintelui pe copia de test): `main` = `etapa2` + testul de engleză (commit 0614cf2), backup înainte în `~/backups/olimp-pre-etapa2-3-2026-12-03*.db` pe Pi. Copia de test `olimp-etapa2-test` (:8081, volum `olimp-etapa2-test`) încă rulează.
 
-## Etapa 3 (ramura `etapa2`, 3 dec 2026) — demonstrații validate de părinte + ntfy
+## Etapa 3 (3 dec 2026) — demonstrații validate de părinte + ntfy
 Decizii: B + C + A (pas de control 1★ + poză + validarea părintelui), mesajele despre pașii pe foaie, ntfy propriu (vezi `docs/PLAN.md`).
 Notificări (doar dacă `NTFY_URL` + `NTFY_TOKEN` sunt setate în `server/.env`): părintele (`olimp-parinte`) — demonstrație de validat, misiune îndeplinită (stele, timp, demonstrații în așteptare); Robert (`olimp-robert`) — nota primită (+ mesajul „lipsesc pași”). Containerul ajunge la ntfy prin `http://192.168.0.100:2586`.
 Verificat pe Pi 5: `verify_controls.py` (68/68), paritate, `test_etapa3_e2e.py` + `test_etapa2_e2e.py` + `test_server_e2e.py` (prin `tests/run_e2e_pi.sh`).
