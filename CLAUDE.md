@@ -74,13 +74,21 @@ Verificat în sesiunea cloud:
 - toate cele 2162 de formule se randează; nicio pagină nu depășește lățimea de 360 px;
 - server rulat direct cu Python: prima pornire, salvare, redeschidere într-un browser nou (progresul vine de pe server), login greșit/corect, endpoint-urile de părinte refuză fără token (401), setup repetat refuzat (409), backup, reset-password, Robo cu răspuns simulat, limita pe oră.
 
-**NEVERIFICAT** (de făcut pe Pi 5):
-1. `docker compose build` — imaginea nu s-a putut construi în cloud (fără acces la Docker Hub). Baza `python:3.12-slim` are variantă arm64, deci ar trebui să meargă pe Pi 5.
-2. Containerul ajunge `healthy`; volumul `olimp-data` e scris de utilizatorul 10001.
-3. Prima pornire din browser (părintele alege numele „Robert” și parola).
-4. `sudo tailscale serve --bg 8080` → adresa https://…ts.net (MagicDNS + HTTPS activate în tailnet).
-5. Pe iPhone: Safari → Adaugă pe ecranul principal → iconița „Olimp” → jocul se deschide în ecran complet; progresul apare la fel pe laptop în zona Părinte.
-6. Robo cu o cheie reală (`server/.env`, `ANTHROPIC_API_KEY`), model implicit `claude-sonnet-5-5` (configurabil `ROBO_MODEL`).
+## Instalarea pe Pi 5 (etapa 1, 3 dec 2026)
+Verificat pe Pi 5:
+1. `docker compose up -d --build` din `server/` → imaginea arm64 se construiește; containerul `expeditia-olimp` e `healthy`; `/data`, `olimp.db`, `backups/` aparțin uid 10001.
+2. Prima pornire făcută de părinte din browser (numele „Robert” + parola).
+3. `scripts/verify_answers.sh` → ALL OK; `tests/test_server_e2e.py` trecut pe o instanță de test separată (container temporar pe :8099, șters după).
+4. Adrese:
+   - LAN: `http://192.168.0.100:8080` și `http://olimp.lab` (proxy host 18 în Nginx Proxy Manager, doar LAN + Tailscale);
+   - HTTPS (tailnet): `https://pi5-1.tail813aa2.ts.net:8443`. Portul 443 al Pi-ului e ocupat de NPM, deci serve rulează pe 8443. Tailscale e un container cu rețea host: `docker exec tailscale tailscale serve --bg --https=8443 http://127.0.0.1:8080` (fără sudo).
+5. Pe adresa HTTPS, emulat în WebKit și Chromium (iPhone 14): context securizat, service worker înregistrat, manifest `standalone` + apple-touch-icon, fără depășire pe lățime; în Chromium jocul se reîncarcă și offline.
+6. Bug reparat (f411c1c): la reîncărcarea paginii în zona părintelui, aplicația te scotea pe hartă deși sesiunea era validă.
+
+Rămas (ține de părinte):
+- Pe iPhone-ul real: aplicația Tailscale conectată → Safari → Adaugă pe ecranul principal; verificat că progresul apare în zona Părinte de pe laptop.
+- Robo: amânat de părinte (fără `ANTHROPIC_API_KEY`). Când se activează: `server/.env`, apoi `docker compose up -d` și în log trebuie să apară „Robo: activat”.
+- Backup: volumul `server_olimp-data` nu e inclus în Backrest (`pi-config` → QNAP); aplicația face doar backup zilnic local în `/data/backups`.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
