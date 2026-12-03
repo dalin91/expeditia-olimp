@@ -41,6 +41,10 @@ a{color:var(--acc2)}
 .who b{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-size:19px;display:block;line-height:1.1}
 .who small{color:var(--mute);font-size:13px}
 .pill{display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:99px;padding:4px 10px;font-weight:800;font-size:14px;white-space:nowrap}
+button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
+.cbar{height:14px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:8px 0}.cbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad3ff,#c79bff)}
+.jr{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.jr b{white-space:nowrap;flex:none}.jr .neg{color:var(--gold)}
+.rules{display:grid;grid-template-columns:1fr 84px;gap:6px 10px;align-items:center;font-size:15px}.rules input{min-height:36px;padding:4px 8px}
 .xpbar{height:6px;background:#0d0b26;border-radius:6px;overflow:hidden;margin-top:4px}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--gold))}
 .hero{position:relative;margin:14px 0 6px;border-radius:24px;overflow:hidden;background:radial-gradient(120% 90% at 80% 10%,#3b2f9a 0,#1b1850 55%,#120f33 100%);min-height:210px}
 .hero svg{position:absolute;inset:0;width:100%;height:100%}
@@ -131,6 +135,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
     <div style="flex:1"><b id="whoName">Exploratorul</b><small id="whoRank">Cadet</small><div class="xpbar"><i id="xpFill" style="width:0"></i></div></div>
   </div>
   <span class="pill" title="Stele">★ <span id="starTot">0</span></span>
+  <button class="pill cry" id="cryBtn" title="Cristalele tale" aria-label="Cristalele tale">💎 <span id="cryTot">0</span></button>
   <button class="ghost" id="btnParent" aria-label="Zona părintelui" style="padding:8px 12px;font-size:14px;font-weight:800">Părinte</button>
 </div></header>
 <main class="wrap" id="app"><p class="note" style="padding-top:30px">Se încarcă harta stelară…</p></main>
@@ -164,7 +169,7 @@ function recomputeAll(){Object.keys(S.m).forEach(k=>{const n=NODES.find(x=>x.key
 function applyState(st){SET=st.settings||SET;ROBO=!!st.robo;if(st.cv&&X.cv!==st.cv){X.sol={};X.tw={};X.cv=st.cv;saveX()}const loc=loadCache();
   if(loc&&loc.dirty){S.m=loc.m||{};dirty=true;flush()}else S.m=(st.progress&&st.progress.m)||{};
   S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll();cache()}
-async function pull(){if(dirty||writing)return false;try{applyState(await api('GET','/api/state'));processPending();return true}catch(e){setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');return false}}
+async function pull(){if(dirty||writing)return false;try{applyState(await api('GET','/api/state'));processPending();loadCry();return true}catch(e){setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');return false}}
 function setSync(t){const el=$('#sync');if(el)el.textContent=t}
 function ms(key){return S.m[key]||(S.m[key]={p:{},done:false,t:0,stars:0})}
 function ps(m,i){return m.p[i]||(m.p[i]={h:0,ai:0,sol:false,parts:{}})}
@@ -222,7 +227,18 @@ function totals(){let st=0,xp=0,solo=0;Object.values(S.m).forEach(m=>{st+=m.star
 function rank(xp){let r=RANKS[0],nx=null;for(let i=0;i<RANKS.length;i++){if(xp>=RANKS[i][0]){r=RANKS[i];nx=RANKS[i+1]||null}}return{name:r[1],from:r[0],to:nx?nx[0]:r[0]+1,next:nx}}
 function renderTop(){const {st,xp,solo}=totals(),r=rank(xp);$('#whoName').textContent=S.name||'Exploratorul';
   $('#whoRank').textContent=r.name+' · '+xp+' XP'+(solo?' · '+solo+' Solo':'');$('#who').title=r.next?'Următorul grad: '+r.next[1]+' la '+r.next[0]+' XP':'Grad maxim';
-  $('#xpFill').style.width=Math.min(100,(xp-r.from)/(r.to-r.from)*100)+'%';$('#starTot').textContent=st}
+  $('#xpFill').style.width=Math.min(100,(xp-r.from)/(r.to-r.from)*100)+'%';$('#starTot').textContent=st;$('#cryTot').textContent=fmtC(CRY?CRY.balance:0)}
+/* ---------- cristale (etapa 4): se calculează pe server ---------- */
+let CRY=null;const fmtC=x=>(Math.round((x||0)*100)/100).toLocaleString('ro-RO');
+async function loadCry(){try{CRY=await api('GET','/api/crystals',null,parentMode);$('#cryTot').textContent=fmtC(CRY.balance)}catch(e){}}
+function cryGoalHTML(c){const g=c.goal,p=Math.min(100,c.balance/g.crystals*100),left=Math.max(0,g.crystals-c.balance);
+  return `<p style="margin:0"><b>Obiectiv:</b> ${escT(g.label)}${g.until?` · până pe ${new Date(g.until+'T12:00').toLocaleDateString('ro-RO',{day:'numeric',month:'long',year:'numeric'})}`:''}</p>
+   <div class="cbar"><i style="width:${p}%"></i></div><p class="note" style="margin:0">${fmtC(c.balance)} din ${fmtC(g.crystals)} cristale${left?` · mai ai nevoie de ${fmtC(left)}`:' · ai atins obiectivul!'}</p>`}
+const jrHTML=(j,n)=>j.slice(0,n).map(x=>`<div class="jr"><span>${escT(x.reason)}<br><small class="note">${new Date(x.ts*1000).toLocaleDateString('ro-RO',{day:'numeric',month:'short'})}</small></span><b class="${x.delta<0?'neg':''}">${x.delta>0?'+':''}${fmtC(x.delta)} 💎</b></div>`).join('')||'<p class="note">Încă nimic. Primul răspuns corect îți aduce primul cristal.</p>';
+async function showCry(){await loadCry();if(!CRY){toast('Cristalele se văd când telefonul are legătură cu serverul.');return}
+  const m=modal(`<h2>💎 Cristalele tale: ${fmtC(CRY.balance)}</h2>${cryGoalHTML(CRY)}
+   <p class="note">Cristalele vin doar din muncă: ${fmtC(CRY.rules.ok)} pentru un răspuns corect fără ajutor, ${fmtC(CRY.rules.ok_help)} cu indicii, ${fmtC(CRY.rules.twin)} pentru un punct din geamănă, ${fmtC(CRY.rules.proof3)} pentru o demonstrație validată complet. Fără cristale după ce ai văzut soluția.</p>
+   <div style="max-height:40vh;overflow:auto">${jrHTML(CRY.journal,30)}</div><button class="pri" style="width:100%;margin-top:10px" id="cOkc">Înapoi</button>`);$('#cOkc',m).onclick=closeModal}
 const starStr=(n,max)=>'★'.repeat(n)+'☆'.repeat(Math.max(0,max-n));
 const starsHTML=(g,sv,max)=>`<span class="sg">${'★'.repeat(g)}</span><span class="ss">${'★'.repeat(sv)}</span><span class="se">${'☆'.repeat(Math.max(0,max-g-sv))}</span>`;
 function openTwins(key){const n=NODES.find(x=>x.key===key),m=S.m[key];if(!n||!m||n.type==='grid')return 0;return partsOf(n).filter((pr,i)=>m.p[i]&&twinState(pr,m.p[i])==='open').length}
@@ -376,7 +392,7 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick),all=$$('[data-pick="'+b.dataset.pick+'"]');
     send(g,b.dataset.v,all,()=>all.forEach(x=>x.classList.toggle('sel',x===b)))});
   $$('[data-hint]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.hint,p=ps(m,pi),pr=probs[pi];if(p.h>=3)return;
-    const go=()=>{p.h++;if(p.h===3&&pr.tw&&!parentMode){const us=unitsOf(pr).filter(u=>pr.parts.some((part,j)=>part.u===u&&!partResolved(part,pt(p,j))));if(us.length)twinOn(pr,p,us)}afterChange(n,rr)};
+    const go=()=>{p.h++;if(!parentMode)logHint(n.key,pi,false,p.h);if(p.h===3&&pr.tw&&!parentMode){const us=unitsOf(pr).filter(u=>pr.parts.some((part,j)=>part.u===u&&!partResolved(part,pt(p,j))));if(us.length)twinOn(pr,p,us)}afterChange(n,rr)};
     if(parentMode){go();return}
     if(p.h===0)confirmBox('Folosești un indiciu?','Indiciul costă o stea, iar stelele acestei probe devin argintii. Ai încercat cel puțin 10 minute?','Da, vreau indiciul',go);
     else if(p.h===2&&pr.tw)confirmBox('Ultimul indiciu?','Dacă îl deschizi, primești o problemă geamănă pe care trebuie s-o rezolvi singur ca să recuperezi stelele.','Deschide indiciul',go);
@@ -413,8 +429,12 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
 /* întoarce {ok,msg} de la server sau null dacă nu e legătură (răspunsul rămâne păstrat și se verifică mai târziu) */
 async function verifyPart(key,g,val){try{const r=await api('POST','/api/check',{key,pi:g.pi,sc:g.sc,j:g.j,val});delete g.st.pend;return r}
   catch(e){if(e.status&&e.status<500){delete g.st.pend;return{ok:false,msg:e.message}}return null}}
+/* indiciile se notează pe server (contează la cristale); fără legătură, rămân într-o coadă locală */
+function hq(){try{return JSON.parse(localStorage.getItem('olimp-hq')||'[]')}catch(e){return[]}}
+function logHint(key,pi,grid,nr){const q=hq();q.push({key,pi,grid,n:nr});try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}flushHints()}
+async function flushHints(){let q=hq();while(q.length){try{await api('POST','/api/hint',q[0])}catch(e){if(e.status&&e.status<500){}else return}q.shift();try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}}}
 let pendBusy=false;
-async function processPending(){if(pendBusy||!C)return;pendBusy=true;let done=0,okN=0;
+async function processPending(){if(pendBusy||!C)return;flushHints();pendBusy=true;let done=0,okN=0;
   try{for(const n of NODES){const m=S.m[n.key];if(!m)continue;
     if(n.type==='grid'){const g=m.g;if(!g||!g.pend)continue;for(const [i,k] of Object.entries(g.pend)){const r=await gridSend(n.key,+i,k);if(r===null)return;applyGrid(n,g,+i,r);done++;if(r.ok)okN++}continue}
     for(const [spi,p] of Object.entries(m.p||{})){const pr=partsOf(n)[+spi];if(!pr)continue;
@@ -422,7 +442,7 @@ async function processPending(){if(pendBusy||!C)return;pendBusy=true;let done=0,
         const r=await verifyPart(n.key,{pi:+spi,sc:sc2,j:+sj,st},st.pend);if(r===null)return;done++;if(r.ok){st.ok=true;okN++}else st.msg=r.msg}}
     recompute(n)}}
   finally{pendBusy=false;if(done){touch();toast(`Am verificat ${done===1?'răspunsul păstrat':done+' răspunsuri păstrate'} cât nu ai avut legătură: ${okN} ${okN===1?'corect':'corecte'}.`);rrCur();renderTop()}}}
-function afterChange(n,rr){const fin=recompute(n);touch();rr();if(fin)celebrate(n)}
+function afterChange(n,rr){const fin=recompute(n);touch();rr();if(fin)celebrate(n);setTimeout(loadCry,600)}
 
 /* ---------- grilă ---------- */
 function gridHTML(n,m){const d=C.fise[n.nr],g=m.g||(m.g={ans:{},hint:{},sub:false,correct:0,res:{}});g.res=g.res||{};g.sel=g.sel||{};
@@ -444,7 +464,7 @@ function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY
     const r=await gridSend(n.key,i,k);if(r===null){g.pend=g.pend||{};g.pend[i]=k;touch();rr();return}
     if(r.error){b.disabled=false;toast(r.error);return}
     delete g.sel[i];const was=g.sub;applyGrid(n,g,i,r);recompute(n);touch();rr();if(!was&&g.sub)celebrate(n)});
-  $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
+  $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;if(!parentMode)logHint(n.key,+b.dataset.gh,true,1);touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
   const r=$('[data-gr]');if(r)r.onclick=async()=>{await parentCall(()=>api('POST','/api/reset-mission',{key:n.key},true));m.g={ans:{},hint:{},sub:false,correct:0,res:{}};recompute(n);touch();rr()}}
 
 /* ---------- Robo (Claude) ---------- */
@@ -485,7 +505,27 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs()}
+  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar)}
+/* ---------- cristale în zona părintelui (etapa 4) ---------- */
+function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…</p>';const g=c.goal;
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${fmtC(c.balance)}</b> cristale <span class="note" style="font-size:14px">(câștigate ${fmtC(c.earned)}${c.bySubject.mate?' · mate '+fmtC(c.bySubject.mate):''}${c.bySubject.engleza?' · engleză '+fmtC(c.bySubject.engleza):''} · folosite ${fmtC(c.spent)})</span></p>${cryGoalHTML(c)}
+   <h4 style="margin:14px 0 6px">Acordă o recompensă</h4><div class="row"><input id="spA" inputmode="decimal" placeholder="cristale" style="width:110px;flex:none"><input id="spR" placeholder="pentru ce (ex: 100 RON credit jocuri PC)"></div>
+   <div class="row" style="margin-top:6px"><button class="pri" id="spGo">Scade cristalele</button><button class="ghost" id="spFix">Corecție (+/−)</button></div>
+   <details style="margin-top:12px"><summary class="note">Obiectiv și reguli (toate se recalculează)</summary>
+    <div class="rules" style="margin-top:8px"><span>Obiectiv (text)</span><span></span></div><input id="gL" value="${escT(g.label)}">
+    <div class="rules" style="margin-top:6px"><span>Cristale necesare</span><input id="gC" inputmode="numeric" value="${g.crystals}"><span>Până pe (AAAA-LL-ZZ)</span><input id="gU" value="${escT(g.until||'')}"></div>
+    <div class="rules" style="margin-top:10px">${Object.keys(c.rules).map(k=>`<span>${escT(c.ruleText[k])}</span><input data-rule="${k}" inputmode="decimal" value="${c.rules[k]}">`).join('')}</div>
+    <button id="rSave" style="margin-top:8px">Salvează obiectivul și regulile</button></details>
+   <details style="margin-top:8px"><summary class="note">Jurnal (${c.journal.length})</summary>${c.journal.map(x=>`<div class="jr"><span>${escT(x.reason)}<br><small class="note">${new Date(x.ts*1000).toLocaleString('ro-RO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${escT(x.subject)}</small></span><b class="${x.delta<0?'neg':''}">${x.delta>0?'+':''}${fmtC(x.delta)}${x.id?` <button class="link" data-undo="${x.id}">anulează</button>`:''}</b></div>`).join('')}</details>`}
+function bindCryPar(){const el=$('#cryPar');if(!el)return;el.innerHTML=cryParHTML();if(!CRY)return;
+  const num=v=>parseFloat(String(v).replace(',','.'));
+  const spend=async sign=>{const a=num($('#spA').value),r=$('#spR').value.trim();if(!a||!r){toast('Scrie câte cristale și pentru ce.');return}
+    CRY=await parentCall(()=>api('POST','/api/crystals/spend',{amount:sign*Math.abs(a),reason:r},true));bindCryPar();renderTop();toast(sign>0?'Gata. Robert primește notificarea.':'Corecția a fost salvată.')};
+  $('#spGo').onclick=()=>spend(1);$('#spFix').onclick=()=>{const a=num($('#spA').value);if(!a){toast('Scrie numărul de cristale: pozitiv adaugă, negativ scade.');return}
+    const r=$('#spR').value.trim()||'corecție';parentCall(()=>api('POST','/api/crystals/spend',{amount:-a,reason:r},true)).then(c=>{CRY=c;bindCryPar();renderTop();toast('Corecția a fost salvată.')})};
+  $('#rSave').onclick=async()=>{const rules={};$$('[data-rule]').forEach(i=>rules[i.dataset.rule]=num(i.value));
+    CRY=await parentCall(()=>api('POST','/api/crystals/settings',{rules,goal:{label:$('#gL').value,crystals:num($('#gC').value),until:$('#gU').value.trim()}},true));bindCryPar();renderTop();toast('Am recalculat cristalele cu noile reguli.')};
+  $$('[data-undo]').forEach(b=>b.onclick=()=>confirmBox('Anulezi această intrare?','Cristalele se recalculează.','Anulează',async()=>{CRY=await parentCall(()=>api('POST','/api/crystals/undo',{id:+b.dataset.undo},true));bindCryPar();renderTop()}))}
 /* ---------- validarea demonstrațiilor (etapa 3) ---------- */
 let PROOFS=null;const PHURL={};
 function proofsHTML(){if(!PROOFS)return '<p class="note">Se încarcă…</p>';
@@ -518,6 +558,7 @@ function drawParent(){
     if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
     rows+=`<tr><td>${n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
   $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Raportul se actualizează singur la 20 de secunde. Cât timp ești aici poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
+   <div class="card"><h3>💎 Cristale</h3><div id="cryPar">${cryParHTML()}</div></div>
    <div class="card"><h3>Demonstrații de validat</h3><div id="proofsList">${proofsHTML()}</div></div>
    <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
    <div class="card"><h3>Engleză: test de plasare</h3><p class="note">Test adaptiv de 20–30 de minute, de la A1 Movers până la B2 First: citire, gramatică, vocabular, ascultare (citită de telefon) și o scriere scurtă pe care o evaluezi tu. Adresa pentru copil: <b>${escT(location.origin)}/placement/</b></p>
@@ -537,7 +578,7 @@ function drawParent(){
   $('#plRes').onclick=()=>{location.href='placement/#parinte'};
   $('#plOpen').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.href='placement/'};
   $('#out').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.hash='harta'};
-  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()});bindProofs()}
+  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar()}
 
 /* ---------- prima pornire ---------- */
 function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibility='hidden';
@@ -559,6 +600,7 @@ function route(){const h=location.hash.slice(1);closeModal();if(!C)return;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
   if(h==='parinte')renderParent();else if(/^(f\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
 addEventListener('hashchange',route);
+$('#cryBtn').onclick=showCry;
 $('#btnParent').onclick=parentGate;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();flush();return}
   if(await pull()){const y=window.scrollY;if(!$('#modalRoot').innerHTML){route();window.scrollTo(0,y)}}});
@@ -570,7 +612,7 @@ addEventListener('online',()=>{if(dirty)flush();processPending()});
   buildNodes();
   let st=null;try{st=await api('GET','/api/state')}catch(e){}
   if(st&&!st.setup){renderSetup(st);return}
-  if(st){applyState(st);processPending()}else{const loc=loadCache()||{};S.m=loc.m||{};dirty=!!loc.dirty;SET=loc.set||SET;S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll()}
+  if(st){applyState(st);processPending();loadCry()}else{const loc=loadCache()||{};S.m=loc.m||{};dirty=!!loc.dirty;SET=loc.set||SET;S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll()}
   route();if(!st)setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');
   if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

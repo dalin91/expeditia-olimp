@@ -5,7 +5,7 @@
 #   bash tests/run_e2e_pi.sh test_etapa3_e2e.py
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TESTS="${*:-test_etapa3_e2e.py test_etapa2_e2e.py test_server_e2e.py test_placement_e2e.py}"
+TESTS="${*:-test_etapa3_e2e.py test_etapa2_e2e.py test_server_e2e.py test_placement_e2e.py test_etapa4_e2e.py}"
 fail=0
 for t in $TESTS; do
   data="$(mktemp -d /tmp/olimp-test.XXXXXX)"

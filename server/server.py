@@ -58,6 +58,8 @@ def init_db():
                     "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
                     "PRIMARY KEY (key, pi, sc, j))")
         con.execute("CREATE TABLE IF NOT EXISTS placement (id TEXT PRIMARY KEY, created INTEGER NOT NULL, updated INTEGER NOT NULL, data TEXT NOT NULL)")
+        # etapa 4: cristalele CHELTUITE / corecțiile părintelui (cele câștigate se calculează din jurnal, vezi crystals())
+        con.execute("CREATE TABLE IF NOT EXISTS crystal_spend (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, amount REAL NOT NULL, reason TEXT NOT NULL)")
 
 def kv_get(k, default=None):
     with db() as con:
@@ -562,6 +564,89 @@ def pl_summary(att):
         out.update(estimate=top["label"] + (f", aproape de {last['label']}" if ratio >= 0.5 else ""), target=last["name"])
     return out
 
+
+# ---------------- cristale (etapa 4) ----------------
+# Cristalele CÂȘTIGATE nu se stochează: se calculează din jurnalul de pe server (verificări, indicii, soluții, gemene,
+# note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
+# Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
+DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0}
+RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
+            "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
+            "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat"}
+DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 200, "until": "2027-03-06"}
+
+def crystal_settings():
+    st, _ = kv_get("settings", {})
+    rules = dict(DEFAULT_RULES); rules.update({k: float(v) for k, v in (st.get("rules") or {}).items() if k in DEFAULT_RULES})
+    goal = dict(DEFAULT_GOAL); goal.update(st.get("goal") or {})
+    return rules, goal
+
+def crystals():
+    rules, goal = crystal_settings()
+    earned = []   # (ts, delta, materie, motiv)
+    with db() as con:
+        ev = con.execute("SELECT ts, kind, key, pi, sc, j, u, val, ok FROM events WHERE parent=0 ORDER BY ts, rowid").fetchall()
+        proofs = con.execute("SELECT key, pi, sc, j, grade, graded FROM proofs WHERE grade IS NOT NULL").fetchall()
+        pls = con.execute("SELECT data FROM placement").fetchall()
+    # Evenimentele se parcurg în ordinea în care au fost scrise (rowid), nu după oră: în aceeași secundă pot fi
+    # și un răspuns corect, și o soluție deschisă, iar ordinea decide dacă răspunsul a fost dat cu ajutor.
+    helped = set()     # (key, pi, 'g' sau '') — a cerut indiciu / Robo
+    solved = set()     # (key, pi, u) — a deschis soluția punctului
+    first_ok = {}      # (key, pi, sc, j) -> (ts, ajutat, după soluție)
+    for ts, kind, key, pi, sc, j, u, val, ok in ev:
+        if kind in ("hint", "robo"):
+            helped.add((key, pi, sc or ""))
+        elif kind == "solution" and sc == "o":
+            for x in (u or "").split(","):
+                solved.add((key, pi, x))
+        elif kind == "check" and ok and sc in ("o", "t", "g") and (key, pi, sc, j) not in first_ok:
+            uu = None
+            if sc == "o":
+                try:
+                    uu = find_part(key, pi, "o", j).get("u", "*")
+                except ValueError:
+                    pass
+            first_ok[(key, pi, sc, j)] = (ts, (key, pi, "g" if sc == "g" else "") in helped, (key, pi, uu) in solved)
+    for (key, pi, sc, j), (ts, was_helped, after_sol) in first_ok.items():
+        lbl = mission_label(key)
+        if sc == "g":
+            r = "grid_help" if was_helped else "grid"
+            earned.append((ts, rules[r], "mate", f"{lbl} · întrebarea {pi + 1}: {RULE_TXT[r]}"))
+            continue
+        try:
+            part = find_part(key, pi, sc, j)
+        except ValueError:
+            continue
+        if part["t"] not in AUTO_TYPES:
+            continue
+        where = f"{lbl} · {part_label(key, pi, sc, j)[0]}"
+        if sc == "t":
+            earned.append((ts, rules["twin"], "mate", f"{where}: {RULE_TXT['twin']}"))
+            continue
+        if after_sol:
+            continue   # după soluție: 0 cristale
+        r = "ok_help" if was_helped else "ok"
+        earned.append((ts, rules[r], "mate", f"{where}: {RULE_TXT[r]}"))
+    for key, pi, sc, j, grade, graded in proofs:
+        r = {3: "proof3", 2: "proof2"}.get(grade)
+        if r:
+            earned.append((graded or 0, rules[r], "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}"))
+    done = sorted(json.loads(d[0]).get("finishedAt") or json.loads(d[0]).get("updated", 0) // 1000 for d in pls if json.loads(d[0]).get("finished"))
+    if done:
+        earned.append((int(done[0]), rules["placement"], "engleza", RULE_TXT["placement"]))
+    with db() as con:
+        spend = con.execute("SELECT id, ts, amount, reason FROM crystal_spend ORDER BY ts").fetchall()
+    tot_e = round(sum(x[1] for x in earned), 2)
+    tot_s = round(sum(x[2] for x in spend), 2)
+    journal = [{"ts": ts, "delta": d, "subject": sub, "reason": why} for ts, d, sub, why in earned if d] + \
+              [{"ts": ts, "delta": -a, "subject": "recompensă" if a > 0 else "corecție", "reason": why, "id": i} for i, ts, a, why in spend]
+    journal.sort(key=lambda x: x["ts"], reverse=True)
+    by_sub = {}
+    for _, d, sub, _ in earned:
+        by_sub[sub] = round(by_sub.get(sub, 0) + d, 2)
+    return {"balance": round(tot_e - tot_s, 2), "earned": tot_e, "spent": tot_s, "bySubject": by_sub,
+            "goal": goal, "rules": rules, "ruleText": RULE_TXT, "journal": journal}
+
 # ---------------- HTTP ----------------
 GZ_CACHE = {}
 
@@ -646,6 +731,11 @@ class H(BaseHTTPRequestHandler):
             settings, _ = kv_get("settings", {}); progress, upd = kv_get("progress", {"m": {}})
             return self.send(200, {"exported": time.strftime("%Y-%m-%d %H:%M"), "settings": settings, "progress": progress},
                              extra={"Content-Disposition": 'attachment; filename="expeditia-olimp-backup.json"'})
+        if p == "/api/crystals":
+            c = crystals()
+            if not valid_session(self.token()):
+                c["journal"] = c["journal"][:60]
+            return self.send(200, c, extra={"Cache-Control": "no-store"})
         if p == "/api/proofs":
             if not self.need_parent():
                 return
@@ -791,6 +881,52 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": bool(prev[0]), "k": int(prev[1]), "a": q["a"], "why": q["why"]})
             record_check(key, i, "g", 0, k, k == q["a"], parent=valid_session(self.token()))
             return self.send(200, {"ok": k == q["a"], "k": k, "a": q["a"], "why": q["why"]})
+        if p == "/api/hint":
+            try:
+                key, pi, grid = str(b.get("key", "")), int(b.get("pi")), bool(b.get("grid"))
+            except (ValueError, TypeError):
+                return self.send(400, {"error": "cerere invalidă"})
+            with LOCK, db() as con:
+                log_event(con, "hint", key, pi, "g" if grid else None, val=b.get("n"), parent=valid_session(self.token()))
+            return self.send(200, {"ok": True})
+        if p == "/api/crystals/spend":
+            if not self.need_parent():
+                return
+            try:
+                amount = round(float(b.get("amount")), 2)
+                reason = str(b.get("reason", "")).strip()[:200]
+                if not reason or amount == 0 or abs(amount) > 100000:
+                    raise ValueError
+            except (ValueError, TypeError):
+                return self.send(400, {"error": "Scrie câte cristale și pentru ce."})
+            with LOCK, db() as con:
+                con.execute("INSERT INTO crystal_spend (ts, amount, reason) VALUES (?,?,?)", (int(time.time()), amount, reason))
+                log_event(con, "crystal_spend", val=f"{amount} {reason}", parent=True)
+            c = crystals()
+            if amount > 0:
+                ntfy(NTFY_CHILD, "Recompensă primită!", f"{reason} · ai folosit {amount:g} cristale, îți rămân {c['balance']:g}.", click=APP_URL or None, tags=["gift"])
+            return self.send(200, c)
+        if p == "/api/crystals/undo":
+            if not self.need_parent():
+                return
+            with LOCK, db() as con:
+                con.execute("DELETE FROM crystal_spend WHERE id=?", (int(b.get("id", 0)),))
+            return self.send(200, crystals())
+        if p == "/api/crystals/settings":
+            if not self.need_parent():
+                return
+            st, _ = kv_get("settings", {"name": "", "unlockAll": False})
+            try:
+                if isinstance(b.get("rules"), dict):
+                    st["rules"] = {k: max(0.0, min(100.0, float(v))) for k, v in b["rules"].items() if k in DEFAULT_RULES}
+                if isinstance(b.get("goal"), dict):
+                    g = b["goal"]
+                    st["goal"] = {"label": str(g.get("label", DEFAULT_GOAL["label"]))[:80], "crystals": max(1, int(float(g.get("crystals", 200)))),
+                                  "until": str(g.get("until", ""))[:10]}
+            except (ValueError, TypeError):
+                return self.send(400, {"error": "valori invalide"})
+            kv_set("settings", st)
+            return self.send(200, crystals())
         if p == "/api/proof":
             try:
                 key, pi, sc, j = str(b.get("key", "")), b.get("pi"), str(b.get("sc", "o")), b.get("j")
@@ -872,6 +1008,8 @@ class H(BaseHTTPRequestHandler):
             if not robo_allowed():
                 return self.send(429, {"error": "Robo are nevoie de o pauză. Încearcă mai târziu."})
             try:
+                with LOCK, db() as con:
+                    log_event(con, "robo", str(b.get("key", "")), int(b.get("pi", -1)), parent=valid_session(self.token()))
                 text = robo_answer(str(b.get("key", "")), int(b.get("pi", -1)), int(b.get("h", 0)), str(b.get("q", "")))
                 return self.send(200, {"text": text})
             except urllib.error.HTTPError as e:
@@ -942,7 +1080,10 @@ class H(BaseHTTPRequestHandler):
             att["writing"] = {"task": att["writingTask"], "text": text, "words": len(re.findall(r"[A-Za-z']+", text)),
                               "secs": max(0, min(7200, int(b.get("secs") or 0))), "skipped": bool(b.get("skipped"))}
             att["expect"], att["finished"] = "done", True
+            att["finishedAt"] = int(time.time())
             pl_put(att)
+            ntfy(NTFY_PARENT, "Testul de engleză e gata", "Rezultatul și compunerea de notat sunt în Zona părintelui → Vezi rezultatele testului.",
+                 click=(APP_URL + "placement/#parinte") if APP_URL else None, tags=["books"])
             return self.send(200, {"expect": "done"})
         if p == "/api/placement/review":
             if not self.need_parent():

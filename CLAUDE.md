@@ -57,6 +57,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_etapa2_e2e.py    # etapa 2: verificare pe server, soluție/geamănă pe puncte, offline, grile (cu aserțiuni)
   test_check_parity.py  # verificarea din Python = vechea verificare din JS (legacy_check.js) pe ~8 700 de cazuri
   test_etapa3_e2e.py    # etapa 3: pas de control, poză, validare, notificări (server ntfy fals pe :8097)
+  test_etapa4_e2e.py    # etapa 4: cristale (sume exacte, reguli, recompense, obiectiv)
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -144,6 +145,15 @@ Verificat pe Pi 5: `verify_controls.py` (68/68), paritate, `test_etapa3_e2e.py` 
 Încă neimplementat din plan (etape ulterioare): rezumatul zilei, alerta de sâmbătă, notificările de program pentru Robert (au nevoie de calendar/orar — etapa 4).
 ## Test de plasare la engleză (adăugat 3 dec 2026)
 Pagina `/placement/` (pe Pi: `https://pi5-1.tail813aa2.ts.net:8443/placement/`; link și din Zona părintelui). Adaptiv: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First, câte 10 itemi (3 gramatică/vocabular, text + 3 întrebări, 2 completări, ascultare + 2 întrebări); trece mai departe cu ≥70% din itemii la care a putut răspunde. Ascultarea folosește vocea telefonului (speechSynthesis, en-GB, max. 2 ascultări; „Nu se aude nimic” o scoate din scor). La final, o scriere pe nivelul atins, evaluată de părinte cu o grilă 0–5 (conținut, organizare, limbă); vorbirea e opțională, tot cu grilă. Rezultatele: `/placement/#parinte`. Verificat în cloud cu `tests/test_placement_e2e.py` (ALL OK, inclusiv 360 px); **neverificat pe iPhone real**: vocea en-GB din Safari și ascultarea în aplicația instalată.
+
+## Etapa 4 (3 dec 2026) — cristale
+Decizia părintelui: munca pe ~3 luni (2 sesiuni/săptămână la matematică + 2 la engleză) se transformă în cristale, iar Robert le revendică la final ca **100 RON credit pentru jocuri pe PC**. Obiectiv implicit: **200 de cristale până pe 6 martie 2027** (matematica dă cel mult 191 pe tot planul; restul vine din engleză), modificabil din zona Părinte. Testul de engleză terminat = 5 cristale (decis).
+- Cristalele **câștigate nu se stochează**: `crystals()` le calculează din tabela `events` (verificări, indicii, Robo, soluții), `proofs` (note) și `placement`, cu regulile din `settings.rules` (implicit: corect fără ajutor 1, cu indicii/Robo 0,25, după soluție 0, punct din geamănă 0,5, demonstrație completă 1 / jumătate 0,5, grilă 1 / cu indiciu 0,25, test engleză 5). Schimbarea regulilor recalculează tot. Decizia „cu ajutor / după soluție” se ia după **ordinea evenimentelor** (rowid), nu după oră. Evenimentele părintelui (`parent=1`) nu aduc cristale.
+- Cheltuielile și corecțiile: tabela `crystal_spend`; recompensa trimite notificare lui Robert.
+- Indiciile se notează pe server (`POST /api/hint`, cu coadă locală când nu e legătură).
+- API: `GET /api/crystals` (sold, obiectiv, reguli, jurnal; fără parolă doar ultimele 60 de rânduri), `POST /api/crystals/spend` {amount, reason} (negativ = corecție în plus), `/api/crystals/undo` {id}, `/api/crystals/settings` {rules, goal} — toate trei cu parola de părinte.
+- Robert vede soldul sus (💎) și, la apăsare, obiectivul și jurnalul. Părintele: cardul „Cristale” din zona Părinte.
+Încă de făcut din etapa 4 a planului: obiectivul săptămânal (4 sesiuni), seria în săptămâni și alerta de sâmbătă — au nevoie de calendarul școlar și de zilele sesiunilor.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
