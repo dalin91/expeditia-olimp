@@ -1,0 +1,552 @@
+{
+"b0a882f3c1c1fb95": {
+"turns": [
+[
+"en_GB-alan-medium",
+"Are you taking the bus to the concert, Sara?"
+],
+[
+"en_GB-cori-high",
+"I was going to, but my dad offered to drive me there. My sister and I will cycle home afterwards."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"4baa42aaa97db09c": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I wanted to get some strawberries, but they'd sold out, so I bought cherries instead. Mum had already bought the apples."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"880f6957cd861a1b": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Friday will be wet and windy, but the rain will clear overnight, and Saturday will be sunny, although quite cold. Snow is possible on Sunday in the mountains."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"5bdd3f744a05f0fc": {
+"turns": [
+[
+"en_GB-jenny_dioco-medium",
+"Dad, have you seen my keys? They're not in my bag."
+],
+[
+"en_GB-northern_english_male-medium",
+"Did you check your jacket pocket?"
+],
+[
+"en_GB-jenny_dioco-medium",
+"Yes, nothing there."
+],
+[
+"en_GB-northern_english_male-medium",
+"Look, they're on the kitchen table, next to the fruit bowl."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"470feb1c6ef010dd": {
+"turns": [
+[
+"en_GB-alan-medium",
+"The film starts at seven, doesn't it?"
+],
+[
+"en_GB-cori-high",
+"No, that's when the cinema opens its doors. The film itself starts at quarter past seven, and it finishes at nine."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"53bc41cb7f682ae6": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I played football for years, but after I hurt my knee I stopped. I tried tennis for a while, but now I go swimming three times a week. It's much better for my knee."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"9280230f0387a132": {
+"turns": [
+[
+"en_US-lessac-high",
+"So what did you get for your birthday, Ella?"
+],
+[
+"en_GB-jenny_dioco-medium",
+"My aunt was going to give me a book, but in the end she gave me a watch. And my parents got me the headphones I wanted."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"a8e6b11a9c2e15d2": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Hello everyone, and welcome to the information evening for the Young Explorers summer camp. The camp takes place at Lake Snagov, and this year it runs from the fourteenth to the twenty-first of July. Every morning there are outdoor activities: kayaking, orienteering and rock climbing. In the afternoons you can choose between photography and cooking. The price is one thousand two hundred lei, which includes all meals and equipment, but not the bus. You will need to bring a sleeping bag, a torch and strong shoes. Mobile phones are allowed, but only in the evenings. To book a place, please visit our website before the thirtieth of April."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"41c8af8445f4e937": {
+"turns": [
+[
+"en_GB-alan-medium",
+"What did you think of the film?"
+],
+[
+"en_GB-cori-high",
+"The special effects were amazing, but the story was so predictable that I nearly fell asleep."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"b19c09300e958841": {
+"turns": [
+[
+"en_GB-jenny_dioco-medium",
+"Are you looking forward to the school trip?"
+],
+[
+"en_GB-northern_english_male-medium",
+"Not really. I'd rather go to the science museum than to the castle again. We went there last year. At least I'll be with my friends."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"e073770b800c1a0d": {
+"turns": [
+[
+"en_US-ryan-high",
+"Have you finished the history project?"
+],
+[
+"en_GB-cori-high",
+"Almost. Neither Maria nor I could find any information about the old bridge, so we're going to ask the librarian tomorrow."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"f20b9e3b6220670a": {
+"turns": [
+[
+"en_GB-alan-medium",
+"How's your new phone?"
+],
+[
+"en_GB-jenny_dioco-medium",
+"The camera's brilliant, but the battery is a nightmare. I have to charge it twice a day."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"a47f6fab71ece6ba": {
+"turns": [
+[
+"en_GB-cori-high",
+"Why did you start helping at the animal shelter?"
+],
+[
+"en_GB-northern_english_male-medium",
+"My parents thought it would teach me to be responsible, but honestly, I just love dogs. Walking them is the best part of my week."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"d4c12e31bfb9b451": {
+"turns": [
+[
+"en_US-lessac-high",
+"Shall we try the new café?"
+],
+[
+"en_US-ryan-high",
+"Sure, although my brother says it's quite expensive. The cakes are supposed to be fantastic, though."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"52222f0b2f9bdcd8": {
+"turns": [
+[
+"en_GB-alan-medium",
+"With me today is Daria, who's fourteen and has just won a national photography competition. Daria, how did you start taking photos?"
+],
+[
+"en_GB-cori-high",
+"My grandfather gave me his old camera when I was ten. At first I only took photos of our cat, but then I started photographing birds in the park near our flat."
+],
+[
+"en_GB-alan-medium",
+"What was the winning photo?"
+],
+[
+"en_GB-cori-high",
+"It's a heron catching a fish. I waited by the lake for nearly three hours, and I almost went home because my hands were so cold."
+],
+[
+"en_GB-alan-medium",
+"And what did you win?"
+],
+[
+"en_GB-cori-high",
+"A week-long photography course in the Danube Delta this summer. I'm really excited, because I've never been there."
+],
+[
+"en_GB-alan-medium",
+"Do you use your phone for photos?"
+],
+[
+"en_GB-cori-high",
+"Sometimes, for quick pictures. But for birds you need a proper zoom, so I prefer my camera."
+],
+[
+"en_GB-alan-medium",
+"What advice would you give other young photographers?"
+],
+[
+"en_GB-cori-high",
+"Be patient. And don't delete your bad photos straight away. You can learn a lot from your mistakes."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"89d6969b9b021d94": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"We were going to meet outside the cinema, but it's raining, so let's meet inside the shopping centre, by the bookshop."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"b86f90c6110c869b": {
+"turns": [
+[
+"en_GB-jenny_dioco-medium",
+"I've got my phone and my wallet, but I can't find my umbrella anywhere. I think I left it on the bus."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"0965652cef92cf53": {
+"turns": [
+[
+"en_GB-alan-medium",
+"Shall we have pizza tonight?"
+],
+[
+"en_GB-jenny_dioco-medium",
+"We had pizza on Friday. Let's make pasta. There's some in the cupboard."
+],
+[
+"en_GB-alan-medium",
+"Fine. And fish tomorrow, then."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"9c47184b94bca9ec": {
+"turns": [
+[
+"en_US-ryan-high",
+"Tickets for the museum are usually twenty lei, but students pay half price, so it's only ten lei for you. The audio guide costs five lei extra."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"a7fb4c0c537d78d2": {
+"turns": [
+[
+"en_GB-cori-high",
+"I was going to go shopping with Ana, but she's ill, so I'll help my dad paint the garage instead. On Sunday I'm playing tennis."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"b845f0359ad301de": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"We didn't see any bears in the end, although the guide said they live there. We saw lots of deer, and a fox ran across the path just in front of us!"
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"9dea152a8f9318ea": {
+"turns": [
+[
+"en_US-lessac-high",
+"The shop's usually open until eight, but today is a holiday, so we close at five. Tomorrow we open at nine."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"228bb6b594cf930e": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Good morning, this is your school radio. The inter-school football tournament will take place on Saturday the ninth of May, at the sports centre in Titan Park. The first match begins at half past nine, and each match lasts twenty minutes. Every team needs seven players and two reserves. All players must wear shin pads. Water and fruit will be provided, but please bring your own lunch. The winning team will receive a trophy and free tickets to a national league match. If you want to join our school team, speak to Mr Ionescu in the gym before Friday."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"c50f317cf7968c40": {
+"turns": [
+[
+"en_GB-cori-high",
+"How was the maths test?"
+],
+[
+"en_GB-northern_english_male-medium",
+"Easier than I expected, actually. I thought the last question would be impossible, but I'd practised that kind of problem."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"a2c57db89e71197b": {
+"turns": [
+[
+"en_GB-jenny_dioco-medium",
+"Do you want to come to the climbing centre on Sunday?"
+],
+[
+"en_GB-alan-medium",
+"I'd love to, but I've promised to help my grandad move house. Maybe next weekend?"
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"d018d1c6f93695f6": {
+"turns": [
+[
+"en_US-lessac-high",
+"What do you think of the new library?"
+],
+[
+"en_US-ryan-high",
+"It's much brighter than the old one, and there are more computers. I just wish it stayed open later."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"d3603bf01edde67b": {
+"turns": [
+[
+"en_GB-alan-medium",
+"You look tired."
+],
+[
+"en_GB-cori-high",
+"I am. I've been revising for the history exam since six this morning. I'll have a break after lunch."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"f53df658f2ee7628": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Have you read the book for English class yet?"
+],
+[
+"en_GB-jenny_dioco-medium",
+"Yes, I finished it yesterday. The beginning was slow, but the ending was such a surprise that I want to read it again."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"4c2bb68b13b093dd": {
+"turns": [
+[
+"en_US-ryan-high",
+"Is your sister coming to the party?"
+],
+[
+"en_GB-cori-high",
+"She wanted to, but she's got a piano exam the next morning, so Mum said no."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"57620eb287e15666": {
+"turns": [
+[
+"en_GB-alan-medium",
+"Today I'm talking to Ioana, who has played chess since she was seven. Ioana, how long have you been in the national team?"
+],
+[
+"en_GB-cori-high",
+"For two years now. I joined after I won the junior championship in twenty twenty-four."
+],
+[
+"en_GB-alan-medium",
+"Who taught you to play?"
+],
+[
+"en_GB-cori-high",
+"My grandmother, actually. She's not a professional, but she's very patient, and she still beats me sometimes."
+],
+[
+"en_GB-alan-medium",
+"What's the hardest part of a tournament?"
+],
+[
+"en_GB-cori-high",
+"Concentration. A game can last four hours, so I've started running in the mornings. It really helps my brain."
+],
+[
+"en_GB-alan-medium",
+"How do you prepare for a game?"
+],
+[
+"en_GB-cori-high",
+"I study my opponent's old games online, but I never play on the day before a tournament. I go for a walk or read a book instead."
+],
+[
+"en_GB-alan-medium",
+"And your next competition?"
+],
+[
+"en_GB-cori-high",
+"It's in Vienna in March. I've never played there before, so I'm a bit nervous."
+],
+[
+"en_GB-alan-medium",
+"What would you say to someone who wants to start playing?"
+],
+[
+"en_GB-cori-high",
+"Don't worry about losing. I lost almost every game in my first year, and that's how I learned."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+}
+}

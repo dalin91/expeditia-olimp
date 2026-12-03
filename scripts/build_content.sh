@@ -16,3 +16,4 @@ python3 split_content.py
 python3 build_robo.py
 python3 build_placement.py
 python3 build_english.py
+python3 build_audio.py    # ascultările de engleză (Piper, local; doar ce lipsește)

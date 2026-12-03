@@ -47,7 +47,7 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
-  english_b1.py    # traseul de engleză B1→B2 (misiuni originale) → build_english.py → server/static/english.json + server/english_answers.json
+  english_b1.py    # traseul de engleză B1→B2 (misiuni originale, format B1 Preliminary) → build_english.py → english.json + english_answers.json + audio_manifest.json → build_audio.py (Piper) → server/static/audio/
   placement_en.py  # SURSA testului de engleză (50 de itemi originali, Movers→B2 First, scrieri, grile)
   build_placement.py → validează și scrie server/placement_en.json
   verify_a.py verify_bc.py verify_tw.py verify_controls.py   # verifică PRIN CALCUL toate răspunsurile și pașii de control
@@ -166,6 +166,13 @@ Decizii: Robert e B1, aproape de B2 (testul de plasare, `docs/engleza/plasare-20
 - Harta: file „Matematică / Engleză”; cheile misiunilor `e1…e4`.
 - Răspunsurile date de părinte (cu parola) se notează doar în jurnal, nu devin progresul copilului. `GET /api/state` trece și el prin `sanitize_progress` (serverul completează ce a verificat).
 - Test: `tests/test_engleza_e2e.py`.
+
+**Revizia din 3 dec (seara), la cererea părintelui:**
+- **Format complet B1 Preliminary for Schools**: misiunile au părți de examen (Citire 1–6, Ascultare 1–4, Scriere 1–2, Vorbire 1–4) cu numărul de variante de la examen; `build_english.py` verifică rotația (fiecare ciclu de 4 misiuni acoperă toate părțile), poziția răspunsurilor, lungimile și pozele de la vorbire (autor + licență). Pozele de descris: `server/static/img/` (Wikimedia Commons, CC BY / CC BY-SA, creditate sub poză).
+- **Ascultări cu voci neurale Piper**, generate dinainte pe Pi (nu mai citește telefonul): vocea principală **D = en_GB-northern_english_male-medium** (aleasă de părinte), plus A/B/C/E/F pentru dialoguri. `build_english.py` scrie `server/audio_manifest.json`, `content/build_audio.py` generează ce lipsește în `server/static/audio/<hash>.mp3` (gitignored; imagine `local/piper:2` din `tools/piper/`, voci în `/opt/docker/piper/voices`). Fiecare înregistrare se aude de cel mult 2 ori; transcrierea apare la „Răspunsurile”.
+- **Vorbire înregistrată** (`speak`): MediaRecorder în telefon (doar pe HTTPS: `…ts.net:8443`, nu pe olimp.lab), Robert se ascultă, poate reînregistra, trimite. Înregistrarea stă în `/data/rec` (60 de zile), **whisper.cpp** (serviciul `olimp-whisper` din `docker-compose.yml`, compilat pe Pi 5, model `small.en-q5_1` în `server/whisper/models/`, gitignored) o transcrie în fundal (~0,9× durata). Părintele o ascultă în zona Părinte, vede transcrierea, durata și cuvintele pe minut, notează (Foarte bun / Bun / De refăcut + „de lucrat la pronunție/gramatică”) și poate scrie un **mesaj** pentru Robert (și la compuneri). „De refăcut” la engleză = Robert poate trimite din nou.
+- Cristale engleză: răspuns corect 0,15 · compunere 1 / 0,5 · răspuns vorbit 0,5 / 0,25 (≈ 7–8 pe misiune).
+- Wyse nu e folosit pentru Whisper: procesorul (Celeron J4105) nu are AVX; Pi 5 e mai rapid.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

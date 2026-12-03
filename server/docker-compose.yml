@@ -20,8 +20,23 @@ services:
       NTFY_TOPIC_CHILD: ${NTFY_TOPIC_CHILD:-olimp-robert}
       APP_URL: ${APP_URL:-}
       PHOTO_KEEP_DAYS: "60"
+      # Transcrierea înregistrărilor de vorbire (engleză), locală: serviciul whisper de mai jos
+      WHISPER_URL: ${WHISPER_URL:-http://olimp-whisper:8080}
     volumes:
       - olimp-data:/data     # aici stau progresul, parola (criptată) și backup-urile zilnice
+
+  whisper:
+    # whisper.cpp v1.9.5 compilat pe Pi 5 (arm64), model small.en (q5_1) în ./whisper/models (nu în git):
+    #   curl -L -o whisper/models/ggml-small.en-q5_1.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin
+    build: ./whisper
+    image: local/whisper-cpp:1.9.5
+    container_name: olimp-whisper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8178:8080"   # doar local, pentru teste
+    volumes:
+      - ./whisper/models:/models:ro
+    mem_limit: 1g
 
 volumes:
   olimp-data:

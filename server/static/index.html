@@ -93,6 +93,9 @@ button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
 .ctl{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
 .tabs{display:flex;gap:8px;margin:12px 0 4px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#1a0d08;font-weight:800}
+.rec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.rec audio{width:100%;margin-top:4px}.rec .live{color:#ff8a8a;font-weight:800}
+.simg{max-width:100%;border-radius:12px;margin:6px 0 2px;display:block}.credit{font-size:11.5px;color:var(--mute);margin:0 0 6px}
+.tips{margin:6px 0;padding-left:20px;font-size:15px;color:#cfd0ff}
 .stack{display:flex;flex-direction:column;gap:6px;margin-top:4px}.stack button{align-self:flex-start;min-width:120px}
 .rule{background:#1d2a5c;border-left:4px solid #7ad3ff;border-radius:10px;padding:8px 12px;font-size:15.5px;margin-bottom:8px}
 .etext{background:var(--bg2);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.55}.etext p{margin:0 0 8px}
@@ -191,7 +194,7 @@ function nodeData(n){return n.en?n.em:n.type==='boss'?n.boss:C.fise[n.nr]}
 function partsOf(n){return n.type==='grid'?null:nodeData(n).probs}
 
 /* ---------- scor ---------- */
-const AUTO=t=>!['proof','self','write'].includes(t);
+const AUTO=t=>!['proof','self','write','speak'].includes(t);
 function ensureTw(p){return p.tw||(p.tw={on:false,parts:{},gave:false,sol:false,us:[]})}
 function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
 /* ---------- etapa 2: răspunsuri, soluții și gemene vin de la server ---------- */
@@ -213,8 +216,8 @@ function twinOn(pr,p,us){const t=ensureTw(p);if(!t.on){t.on=true;t.us=[]}t.us=[.
 function applyAns(p,sc,r){if(!r||!r.answers)return;Object.entries(r.answers).forEach(([j,a])=>{const c=j[0]==='c',jj=+(c?j.slice(1):j),st=sc==='t'?tpt(p,jj):pt(p,jj);if(c){st.c=st.c||{ok:false,tries:0,gave:false,val:''};st.c.ans=a}else st.ans=a})}
 function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}
 const ctlOk=st=>!!(st&&st.c&&st.c.ok&&!st.c.gave);
-function partStars(p,part,st){if(part.t==='write')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;return Math.max(1,3-p.h)}
-function partResolved(part,st){if(part.t==='write')return !!st.sub;if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
+function partStars(p,part,st){if(part.t==='write'||part.t==='speak')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;return Math.max(1,3-p.h)}
+function partResolved(part,st){if(part.t==='write'||part.t==='speak')return !!st.sub&&st.grade!==0;if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
 const ctlOpen=(part,st)=>part.t==='proof'&&!(st.c&&(st.c.ok||st.c.gave));
 const proofWaiting=m=>Object.values((m&&m.p)||{}).some(p=>[...Object.values(p.parts||{}),...Object.values((p.tw&&p.tw.parts)||{})].some(x=>x&&x.sub&&x.grade==null));
 function twinState(pr,p){if(!pr.tw||!p.tw||!p.tw.on)return 'none';const t=p.tw;if(t.gave)return 'lost';
@@ -324,8 +327,8 @@ function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aide
   const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
   h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
   if(ROBO)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
-  const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;
-  h+=wrOpen?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
+  const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak');
+  h+=wrOpen||spk?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
   us.filter(shown).forEach(u=>{let body;
     if(!pr.sol)body=`Verifică-te cu baremul oficial: <a href="${nodeData(n).link}" target="_blank" rel="noopener">subiect și barem</a>.`;
     else{const id=`${n.key}:${pi}:o:${u}`,r=X.sol[id];
@@ -344,6 +347,7 @@ function twinHTML(pr,pi,p){const t=p.tw,td=twData(pr);
   return h+`</div>`}
 function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${pi}:${sc}:${j}`,pend=st.pend!=null&&!st.ok;
   let h=`<div class="part ${st.ok||(st.self!=null&&st.self>0)?'done':''}" id="${id}"><div class="q">${part.q}</div>`;
+  if(part.audio){const left=Math.max(0,2-(st.plays||0));h+=`<div class="row" style="margin:4px 0 6px"><button class="pri" data-iplay="${key}" ${left||parentMode?'':'disabled'}>▶ Ascultă${parentMode?'':` (${left} ${left===1?'dată rămasă':'ori rămase'})`}</button></div>`}
   const dis=(st.ok||st.gave||pend)?'disabled':'';
   if(['num','set','str','pairs'].includes(part.t)){const ph=part.t==='num'?'număr':part.t==='str'?'cifre':part.t==='pairs'?'ex: (2,5), (7,2)':'numere separate prin virgulă';
     h+=`<div class="row"><input id="in_${id}" inputmode="${part.t==='pairs'?'text':part.t==='num'?'numeric':'decimal'}" autocomplete="off" placeholder="${ph}" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`}
@@ -353,15 +357,53 @@ function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${p
   else if(part.t==='proof')h+=proofHTML(pi,sc,part,j,st,solShown,key);
   else if(part.t==='txt'||part.t==='fix')h+=`<div class="stack"><input id="in_${id}" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${part.t==='fix'?'scrie propoziția corectată':'răspunsul tău'}" value="${escT(st.val!=null&&st.val!==''?st.val:(part.t==='fix'?part.orig:''))}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`;
   else if(part.t==='write')h+=writeHTML(pi,sc,part,j,st,key);
+  else if(part.t==='speak')h+=speakHTML(pi,sc,part,j,st,key);
   else if(part.t==='self'){h+=st.self?`<div class="fb ok">Gata · ★★★</div>`:`<button data-selfdone="${key}">Am rezolvat</button>`}
   if(AUTO(part.t)){if(st.ok)h+=`<div class="fb ok">Corect! ${st.tries>1?'(din '+st.tries+' încercări)':''}</div>`;else if(st.gave)h+=`<div class="fb no">Răspunsul corect: ${escT(st.ans||'vezi soluția')}</div>`;
     else if(pend)h+=`<div class="fb" id="fb_${id}">${PEND_MSG}</div>`;else h+=`<div class="fb" id="fb_${id}"></div>`}
   return h+`</div>`}
+const RECS={};let RECNOW=null;
+const GRADE_EN={3:'Foarte bun',2:'Bun, cu de lucru',0:'De refăcut'};
+const noteHTML=st=>st.note?`<div class="steps"><b>Mesaj de la părinte:</b> ${escT(st.note)}</div>`:'';
+function speakHTML(pi,sc,part,j,st,key){const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  let h=(part.img?`<img class="simg" src="${part.img}" alt="fotografia de descris"><p class="credit">${escT(part.credit||'')}</p>`:'')+
+    (part.tips?`<ul class="tips">${part.tips.map(t=>`<li>${escT(t)}</li>`).join('')}</ul>`:'');
+  if(st.sub&&st.grade!=null&&st.grade!==0)return h+`<div class="pstat fb ok">Notat de părinte: ${GRADE_EN[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Mai lucrează la pronunție și la gramatică: ascultă-te și repetă mai rar.</div>`:'')+noteHTML(st);
+  if(st.sub&&st.grade==null)return h+`<div class="pstat wait">Trimis părintelui · așteaptă nota.</div>`;
+  if(st.sub&&st.grade===0)h+=`<div class="pstat fb no">Părintele a cerut să încerci din nou.</div>`+noteHTML(st);
+  const r=RECS[curKey+':'+key],live=RECNOW&&RECNOW.key===curKey+':'+key;
+  h+=`<p class="note" style="margin:4px 0">Cam ${part.secs} de secunde. Vorbește clar, în propoziții întregi.</p><div class="rec">`;
+  if(live)h+=`<button class="pri" data-rec="${key}">⏹ Oprește</button><span class="live" id="rt_${key.replace(/:/g,'_')}">● ${mm(RECNOW.secs||0)}</span>`;
+  else if(r)h+=`<audio controls src="${r.url}"></audio><button class="pri" data-recsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button><button class="ghost" data-recagain="${key}">Înregistrează din nou</button>`;
+  else h+=`<button class="pri" data-rec="${key}" ${parentMode?'disabled':''}>🎙 Înregistrează</button>`;
+  return h+`</div>`}
+async function recToggle(n,key,g,rr){const id=n.key+':'+key;
+  if(RECNOW&&RECNOW.key===id){RECNOW.mr.stop();return}
+  if(RECNOW){toast('Oprește întâi cealaltă înregistrare.');return}
+  if(!window.isSecureContext||!navigator.mediaDevices||!window.MediaRecorder){toast('Microfonul merge doar pe adresa sigură (https://…ts.net:8443), nu pe olimp.lab sau pe IP.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Nu am acces la microfon. Pe iPhone: Setări → Safari → Microfon → Permite.');return}
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];RECNOW={key:id,mr,secs:0,t0:Date.now()};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(RECNOW.tm);const blob=new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]});
+    RECNOW=null;if(blob.size<1000){toast('Înregistrarea e prea scurtă. Încearcă din nou.');rr();return}RECS[id]={blob,url:URL.createObjectURL(blob)};rr()};
+  RECNOW.tm=setInterval(()=>{if(!RECNOW)return;RECNOW.secs=(Date.now()-RECNOW.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
+    if(el)el.textContent='● '+Math.floor(RECNOW.secs/60)+':'+String(Math.floor(RECNOW.secs%60)).padStart(2,'0');if(RECNOW.secs>g.part.secs+30)RECNOW.mr.stop()},250);
+  mr.start(1000);rr()}
+async function recSend(n,key,g,rr,b){const r=RECS[n.key+':'+key];if(!r)return;b.disabled=true;
+  const data=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(r.blob)});
+  try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,audio:data});g.st.sub=true;g.st.grade=null;delete RECS[n.key+':'+key];afterChange(n,rr);
+    toast('Am trimis înregistrarea părintelui. Primești nota când o ascultă.')}
+  catch(e){b.disabled=false;toast(e.status?e.message:'Nu am putut trimite: nu e legătură cu serverul. Înregistrarea e păstrată; încearcă din nou.')}}
+function playClip(url,onend){const a=new Audio(url);let done=false,tm=null;const fin=()=>{if(done)return;done=true;clearTimeout(tm);onend&&onend()};
+  a.onloadedmetadata=()=>{if(isFinite(a.duration))tm=setTimeout(fin,(a.duration+4)*1000)};   // siguranță dacă „ended” nu vine
+  a.onended=fin;a.onerror=()=>{toast('Înregistrarea nu s-a putut porni. Verifică legătura cu serverul.');fin()};a.play().catch(()=>{toast('Apasă din nou pe „Ascultă”.');fin()})}
 function writeHTML(pi,sc,part,j,st,key){const wc=t=>(String(t||'').match(/[A-Za-z']+/g)||[]).length;
-  if(st.sub){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru',0:'De refăcut'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'');
+  if(st.sub&&st.grade!==0){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'')+noteHTML(st);
     return `<div class="pstat wait">Trimisă părintelui · așteaptă nota. Uită-te la model și la lista de verificare de mai jos.</div>`}
+  const redo=st.sub&&st.grade===0?`<div class="pstat fb no">Părintele a cerut să o scrii din nou.</div>`+noteHTML(st):'';
   const n=wc(st.draft);
-  return `<textarea class="wr" id="wr_${key.replace(/:/g,'_')}" data-wdraft="${key}" autocapitalize="sentences" spellcheck="false" placeholder="Scrie aici (${part.min}–${part.max} de cuvinte)">${escT(st.draft||'')}</textarea>
+  return redo+`<textarea class="wr" id="wr_${key.replace(/:/g,'_')}" data-wdraft="${key}" autocapitalize="sentences" spellcheck="false" placeholder="Scrie aici (${part.min}–${part.max} de cuvinte)">${escT(st.draft||'')}</textarea>
    <p class="wc note" id="wc_${key.replace(/:/g,'_')}">${n} cuvinte · cerut ${part.min}–${part.max}</p><div class="row"><button class="pri" data-wsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button></div>`}
 const PHOTOS={};   // poza aleasă, până la trimitere (doar în memorie)
 const GRADE_TXT={3:'Complet',2:'Jumătate',0:'Nu e încă bună'};
@@ -449,10 +491,15 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-self]').forEach(b=>b.onclick=()=>{const k=b.dataset.self.split(':'),g=get(k.slice(0,3).join(':'));g.st.self=+k[3];afterChange(n,rr)});
   $$('[data-selfdone]').forEach(b=>b.onclick=()=>{get(b.dataset.selfdone).st.self=3;afterChange(n,rr)});
   $$('[data-play]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.play,p=ps(m,pi),pr=probs[pi];if(!parentMode){if((p.plays||0)>=2)return;p.plays=(p.plays||0)+1;touch()}
-    b.disabled=true;b.textContent='🔊 Ascultă cu atenție…';speakEN(pr.audio,0.9,()=>rr())});
+    b.disabled=true;b.textContent='🔊 Ascultă cu atenție…';playClip(pr.audio,()=>rr())});
+  $$('[data-iplay]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.iplay);if(!parentMode){if((g.st.plays||0)>=2)return;g.st.plays=(g.st.plays||0)+1;touch()}
+    b.disabled=true;b.textContent='🔊 Ascultă…';playClip(g.part.audio,()=>rr())});
+  $$('[data-rec]').forEach(b=>b.onclick=()=>recToggle(n,b.dataset.rec,get(b.dataset.rec),rr));
+  $$('[data-recsend]').forEach(b=>b.onclick=()=>recSend(n,b.dataset.recsend,get(b.dataset.recsend),rr,b));
+  $$('[data-recagain]').forEach(b=>b.onclick=()=>{delete RECS[n.key+':'+b.dataset.recagain];rr()});
   $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);
     const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max});
-  $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;
+  $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;g.st.grade=null;
     if(!txt){toast('Scrie întâi compunerea.');return}
     const go=async()=>{b.disabled=true;try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,text:txt});g.st.sub=true;g.st.text=txt;afterChange(n,rr);toast('Am trimis compunerea părintelui. Acum poți vedea modelul și lista de verificare.')}
       catch(e){b.disabled=false;toast(e.status?e.message:'Nu am putut trimite: nu e legătură cu serverul. Textul e păstrat; încearcă din nou puțin mai târziu.')}};
@@ -593,7 +640,7 @@ let PROOFS=null;const PHURL={};
 function proofsHTML(){if(!PROOFS)return '<p class="note">Se încarcă…</p>';
   const wait=PROOFS.filter(x=>x.grade==null),done=PROOFS.filter(x=>x.grade!=null);
   const self=['Nu am știut','Am avut ideea, dar nu am terminat','Aproape, mi-a lipsit ceva','Complet și corect'];
-  const one=(x,i)=>{const id=`pf${i}`;if(x.kind==='write')return writePf(x,i);return `<div class="pf" id="${id}"><b>${escT(x.mission)} · ${escT(x.label)}</b><div class="q" style="margin-top:4px">${x.q||''}</div>
+  const one=(x,i)=>{const id=`pf${i}`;if(x.kind==='write')return writePf(x,i);if(x.kind==='speak')return speakPf(x,i);return `<div class="pf" id="${id}"><b>${escT(x.mission)} · ${escT(x.label)}</b><div class="q" style="margin-top:4px">${x.q||''}</div>
     ${x.twinHtml?`<details><summary class="note">Enunțul gemenei</summary><div class="stmt">${x.twinHtml}</div></details>`:''}
     <p class="note" style="margin:6px 0">Pasul de control: ${x.ctlOk?'<span style="color:var(--ok)">corect</span> (1★)':'<span style="color:var(--bad)">nerezolvat</span>'}${x.ctlQ?` · <i>${escT(x.ctlQ.replace('Pasul de control: ',''))}</i> → ${escT(x.ctlAns||'')}`:''}<br>
     Robert crede: <b>${x.self!=null?self[x.self]:'—'}</b></p>
@@ -604,22 +651,36 @@ function proofsHTML(){if(!PROOFS)return '<p class="note">Se încarcă…</p>';
     <div class="row">${[[3,'Complet ★★★'],[2,'Jumătate ★★'],[0,'Nimic']].map(([g,t])=>`<button class="${g===3?'pri':''}" data-grade="${i}:${g}">${t}</button>`).join('')}</div></div>`};
   return (wait.length?wait.map(x=>one(x,PROOFS.indexOf(x))).join(''):'<p class="note">Nimic de validat acum.</p>')+
     (done.length?`<details style="margin-top:10px"><summary class="note">Validate în ultimele 7 zile (${done.length})</summary>${done.map(x=>one(x,PROOFS.indexOf(x))).join('')}</details>`:'')+
-    `<p class="note">„Nimic” lasă doar steaua pasului de control, dacă a fost corect. Pozele se păstrează 60 de zile.</p>`}
+    `<p class="note">La demonstrații, „Nimic” lasă doar steaua pasului de control, dacă a fost corect. La engleză, „De refăcut” îi permite lui Robert să trimită din nou. Pozele și înregistrările se păstrează 60 de zile.</p>`}
+function gradeBox(x,i,missLbl){const id=`pf${i}`;
+  return `${x.grade!=null?`<p class="fb ok">Notat: ${GRADE_EN[x.grade]}${x.miss?' · de lucrat':''}. Poți schimba nota:</p>`:''}
+    <label class="row" style="flex-wrap:nowrap;margin:8px 0;font-size:15px"><input type="checkbox" id="${id}miss" ${x.miss?'checked':''} style="width:22px;min-height:22px;flex:none"> ${missLbl}</label>
+    <textarea id="${id}note" rows="2" placeholder="Mesaj scurt pentru Robert (opțional): ce a făcut bine, ce să repete" style="font-size:15px">${escT(x.note||'')}</textarea>
+    <div class="row" style="margin-top:6px">${[[3,'Foarte bun ★★★'],[2,'Bun ★★'],[0,'De refăcut']].map(([g,t])=>`<button class="${g===3?'pri':''}" data-grade="${i}:${g}">${t}</button>`).join('')}</div>`}
+function speakPf(x,i){const id=`pf${i}`,q=x.pubq||{},a=x.asr||{};
+  return `<div class="pf" id="${id}"><b>${escT(x.mission)} · vorbire</b><div class="q" style="margin-top:4px">${q.q||x.q||''}</div>
+    ${q.img?`<img src="${q.img}" alt="" style="max-width:220px;border-radius:10px;margin:6px 0">`:''}
+    <div id="${id}au"><p class="note">Se încarcă înregistrarea…</p></div>
+    <p class="note" style="margin:6px 0">${x.transcript?'<b>Ce a spus (transcriere automată, poate avea greșeli):</b>':a.error?'Transcrierea nu a mers; ascultă înregistrarea.':x.asr?'Nu s-a recunoscut nicio vorbire (liniște sau zgomot). Ascultă înregistrarea.':'Se transcrie… (durează cam cât înregistrarea)'}</p>
+    ${x.transcript?`<div class="wtext">${escT(x.transcript)}</div><p class="note" style="margin:4px 0">${a.secs||'?'} s · ${a.words} cuvinte${a.wpm?` · ${a.wpm} cuvinte/minut (B1: cam 90–130)`:''}${q.secs?` · cerut ~${q.secs} s`:''}</p>`:''}
+    ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
+    ${gradeBox(x,i,'De lucrat la pronunție / gramatică (Robert primește un mesaj)')}</div>`}
 function writePf(x,i){const id=`pf${i}`;return `<div class="pf" id="${id}"><b>${escT(x.mission)} · compunere</b><div class="q" style="margin-top:4px">${x.q||''}</div>
     <p class="note" style="margin:6px 0">${x.words} cuvinte</p><div class="wtext">${escT(x.text||'')}</div>
     ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
     ${x.sol?`<details><summary class="note">Model</summary><div class="sol">${x.sol}</div></details>`:''}
-    ${x.grade!=null?`<p class="fb ok">Notată: ${({3:'Foarte bună',2:'Bună, cu de lucru',0:'De refăcut'})[x.grade]}${x.miss?' · greșeli de scriere':''}. Poți schimba nota:</p>`:''}
-    <label class="row" style="flex-wrap:nowrap;margin:8px 0;font-size:15px"><input type="checkbox" id="${id}miss" ${x.miss?'checked':''} style="width:22px;min-height:22px;flex:none"> Greșeli de scriere: majuscule, apostrof, ortografie (Robert primește un mesaj)</label>
-    <div class="row">${[[3,'Foarte bună ★★★'],[2,'Bună ★★'],[0,'De refăcut']].map(([g,t])=>`<button class="${g===3?'pri':''}" data-grade="${i}:${g}">${t}</button>`).join('')}</div></div>`}
+    ${gradeBox(x,i,'Greșeli de scriere: majuscule, apostrof, ortografie (Robert primește un mesaj)')}</div>`}
 async function loadProofs(){try{const r=await api('GET','/api/proofs',null,true);PROOFS=r.proofs}catch(e){PROOFS=PROOFS||[]}
   const el=$('#proofsList');if(!el)return;el.innerHTML=proofsHTML();bindProofs()}
 function bindProofs(){(PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}ph`);if(!box||!x.photo)return;const pid=`${x.key}:${x.pi}:${x.sc}:${x.j}:${x.submitted}`;
     const show=u=>{box.innerHTML=`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="foaia lui Robert"></a>`};
     if(PHURL[pid])return show(PHURL[pid]);
     fetch(`/api/photo?key=${encodeURIComponent(x.key)}&pi=${x.pi}&sc=${x.sc}&j=${x.j}`,{headers:{Authorization:'Bearer '+getTok()}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{PHURL[pid]=URL.createObjectURL(b);show(PHURL[pid])}).catch(()=>{box.innerHTML='<p class="note">Poza nu s-a putut încărca.</p>'})});
-  $$('[data-grade]').forEach(b=>b.onclick=async()=>{const[i,g]=b.dataset.grade.split(':').map(Number),x=PROOFS[i],miss=$(`#pf${i}miss`).checked;
-    await parentCall(()=>api('POST','/api/grade',{key:x.key,pi:x.pi,sc:x.sc,j:x.j,grade:g,miss},true));toast('Am trimis nota. Robert primește notificarea.');await pull();drawParent();await loadProofs()})}
+  (PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}au`);if(!box||x.kind!=='speak')return;const pid=`rec:${x.key}:${x.pi}:${x.sc}:${x.j}:${x.submitted}`;
+    const show=u=>{box.innerHTML=`<audio controls src="${u}" style="width:100%"></audio>`};if(PHURL[pid])return show(PHURL[pid]);
+    fetch(`/api/recording?key=${encodeURIComponent(x.key)}&pi=${x.pi}&sc=${x.sc}&j=${x.j}`,{headers:{Authorization:'Bearer '+getTok()}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{PHURL[pid]=URL.createObjectURL(b);show(PHURL[pid])}).catch(()=>{box.innerHTML='<p class="note">Înregistrarea nu s-a putut încărca.</p>'})});
+  $$('[data-grade]').forEach(b=>b.onclick=async()=>{const[i,g]=b.dataset.grade.split(':').map(Number),x=PROOFS[i],miss=$(`#pf${i}miss`).checked,nt=$(`#pf${i}note`);
+    await parentCall(()=>api('POST','/api/grade',{key:x.key,pi:x.pi,sc:x.sc,j:x.j,grade:g,miss,note:nt?nt.value:''},true));toast('Am trimis nota. Robert primește notificarea.');await pull();drawParent();await loadProofs()})}
 function drawParent(){
   let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
     if(n.type!=='grid')(partsOf(n)||[]).forEach((pr,i)=>{const p=(m.p||{})[i];if(!p)return;hints+=p.h||0;ai+=p.ai||0;if(p.solAid)sols++;Object.values(p.parts||{}).forEach(x=>tries+=x.tries||0);

@@ -30,11 +30,13 @@ NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "").strip()
 NTFY_PARENT = os.environ.get("NTFY_TOPIC_PARENT", "olimp-parinte").strip()
 NTFY_CHILD = os.environ.get("NTFY_TOPIC_CHILD", "olimp-robert").strip()
 APP_URL = os.environ.get("APP_URL", "").strip()
+WHISPER_URL = os.environ.get("WHISPER_URL", "").strip().rstrip("/")   # transcriere locală (whisper.cpp) pentru proba de vorbire
 REMINDERS = os.environ.get("REMINDERS", "1").strip() not in ("0", "no", "off")   # copia de test: REMINDERS=0
 
 LOCK = threading.Lock()
 MIME = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-        ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".css": "text/css"}
+        ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".css": "text/css",
+        ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".webm": "audio/webm", ".ogg": "audio/ogg", ".wav": "audio/wav", ".jpg": "image/jpeg"}
 
 # ---------------- bază de date ----------------
 def db():
@@ -58,10 +60,11 @@ def init_db():
         con.execute("CREATE TABLE IF NOT EXISTS proofs (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
                     "PRIMARY KEY (key, pi, sc, j))")
-        try:
-            con.execute("ALTER TABLE proofs ADD COLUMN text TEXT")      # etapa 7: compunerile de engleză
-        except sqlite3.OperationalError:
-            pass
+        for col in ("text TEXT", "audio TEXT", "transcript TEXT", "asr TEXT", "note TEXT"):   # etapa 7: compuneri, vorbire, comentariul părintelui
+            try:
+                con.execute("ALTER TABLE proofs ADD COLUMN " + col)
+            except sqlite3.OperationalError:
+                pass
         con.execute("CREATE TABLE IF NOT EXISTS placement (id TEXT PRIMARY KEY, created INTEGER NOT NULL, updated INTEGER NOT NULL, data TEXT NOT NULL)")
         # etapa 4: cristalele CHELTUITE / corecțiile părintelui (cele câștigate se calculează din jurnal, vezi crystals())
         con.execute("CREATE TABLE IF NOT EXISTS crystal_spend (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, amount REAL NOT NULL, reason TEXT NOT NULL)")
@@ -126,7 +129,7 @@ def backup_now():
         if f.stat().st_mtime < cutoff:
             f.unlink()
     pcut = time.time() - PHOTO_DAYS * 86400
-    for f in (DATA / "photos").glob("*.jpg"):
+    for f in list((DATA / "photos").glob("*.jpg")) + list((DATA / "rec").glob("*")):
         if f.stat().st_mtime < pcut:
             f.unlink()
     return dest
@@ -302,7 +305,7 @@ def answer_text(part):
     return str(part.get("v", ""))
 
 AUTO_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "arr", "txt", "fix")
-VALIDATED = ("proof", "write")   # le notează părintele
+VALIDATED = ("proof", "write", "speak")   # le notează părintele
 
 def find_prob(key, pi):
     a = ANSWERS.get(key) or {}
@@ -353,8 +356,8 @@ def sanitize_progress(prog):
         ver[(key, pi, sc, j)] = (ok, val)
     pf = {}
     with db() as con:
-        for key, pi, sc, j, self_, grade, miss, sub, gr in con.execute("SELECT key, pi, sc, j, self, grade, miss, submitted, graded FROM proofs"):
-            pf[(key, pi, sc, j)] = (self_, grade, miss, sub, gr)
+        for key, pi, sc, j, self_, grade, miss, sub, gr, note in con.execute("SELECT key, pi, sc, j, self, grade, miss, submitted, graded, note FROM proofs"):
+            pf[(key, pi, sc, j)] = (self_, grade, miss, sub, gr, note)
     # ce a verificat serverul apare în progres chiar dacă telefonul nu l-a trimis încă (alt dispozitiv, verificare din coadă)
     for (key, pi, sc, j), (ok, val) in ver.items():
         if not ok or sc not in ("o", "t") or key not in ANSWERS or "grid" in ANSWERS[key]:
@@ -404,6 +407,9 @@ def sanitize_progress(prog):
                     st["ok"] = bool(ver.get((key, int(spi), sc, j), (0,))[0])
                     if j < len(defs) and defs[j]["t"] == "proof":
                         fix_proof(st, key, int(spi), sc, j)
+                    elif j < len(defs) and defs[j]["t"] in ("write", "speak"):
+                        r = pf.get((key, int(spi), sc, j))
+                        st["sub"] = bool(r); st["grade"] = r[1] if r else None; st["miss"] = bool(r and r[2]); st["note"] = r[5] if r else None
     return {"m": m}
 
 def migrate_v2():
@@ -431,6 +437,34 @@ def migrate_v2():
         log_event(con, "migrate_v2", val=n)
     kv_set("migrated_v2", {"at": now, "rows": n})
     print("migrare etapa 2:", n, "răspunsuri preluate din progresul vechi", flush=True)
+
+# ---------------- transcrierea înregistrărilor (whisper.cpp, local) ----------------
+REC_EXT = {"audio/mp4": "m4a", "audio/aac": "m4a", "audio/x-m4a": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3"}
+REC_MIME = {"m4a": "audio/mp4", "webm": "audio/webm", "ogg": "audio/ogg", "wav": "audio/wav", "mp3": "audio/mpeg"}
+
+def transcribe(key, pi, sc, j, path):
+    """Trimite înregistrarea la whisper.cpp și salvează textul + durata + cuvinte pe minut. Rulează în fundal."""
+    if not WHISPER_URL:
+        return
+    def go():
+        try:
+            data = path.read_bytes(); b = "----olimp" + secrets.token_hex(8)
+            body = b"".join([f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
+                             for k, v in (("response_format", "verbose_json"), ("temperature", "0"))])
+            body += f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\nContent-Type: application/octet-stream\r\n\r\n".encode() + data + f"\r\n--{b}--\r\n".encode()
+            req = urllib.request.Request(WHISPER_URL + "/inference", data=body, method="POST", headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+            out = json.loads(urllib.request.urlopen(req, timeout=600).read())
+            text = re.sub(r"\s+", " ", out.get("text") or "").strip()
+            secs = float(out.get("duration") or 0)
+            n = len(re.findall(r"[A-Za-z']+", text))
+            asr = {"secs": round(secs, 1), "words": n, "wpm": round(n / secs * 60) if secs > 3 else None}
+            with LOCK, db() as con:
+                con.execute("UPDATE proofs SET transcript=?, asr=? WHERE key=? AND pi=? AND sc=? AND j=?", (text, json.dumps(asr), key, pi, sc, j))
+        except Exception as e:
+            print("whisper:", e, flush=True)
+            with LOCK, db() as con:
+                con.execute("UPDATE proofs SET asr=? WHERE key=? AND pi=? AND sc=? AND j=?", (json.dumps({"error": "transcrierea nu a mers"}), key, pi, sc, j))
+    threading.Thread(target=go, daemon=True).start()
 
 # ---------------- notificări ntfy și etichete (etapa 3) ----------------
 PUBLIC = {}
@@ -512,14 +546,24 @@ def notify_done(old_m, new_m):
                + (f"\n{pend} demonstrați{'e' if pend == 1 else 'i'} de validat" if pend else ""))
         ntfy(NTFY_PARENT, f"Misiune îndeplinită: {mission_label(key)}", msg, click=(APP_URL + "#parinte") if APP_URL else None, tags=["trophy"])
 
+def pub_part_q(key, pi, sc, j):
+    """Întrebarea, poza și indicațiile, așa cum le vede copilul (pentru înregistrări)."""
+    if not key.startswith("e"):
+        return None
+    try:
+        p = next(m for m in PUBLIC_EN["missions"] if f"e{m['nr']}" == key)["probs"][pi]["parts"][j]
+        return {k: p.get(k) for k in ("q", "img", "credit", "tips", "secs")}
+    except Exception:
+        return None
+
 def proof_list(include_graded_days=7):
     cut = int(time.time()) - include_graded_days * 86400
     out = []
     with db() as con:
-        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded, text FROM proofs "
+        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded, text, audio, transcript, asr, note FROM proofs "
                            "WHERE grade IS NULL OR graded >= ? ORDER BY grade IS NOT NULL, submitted", (cut,)).fetchall()
         ctl = {(k, pi, sc, j): (ok, tries) for k, pi, sc, j, ok, tries in con.execute("SELECT key, pi, sc, j, ok, tries FROM checks WHERE sc IN ('oc','tc')")}
-    for key, pi, sc, j, photo, self_, grade, miss, sub, gr, text in rows:
+    for key, pi, sc, j, photo, self_, grade, miss, sub, gr, text, audio, transcript, asr, note in rows:
         try:
             pr = find_prob(key, pi); src = pr if sc == "o" else pr["tw"]; part = src["parts"][j]
         except Exception:
@@ -532,7 +576,9 @@ def proof_list(include_graded_days=7):
                     "ctlAns": answer_text(part["c"]) if part.get("c") else None,
                     "self": self_, "grade": grade, "miss": bool(miss), "submitted": sub, "graded": gr, "photo": bool(photo),
                     "sol": sols.get(part.get("u", "*")) or None, "twinHtml": pr["tw"]["html"] if sc == "t" else None,
-                    "kind": part["t"], "text": text, "words": len(re.findall(r"[A-Za-z']+", text or "")), "check": part.get("check")})
+                    "kind": part["t"], "text": text, "words": len(re.findall(r"[A-Za-z']+", text or "")), "check": part.get("check"),
+                    "audio": bool(audio), "transcript": transcript, "asr": json.loads(asr) if asr else None, "note": note,
+                    "pubq": pub_part_q(key, pi, sc, j)})
     return out
 
 # ---------------- test de plasare la engleză ----------------
@@ -626,11 +672,12 @@ def pl_summary(att):
 # note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
 # Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
 DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
-                 "en_ok": 0.25, "en_write3": 1.0, "en_write2": 0.5}
+                 "en_ok": 0.15, "en_write3": 1.0, "en_write2": 0.5, "en_speak3": 0.5, "en_speak2": 0.25}
 RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
             "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat",
-            "en_ok": "engleză: răspuns corect (înainte de răspunsuri)", "en_write3": "engleză: compunere foarte bună", "en_write2": "engleză: compunere bună, cu de lucru"}
+            "en_ok": "engleză: răspuns corect (înainte de răspunsuri)", "en_write3": "engleză: compunere foarte bună", "en_write2": "engleză: compunere bună, cu de lucru",
+            "en_speak3": "engleză: răspuns vorbit foarte bun", "en_speak2": "engleză: răspuns vorbit bun, cu de lucru"}
 DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 150, "until": "2027-03-06"}
 
 def crystal_settings():
@@ -644,7 +691,7 @@ def crystals():
     earned = []   # (ts, delta, materie, motiv)
     with db() as con:
         ev = con.execute("SELECT ts, kind, key, pi, sc, j, u, val, ok FROM events WHERE parent=0 ORDER BY ts, rowid").fetchall()
-        proofs = con.execute("SELECT key, pi, sc, j, grade, graded FROM proofs WHERE grade IS NOT NULL").fetchall()
+        proofs = con.execute("SELECT key, pi, sc, j, grade, graded, audio IS NOT NULL FROM proofs WHERE grade IS NOT NULL").fetchall()
         pls = con.execute("SELECT data FROM placement").fetchall()
     # Evenimentele se parcurg în ordinea în care au fost scrise (rowid), nu după oră: în aceeași secundă pot fi
     # și un răspuns corect, și o soluție deschisă, iar ordinea decide dacă răspunsul a fost dat cu ajutor.
@@ -689,9 +736,9 @@ def crystals():
             continue   # după soluție: 0 cristale
         r = "ok_help" if was_helped else "ok"
         earned.append((ts, rules[r], "mate", f"{where}: {RULE_TXT[r]}"))
-    for key, pi, sc, j, grade, graded in proofs:
+    for key, pi, sc, j, grade, graded, is_rec in proofs:
         en = key.startswith("e")
-        r = ({3: "en_write3", 2: "en_write2"} if en else {3: "proof3", 2: "proof2"}).get(grade)
+        r = ({3: "en_speak3", 2: "en_speak2"} if en and is_rec else {3: "en_write3", 2: "en_write2"} if en else {3: "proof3", 2: "proof2"}).get(grade)
         if r:
             earned.append((graded or 0, rules[r], "engleza" if en else "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}"))
     done = sorted(json.loads(d[0]).get("finishedAt") or json.loads(d[0]).get("updated", 0) // 1000 for d in pls if json.loads(d[0]).get("finished"))
@@ -920,6 +967,20 @@ class H(BaseHTTPRequestHandler):
             if not self.need_parent():
                 return
             return self.send(200, {"proofs": proof_list()}, extra={"Cache-Control": "no-store"})
+        if p == "/api/recording":
+            if not self.need_parent():
+                return
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            try:
+                with db() as con:
+                    r = con.execute("SELECT audio FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?",
+                                    ((q.get("key") or [""])[0], int((q.get("pi") or ["-1"])[0]), (q.get("sc") or [""])[0], int((q.get("j") or ["-1"])[0]))).fetchone()
+            except ValueError:
+                r = None
+            f = (DATA / "rec" / r[0]) if r and r[0] else None
+            if not f or not f.is_file():
+                return self.send(404, {"error": "nu există înregistrare"})
+            return self.send(200, raw=f.read_bytes(), ctype=REC_MIME.get(f.suffix.lstrip("."), "application/octet-stream"), extra={"Cache-Control": "private, max-age=86400"})
         if p == "/api/photo":
             if not self.need_parent():
                 return
@@ -1144,8 +1205,21 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "demonstrație necunoscută"})
             with db() as con:
                 prev = con.execute("SELECT grade FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc, j)).fetchone()
-            if prev and prev[0] is not None:
+            redo = bool(prev and prev[0] == 0 and part["t"] in ("write", "speak"))   # „De refăcut”: se poate trimite din nou
+            if prev and prev[0] is not None and not redo:
                 return self.send(409, {"error": "Demonstrația a fost deja validată de părinte."})
+            rec = None
+            if part["t"] == "speak":
+                m = re.match(r"^data:(audio/[a-z0-9.+-]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$", str(b.get("audio") or ""))
+                if not m or m.group(1) not in REC_EXT:
+                    return self.send(400, {"error": "Înregistrarea nu a ajuns. Încearcă din nou."})
+                import base64
+                data = base64.b64decode(m.group(2))
+                if len(data) < 1000 or len(data) > 6_000_000:
+                    return self.send(400, {"error": "Înregistrarea e prea scurtă sau prea lungă."})
+                (DATA / "rec").mkdir(exist_ok=True)
+                rec = f"{re.sub(r'[^a-z0-9-]', '', key)}_{pi}_{sc}_{j}_{int(time.time())}.{REC_EXT[m.group(1)]}"
+                (DATA / "rec" / rec).write_bytes(data)
             name = None
             photo = str(b.get("photo") or "")
             if photo:
@@ -1164,13 +1238,19 @@ class H(BaseHTTPRequestHandler):
             if part["t"] == "write" and not (text and text.strip()):
                 return self.send(400, {"error": "Scrie compunerea înainte s-o trimiți."})
             with LOCK, db() as con:
-                con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted, graded, text) VALUES (?,?,?,?,?,?,NULL,0,?,NULL,?) "
-                            "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted, text = COALESCE(excluded.text, text)",
-                            (key, pi, sc, j, name, self_, now, text))
+                con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted, graded, text, audio, transcript, asr, note) "
+                            "VALUES (?,?,?,?,?,?,NULL,0,?,NULL,?,?,NULL,NULL,NULL) "
+                            "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted, "
+                            "text = COALESCE(excluded.text, text), audio = COALESCE(excluded.audio, audio), "
+                            "transcript = CASE WHEN excluded.audio IS NULL THEN transcript END, asr = CASE WHEN excluded.audio IS NULL THEN asr END, "
+                            "grade = NULL, miss = 0, graded = NULL",
+                            (key, pi, sc, j, name, self_, now, text, rec))
                 log_event(con, "proof_submit", key, pi, sc, j, val=self_, parent=valid_session(self.token()))
             lbl, q = part_label(key, pi, sc, j)
-            ntfy(NTFY_PARENT, "Compunere de notat" if part["t"] == "write" else "Demonstrație de validat",
-                 f"{mission_label(key)} · {lbl}" + ("" if name or part["t"] == "write" else " (fără poză)"),
+            if rec:
+                transcribe(key, pi, sc, j, DATA / "rec" / rec)
+            ntfy(NTFY_PARENT, {"write": "Compunere de notat", "speak": "Înregistrare de ascultat"}.get(part["t"], "Demonstrație de validat") + (" (refăcută)" if redo else ""),
+                 f"{mission_label(key)} · {lbl}" + ("" if name or part["t"] != "proof" else " (fără poză)"),
                  click=(APP_URL + "#parinte") if APP_URL else None, tags=["pencil"])
             return self.send(200, {"ok": True, "photo": bool(name)})
         if p == "/api/grade":
@@ -1182,11 +1262,13 @@ class H(BaseHTTPRequestHandler):
                 if grade not in (0, 2, 3):
                     raise ValueError
                 miss = bool(b.get("miss"))
+                note = str(b.get("note") or "").strip()[:300] or None
             except (ValueError, KeyError, TypeError):
                 return self.send(400, {"error": "notă invalidă"})
             with LOCK, db() as con:
-                cur = con.execute("UPDATE proofs SET grade=?, miss=?, graded=? WHERE key=? AND pi=? AND sc=? AND j=?",
-                                  (grade, int(miss), int(time.time()), key, pi, sc, j))
+                cur = con.execute("UPDATE proofs SET grade=?, miss=?, graded=?, note=? WHERE key=? AND pi=? AND sc=? AND j=?",
+                                  (grade, int(miss), int(time.time()), note, key, pi, sc, j))
+                kind = con.execute("SELECT audio IS NOT NULL FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc, j)).fetchone()
                 if not cur.rowcount:
                     return self.send(404, {"error": "demonstrația nu a fost trimisă"})
                 log_event(con, "proof_grade", key, pi, sc, j, val=grade, ok=int(miss), parent=True)
@@ -1197,11 +1279,15 @@ class H(BaseHTTPRequestHandler):
             if key.startswith("e"):
                 verdict = {3: "foarte bună", 2: "bună, cu de lucru", 0: "de refăcut"}[grade]
             msg = f"{mission_label(key)} · {lbl}: {verdict} · {'★' * stars or 'fără stele'}"
-            if miss and key.startswith("e"):
+            if miss and key.startswith("e") and kind and kind[0]:
+                msg += "\nMai lucrează la pronunție și la gramatică: ascultă-te din nou și repetă propozițiile mai rar."
+            elif miss and key.startswith("e"):
                 msg += "\nIdeile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți."
             elif miss:
                 msg += "\nRezultatul e bun, dar pe foaie lipsesc pași. La concurs ai fi pierdut puncte, așa că data viitoare scrie fiecare pas."
-            ntfy(NTFY_CHILD, "Părintele a verificat demonstrația", msg, click=APP_URL or None, tags=["star"])
+            if note:
+                msg += "\nMesaj: " + note
+            ntfy(NTFY_CHILD, "Părintele a verificat " + ("înregistrarea" if kind and kind[0] else "compunerea" if key.startswith("e") else "demonstrația"), msg, click=APP_URL or None, tags=["star"])
             prog, _ = kv_get("progress", {"m": {}})
             kv_set("progress", sanitize_progress(prog))
             return self.send(200, {"ok": True})

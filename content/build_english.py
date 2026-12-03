@@ -1,32 +1,68 @@
 """Traseul de engleză: validează english_b1.py și scrie
-  server/static/english.json   — PUBLIC (telefonul): reguli, texte, întrebări, FĂRĂ răspunsuri
-  server/english_answers.json   — doar pe server: răspunsuri acceptate, explicații, compuneri model
-Verifică și că fiecare răspuns acceptat trece prin verificarea serverului, iar propozițiile de corectat NU trec."""
-import json, os, re, sys
+  server/static/english.json    — PUBLIC (telefonul): reguli, texte, întrebări, adresele ascultărilor; FĂRĂ răspunsuri
+  server/english_answers.json    — doar pe server: răspunsuri, explicații, transcrieri, compuneri model, criterii
+  server/audio_manifest.json     — ce ascultări trebuie generate (content/build_audio.py le face cu Piper)
+Verifică: răspunsurile acceptate trec verificarea serverului, propozițiile greșite nu; fiecare parte de examen B1 apare
+în ciclul de 4 misiuni; lungimi; pozițiile răspunsurilor corecte nu se repetă prea des."""
+import hashlib, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'server'))
 from english_b1 import MISSIONS
 import server as S   # check_part (aceeași verificare ca pe server)
 
-KIND = {'grammar': 'Gramatică', 'vocab': 'Vocabular', 'reading': 'Citire', 'listening': 'Ascultare', 'accuracy': 'Atenție la scris',
-        'school': 'Școală', 'writing': 'Compunere'}
+VOICES = {'D': 'en_GB-northern_english_male-medium', 'A': 'en_GB-cori-high', 'B': 'en_GB-jenny_dioco-medium',
+          'C': 'en_GB-alan-medium', 'E': 'en_US-lessac-high', 'F': 'en_US-ryan-high'}
+TTS = {'length_scale': 1.08, 'sentence_silence': 0.35, 'turn_gap': 0.6}
+EXAM = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'L1', 'L2', 'L3', 'L4', 'W1', 'W2']
+SPEAK_PARTS = ['Partea 1', 'Partea 2', 'Partea 3', 'Partea 4']
 words = lambda h: len(re.findall(r"[A-Za-z']+", re.sub(r'<[^>]+>', ' ', h)))
-errs = []
-pub, ans = {'missions': []}, {}
+errs, manifest = [], {}
+
+def clip(spec, where, maxw):
+    turns = [('D', spec)] if isinstance(spec, str) else [tuple(t) for t in spec]
+    for v, t in turns:
+        if v not in VOICES: errs.append(f'{where}: voce necunoscută {v}')
+    n = sum(words(t) for _, t in turns)
+    if n > maxw: errs.append(f'{where}: ascultare prea lungă ({n} cuvinte > {maxw})')
+    key = json.dumps({'t': turns, 'v': {v: VOICES[v] for v, _ in turns if v in VOICES}, 'p': TTS}, ensure_ascii=False, sort_keys=True)
+    h = hashlib.sha1(key.encode()).hexdigest()[:16]
+    manifest[h] = {'turns': [[VOICES.get(v, v), t] for v, t in turns], 'tts': TTS}
+    transcript = '<br>'.join((f'<b>{v}:</b> ' if len(turns) > 1 else '') + t for v, t in turns)
+    return f'audio/{h}.mp3', transcript
+
+pub, ans, seen = {'missions': []}, {}, set()
 for m in MISSIONS:
     key = 'e%d' % m['nr']; probs_pub, probs_ans = [], []
-    for sec in m['sections']:
+    kinds = [s['kind'] for s in m['sections']]
+    for need in ('grammar', 'vocab', 'accuracy', 'school', 'speaking'):
+        if need not in kinds: errs.append(f'{key}: lipsește secțiunea {need}')
+    if sum(k.startswith('R') for k in kinds) < 2 or sum(k.startswith('L') for k in kinds) < 2 or sum(k.startswith('W') for k in kinds) != 1:
+        errs.append(f'{key}: trebuie ≥2 părți de citire, ≥2 de ascultare și o scriere ({kinds})')
+    seen |= set(kinds)
+    mc_pos = []
+    for si, sec in enumerate(m['sections']):
         html = ''
         if sec.get('rule'): html += f'<div class="rule">{sec["rule"]}</div>'
         if sec.get('text'): html += f'<div class="etext">{sec["text"]}</div>'
         parts_pub, parts_ans, sol = [], [], []
+        pp = {'title': sec['title'], 'kind': sec['kind'], 'hints': [], 'tw': False, 'sol': True}
+        if sec.get('audio'):
+            url, tr = clip(sec['audio'], f'{key} {sec["kind"]}', 320)
+            pp['audio'] = url; sol.append(f'<b>Ce s-a auzit:</b><br>{tr}<br>')
         for i, it in enumerate(sec['items']):
             where = f'{key} {sec["kind"]} #{i + 1}'
             p = {'t': it['t'], 'q': it['q'], 'u': '*'}
             a = {'t': it['t'], 'u': '*'}
             if it['t'] == 'mc':
                 if not (0 <= it['a'] < len(it['o'])) or len(set(it['o'])) != len(it['o']): errs.append(where + ': variante / răspuns')
+                if sec['kind'] in ('L1', 'L2', 'L4', 'R1') and len(it['o']) != 3: errs.append(where + ': la examen sunt 3 variante')
+                if sec['kind'] in ('R3', 'R5') and len(it['o']) != 4: errs.append(where + ': la examen sunt 4 variante')
                 p['o'] = it['o']; a['v'] = it['o'][it['a']]
-                sol.append(f'{i + 1}. <b>{it["o"][it["a"]]}</b> — {it["why"]}')
+                if sec['kind'] not in ('R2', 'R4'): mc_pos.append(it['a'])
+                line = f'{i + 1}. <b>{it["o"][it["a"]]}</b> — {it["why"]}'
+                if it.get('audio'):
+                    url, tr = clip(it['audio'], where, 70); p['audio'] = url
+                    line += f'<br><span class="note">{tr}</span>'
+                sol.append(line)
             elif it['t'] in ('txt', 'fix'):
                 a['v'] = it['acc']
                 for x in it['acc']:
@@ -39,32 +75,43 @@ for m in MISSIONS:
             elif it['t'] == 'write':
                 p['min'], p['max'] = it['min'], it['max']; a['check'] = it['check']
                 n = words(it['model'])
-                if not (it['min'] <= n <= it['max'] + 15): errs.append(f'{where}: modelul are {n} cuvinte (cerut {it["min"]}–{it["max"]})')
+                if not (it['min'] - 5 <= n <= it['max'] + 10): errs.append(f'{where}: modelul are {n} cuvinte (cerut {it["min"]}–{it["max"]})')
                 sol.append(f'<b>Un model ({n} de cuvinte)</b><br>{it["model"]}<br><br><b>Verifică-te:</b><br>' + '<br>'.join('• ' + c for c in it['check']))
+            elif it['t'] == 'speak':
+                p.update(secs=it['secs'], tips=it['tips'])
+                if it.get('img'):
+                    if not os.path.exists(os.path.join(HERE, '..', 'server', 'static', it['img'])): errs.append(where + ': lipsește poza ' + it['img'])
+                    if not it.get('credit'): errs.append(where + ': poza are nevoie de autor și licență')
+                    p['img'], p['credit'] = it['img'], it['credit']
+                if not any(x in it['q'] for x in SPEAK_PARTS): errs.append(where + ': spune partea de examen (Partea 1–4)')
+                a['check'] = it['check']
+                seen.update(x for x in SPEAK_PARTS if x in it['q'])
             else:
                 errs.append(where + ': tip necunoscut')
-            if it['t'] != 'write' and not it.get('why'): errs.append(where + ': lipsește explicația')
+            if it['t'] not in ('write', 'speak') and not it.get('why'): errs.append(where + ': lipsește explicația')
             parts_pub.append(p); parts_ans.append(a)
-        pp = {'title': sec['title'], 'kind': sec['kind'], 'html': html, 'hints': [], 'parts': parts_pub, 'tw': False, 'sol': True}
-        if sec.get('audio'):
-            pp['audio'] = sec['audio']
-            if words(sec['audio']) > 140: errs.append(f'{key} ascultare: prea lungă ({words(sec["audio"])} cuvinte)')
-        if sec['kind'] == 'reading' and not (150 <= words(sec['text']) <= 300): errs.append(f'{key} citire: {words(sec["text"])} cuvinte')
+        if sec['kind'] in ('L1', 'L2') and not all(x.get('audio') for x in parts_pub): errs.append(f'{key} {sec["kind"]}: fiecare întrebare are nevoie de înregistrarea ei')
+        if sec['kind'] in ('L3', 'L4') and not pp.get('audio'): errs.append(f'{key} {sec["kind"]}: lipsește înregistrarea')
+        if sec['kind'] in ('R2', 'R3', 'R4', 'R5', 'R6') and not sec.get('text'): errs.append(f'{key} {sec["kind"]}: lipsește textul')
+        if sec['kind'] == 'R3' and not (150 <= words(sec['text']) <= 320): errs.append(f'{key} R3: {words(sec["text"])} cuvinte')
+        pp.update(html=html, parts=parts_pub)
         probs_pub.append(pp)
         probs_ans.append({'parts': parts_ans, 'sols': {'*': '<br>'.join(sol)}})
-    kinds = [s['kind'] for s in m['sections']]
-    if kinds != ['grammar', 'vocab', 'reading', 'listening', 'accuracy', 'school', 'writing']: errs.append(f'{key}: ordinea secțiunilor {kinds}')
-    # răspunsurile corecte la grilă să nu fie mereu pe aceeași poziție
-    pos = [it['a'] for s in m['sections'] for it in s['items'] if it['t'] == 'mc']
-    if max(pos.count(k) for k in set(pos)) > 0.6 * len(pos): errs.append(f'{key}: răspunsurile corecte sunt prea des pe aceeași poziție {pos}')
+    if mc_pos and max(mc_pos.count(k) for k in set(mc_pos)) > 0.5 * len(mc_pos): errs.append(f'{key}: răspunsurile corecte sunt prea des pe aceeași poziție {mc_pos}')
     pub['missions'].append({'nr': m['nr'], 'tema': m['tema'], 'probs': probs_pub})
     ans[key] = {'probs': probs_ans}
+for i in range(0, len(MISSIONS), 4):   # fiecare ciclu de 4 misiuni acoperă toate părțile examenului
+    cyc = set(s['kind'] for m in MISSIONS[i:i + 4] for s in m['sections'])
+    cyc |= set(x for m in MISSIONS[i:i + 4] for s in m['sections'] for it in s['items'] if it['t'] == 'speak' for x in SPEAK_PARTS if x in it['q'])
+    miss = [k for k in EXAM + SPEAK_PARTS if k not in cyc]
+    if len(MISSIONS[i:i + 4]) == 4 and miss: errs.append(f'misiunile {i + 1}–{i + 4} nu acoperă: {miss}')
 if errs:
     print('\n'.join('EROARE ' + e for e in errs)); sys.exit(1)
 SV = os.path.join(HERE, '..', 'server')
 json.dump(pub, open(os.path.join(SV, 'static', 'english.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 json.dump(ans, open(os.path.join(SV, 'english_answers.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+json.dump(manifest, open(os.path.join(SV, 'audio_manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
 txt = json.dumps(pub, ensure_ascii=False)
-assert '"v":' not in txt and '"acc"' not in txt and '"why"' not in txt and '"model"' not in txt, 'scurgere de răspunsuri în english.json'
+assert '"v":' not in txt and '"acc"' not in txt and '"why"' not in txt and '"model"' not in txt and '"check"' not in txt, 'scurgere de răspunsuri în english.json'
 n = sum(len(p['parts']) for m in pub['missions'] for p in m['probs'])
-print(f'english OK: {len(pub["missions"])} misiuni, {n} întrebări (cu compunerile) → server/static/english.json + server/english_answers.json')
+print(f'english OK: {len(pub["missions"])} misiuni, {n} întrebări, {len(manifest)} ascultări → english.json, english_answers.json, audio_manifest.json')

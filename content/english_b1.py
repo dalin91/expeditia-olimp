@@ -1,22 +1,26 @@
-# Traseul de engleză B1 → B2 (etapa 7, primele 4 misiuni). Conținut ORIGINAL, scris după formatul Cambridge
-# (B1 Preliminary / B2 First for Schools); nu e copiat din manuale sau culegeri.
+# Traseul de engleză B1 → B2: misiuni pe formatul B1 Preliminary for Schools (citire 1–6, ascultare 1–4,
+# scriere 1–2, vorbire 1–4), plus gramatică, vocabular, „atenție la scris” și o recapitulare scurtă de la școală.
+# Conținut ORIGINAL, scris după formatul public Cambridge; nu e copiat din teste, manuale sau culegeri.
 # Ordinea temelor urmează lipsurile din testul de plasare (docs/engleza/plasare-2026-12.md).
 #
-# Fiecare misiune are secțiuni; fiecare secțiune devine o „probă” în aplicație:
-#   rule  = explicația în română (se vede înainte de exerciții)
-#   text  = textul de citit (HTML simplu)       audio = textul citit de telefon (ascultare)
-#   items = întrebări:  MC(întrebare, variante, index corect, de ce)
-#                       TXT(întrebare, [răspunsuri acceptate], de ce)        — fără diferență de majuscule / punct final
-#                       FIX(propoziție greșită, [variante corecte], de ce)   — verificare EXACTĂ (majuscule, apostrof)
-#                       WRITE(sarcină, minim, maxim, model, criterii)        — validată de părinte
+# În 4 misiuni apare fiecare parte de examen cel puțin o dată (rotație), apoi ciclul se reia.
+# Ascultările se generează cu Piper (content/build_audio.py). Voci: D = vocea principală (aleasă de părinte),
+# A, B = femei (britanic), C = bărbat (britanic), E = femeie (american), F = bărbat (american).
+#   un șir de caractere = citit de D; o listă [(voce, text), ...] = dialog.
 
-def MC(q, o, a, why): return dict(t='mc', q=q, o=o, a=a, why=why)
+def MC(q, o, a, why, audio=None): return dict(t='mc', q=q, o=o, a=a, why=why, audio=audio)
 def TXT(q, acc, why): return dict(t='txt', q=q, acc=acc, why=why)
 def FIX(q, acc, why): return dict(t='fix', q=q, acc=acc, why=why)
 def WRITE(q, mn, mx, model, check): return dict(t='write', q=q, min=mn, max=mx, model=model, check=check)
+def SPEAK(q, secs, tips, check, img=None, credit=None):
+    return dict(t='speak', q=q, secs=secs, tips=tips, check=check, img=img, credit=credit)
+
+LETTERS = list('ABCDEFGH')
+SPEAK_CHECK = ["Răspunde la întrebare și dă detalii sau un exemplu?", "Vorbește cursiv, fără pauze foarte lungi?",
+               "Gramatica (timpuri, ordinea cuvintelor) e în mare corectă?", "Se înțelege bine ce spune (pronunție)?"]
 
 MISSIONS = [
-# ======================================================================= 1
+# ============================================================================================== 1
 dict(nr=1, tema='So / such … that · do și make', sections=[
  dict(kind='grammar', title='Gramatică: so … that / such … that', rule=
   "<b>so</b> + adjectiv / adverb + <b>that</b>: <i>It was <b>so</b> cold <b>that</b> we stayed inside.</i><br>"
@@ -25,318 +29,478 @@ dict(nr=1, tema='So / such … that · do și make', sections=[
   items=[
    MC("The film was ___ boring that I fell asleep.", ["so", "such", "such a", "too"], 0, "boring e adjectiv singur → so."),
    MC("It was ___ interesting book that I read it in two days.", ["so", "such", "such an", "so an"], 2, "a/an + adjectiv + substantiv → such an (interesting începe cu vocală)."),
-   MC("They are ___ good friends that they never argue.", ["so", "such", "such a", "so a"], 1, "Substantiv la plural (friends) → such, fără a."),
-   MC("We had ___ terrible weather that the match was cancelled.", ["so", "such", "such a", "too"], 1, "weather e nenumărabil → such, fără a."),
-   TXT("Complete with ONE word: The test was ___ easy that everyone passed.", ["so"], "easy e adjectiv singur → so."),
+   MC("We had ___ terrible weather that the match was cancelled.", ["such", "so", "such a", "too"], 0, "weather e nenumărabil → such, fără a."),
    TXT("Rewrite with SUCH (start: It was ...): The day was so hot that we went swimming.",
        ["it was such a hot day that we went swimming"], "so + hot → such a hot day."),
  ]),
  dict(kind='vocab', title='Vocabular: do sau make?', rule=
-  "<b>do</b> = activități, muncă, sarcini: <i>do homework, do the shopping, do a favour, do your best, do exercise</i>.<br>"
-  "<b>make</b> = a crea, a produce ceva: <i>make a mistake, make a decision, make friends, make a noise, make a plan</i>.",
+  "<b>do</b> = activități, muncă, sarcini: <i>do homework, do the shopping, do a favour, do your best</i>.<br>"
+  "<b>make</b> = a crea, a produce ceva: <i>make a mistake, make a decision, make friends, make a noise</i>.",
   items=[
-   MC("Could you ___ me a favour and close the window?", ["do", "make", "give", "take"], 0, "do someone a favour — colocație fixă."),
-   MC("Don't worry if you ___ a mistake. Just try again.", ["do", "make", "have", "take"], 1, "make a mistake."),
-   MC("I always ___ my homework before dinner.", ["make", "do", "write", "take"], 1, "do homework."),
+   MC("Could you ___ me a favour and close the window?", ["make", "do", "give", "take"], 1, "do someone a favour — colocație fixă."),
+   MC("Don't worry if you ___ a mistake. Just try again.", ["do", "have", "make", "take"], 2, "make a mistake."),
    TXT("Complete with do or make: It's hard to ___ friends at a new school.", ["make"], "make friends."),
-   TXT("Complete with do or make: Just ___ your best and you'll be fine.", ["do"], "do your best."),
  ]),
- dict(kind='reading', title='Citire: The robot club', text=
-  "<p>When Mia joined the robot club at her school, she knew nothing about engineering. The first meeting was "
-  "such a disaster that she almost decided not to come back: her robot fell off the table twice and lost a wheel.</p>"
-  "<p>But the club leader, Mr Hart, told her that every engineer makes mistakes. \"The important thing is what you do next,\" he said. "
-  "Mia started staying after school on Thursdays to practise. She watched videos, asked older students for help and wrote "
-  "down everything she learned in a small notebook.</p>"
-  "<p>Three months later, the club entered a regional competition. Mia's job was to program the robot to follow a black line "
-  "on the floor. On the day, the robot was so fast that it finished the course before any other team. The judges were "
-  "impressed, although the team did not win first prize because their presentation was too short.</p>"
-  "<p>Mia was not disappointed. \"Next year we'll practise the presentation as much as the robot,\" she said.</p>",
+ dict(kind='R1', title='Citire · Partea 1: mesaje și anunțuri', rule=
+  "La examen: 5 texte scurte (anunțuri, mesaje, etichete). Citește fiecare text și alege ce spune <b>de fapt</b>. "
+  "Atenție la cuvinte ca <i>only, must, instead, before</i>.",
   items=[
-   MC("Why did Mia almost stop going to the club?", ["She didn't like Mr Hart.", "Her first robot had problems.", "The meetings were on Thursdays.", "She had too much homework."], 1, "„her robot fell off the table twice and lost a wheel”."),
-   MC("What did Mia do to improve?", ["She bought a new robot.", "She changed clubs.", "She practised and kept notes.", "She went to a summer camp."], 2, "„staying after school… wrote down everything she learned in a small notebook”."),
-   MC("Why didn't the team win first prize?", ["The robot was too slow.", "The robot didn't follow the line.", "Their presentation wasn't long enough.", "They arrived late."], 2, "„their presentation was too short”."),
-   MC("How did Mia feel after the competition?", ["Sad and angry.", "Positive about next year.", "Bored with robots.", "Worried about the judges."], 1, "„Mia was not disappointed. Next year we'll practise…”."),
+   MC("<div class='etext'><b>SWIMMING POOL</b><br>Children under 10 must be with an adult at all times.<br>Lockers: bring a 1 leu coin.</div>What does the notice say?",
+      ["Young children need an adult with them.", "Children can't use the pool.", "You can buy coins at the pool."], 0, "„must be with an adult” = au nevoie de un adult."),
+   MC("<div class='etext'><b>Dan → Mum</b><br>The bus is late again 😕 I'll be home at 6, not 5:30. Can you keep my dinner warm?</div>Why did Dan send the message?",
+      ["to ask his mum to collect him", "to ask what's for dinner", "to say he'll get home later than usual"], 2, "„I'll be home at 6, not 5:30”."),
+   MC("<div class='etext'><b>To: Drama Club</b><br>Thursday's meeting is cancelled because the hall is being painted. We'll meet on Friday at the same time instead. – Ms Pop</div>",
+      ["The drama club will meet on a different day.", "The club needs help to paint the hall.", "The meeting on Thursday will start later."], 0, "„We'll meet on Friday … instead”."),
+   MC("<div class='etext'><b>ORANGE JUICE</b><br>Keep in the fridge after opening and drink within 3 days.</div>",
+      ["You must drink it on the day you buy it.", "Put it in the fridge before you open it.", "Once it is open, keep it cold and finish it soon."], 2, "„after opening … within 3 days”."),
+   MC("<div class='etext'><b>LIBRARY</b><br>Books can be borrowed for two weeks. Need them for longer? Renew online or at the desk.</div>",
+      ["You can never keep books for more than two weeks.", "You can keep books longer if you renew them.", "You can only renew books at the desk."], 1, "„Renew online or at the desk”."),
  ]),
- dict(kind='listening', title='Ascultare: a message from a friend', audio=
-  "Hi Tom, it's Leo. I'm calling about Saturday. The bike ride is still on, but we're meeting at the park gate at half past nine, "
-  "not at ten, because it gets dark so early that we want to be back by four. Please bring a sandwich and some water. "
-  "My mum says she'll bring fruit for everyone. Oh, and don't forget your helmet. Last time you didn't have one and we had to go back. See you!",
+ dict(kind='R5', title='Citire · Partea 5: text cu spații (variante)', rule=
+  "La examen: un text cu 6 spații; pentru fiecare alegi cuvântul potrivit din 4. Contează <b>colocațiile</b> și cuvântul care merge cu ce urmează (ex. <i>managed <b>to</b></i>).",
+  text="<p><b>A summer job</b><br>Last summer my cousin Ana got her first job at a café near the beach. At first she (1) ___ a lot of mistakes, "
+       "like bringing the wrong drinks to tables. But the owner was very patient and (2) ___ her how to remember orders. After a week she felt much more (3) ___. "
+       "The best part of the job was meeting people from different countries. Ana (4) ___ to practise her English every day, and some tourists even (5) ___ her "
+       "useful tips about studying abroad. By the end of August she had saved enough money to (6) ___ a new laptop.</p>",
   items=[
-   MC("What time will they meet?", ["9:00", "9:30", "10:00", "4:00"], 1, "„at half past nine, not at ten”."),
-   MC("Why are they meeting earlier?", ["Leo's mum is busy.", "It gets dark early.", "The park closes at ten.", "It might rain."], 1, "„it gets dark so early that we want to be back by four”."),
-   MC("What must Tom NOT forget?", ["Fruit", "His bike lock", "His helmet", "Money"], 2, "„don't forget your helmet”."),
+   MC("(1)", ["did", "made", "took", "had"], 1, "make a mistake."),
+   MC("(2)", ["explained", "showed", "said", "spoke"], 1, "show someone how to… (explain nu primește her fără to)."),
+   MC("(3)", ["clever", "careful", "confident", "polite"], 2, "felt more confident = mai sigură pe ea."),
+   MC("(4)", ["succeeded", "achieved", "could", "managed"], 3, "manage to + verb (succeed merge cu in + -ing)."),
+   MC("(5)", ["told", "gave", "said", "spoke"], 1, "give someone tips."),
+   MC("(6)", ["pay", "spend", "buy", "cost"], 2, "buy a laptop."),
+ ]),
+ dict(kind='L1', title='Ascultare · Partea 1: fragmente scurte', rule=
+  "La examen: 7 fragmente scurte; pentru fiecare alegi imaginea potrivită (aici: varianta potrivită). "
+  "Atenție: de obicei se aud <b>toate</b> variantele, dar doar una răspunde la întrebare. Fiecare fragment se aude de cel mult două ori.",
+  items=[
+   MC("How will Sara get to the concert?", ["🚌 by bus", "🚗 by car", "🚲 by bike"], 1, "Tatăl o duce cu mașina; cu bicicleta vine acasă.",
+      audio=[('C', "Are you taking the bus to the concert, Sara?"), ('A', "I was going to, but my dad offered to drive me there. My sister and I will cycle home afterwards.")]),
+   MC("What did the boy buy at the market?", ["🍓 strawberries", "🍎 apples", "🍒 cherries"], 2, "Căpșunile se terminaseră, merele le cumpărase mama.",
+      audio="I wanted to get some strawberries, but they'd sold out, so I bought cherries instead. Mum had already bought the apples."),
+   MC("What will the weather be like on Saturday?", ["☀️ sunny", "🌧️ rainy", "❄️ snowy"], 0, "„Saturday will be sunny, although quite cold”.",
+      audio="Friday will be wet and windy, but the rain will clear overnight, and Saturday will be sunny, although quite cold. Snow is possible on Sunday in the mountains."),
+   MC("Where are the girl's keys?", ["🎒 in her bag", "🧥 in her jacket", "🍽️ on the kitchen table"], 2, "„they're on the kitchen table”.",
+      audio=[('B', "Dad, have you seen my keys? They're not in my bag."), ('D', "Did you check your jacket pocket?"), ('B', "Yes, nothing there."), ('D', "Look, they're on the kitchen table, next to the fruit bowl.")]),
+   MC("What time does the film start?", ["7:00", "7:15", "9:00"], 1, "La 7 se deschid ușile; filmul începe la 7 și un sfert.",
+      audio=[('C', "The film starts at seven, doesn't it?"), ('A', "No, that's when the cinema opens its doors. The film itself starts at quarter past seven, and it finishes at nine.")]),
+   MC("Which sport does Mark do now?", ["⚽ football", "🎾 tennis", "🏊 swimming"], 2, "„now I go swimming three times a week”.",
+      audio="I played football for years, but after I hurt my knee I stopped. I tried tennis for a while, but now I go swimming three times a week. It's much better for my knee."),
+   MC("What did Ella's aunt give her?", ["📚 a book", "⌚ a watch", "🎧 headphones"], 1, "Mătușa voia o carte, dar i-a dat un ceas; căștile sunt de la părinți.",
+      audio=[('E', "So what did you get for your birthday, Ella?"), ('B', "My aunt was going to give me a book, but in the end she gave me a watch. And my parents got me the headphones I wanted.")]),
+ ]),
+ dict(kind='L3', title='Ascultare · Partea 3: completează notițele', rule=
+  "La examen: asculți un singur vorbitor și completezi 6 notițe cu <b>un cuvânt, un număr sau o dată</b>. Scrie exact ce auzi; ortografia contează.",
+  audio="Hello everyone, and welcome to the information evening for the Young Explorers summer camp. The camp takes place at Lake Snagov, and this year it runs "
+        "from the fourteenth to the twenty-first of July. Every morning there are outdoor activities: kayaking, orienteering and rock climbing. In the afternoons "
+        "you can choose between photography and cooking. The price is one thousand two hundred lei, which includes all meals and equipment, but not the bus. "
+        "You will need to bring a sleeping bag, a torch and strong shoes. Mobile phones are allowed, but only in the evenings. "
+        "To book a place, please visit our website before the thirtieth of April.",
+  items=[
+   TXT("Camp dates: 14th to ___ July", ["21", "21st", "twenty-first", "twenty first"], "„from the fourteenth to the twenty-first of July”."),
+   TXT("Morning activities: kayaking, orienteering and ___", ["rock climbing", "climbing", "rock-climbing"], "„kayaking, orienteering and rock climbing”."),
+   TXT("Afternoons: photography or ___", ["cooking"], "„photography and cooking”."),
+   TXT("The price does NOT include the ___", ["bus", "bus trip", "bus ticket"], "„includes all meals and equipment, but not the bus”."),
+   TXT("Bring: a sleeping bag, a ___ and strong shoes", ["torch", "flashlight"], "„a sleeping bag, a torch and strong shoes”."),
+   TXT("Phones: only in the ___", ["evenings", "evening"], "„only in the evenings”."),
  ]),
  dict(kind='accuracy', title='Atenție la scris: majuscule', rule=
-  "În engleză se scriu cu literă mare: <b>I</b> (eu), începutul propoziției, numele de limbi și naționalități "
-  "(<i>English, Romanian</i>), zilele și lunile (<i>Monday, May</i>), numele de persoane, orașe, țări. "
+  "Cu literă mare: <b>I</b> (eu), începutul propoziției, limbi și naționalități (<i>English, Romanian</i>), zile și luni (<i>Monday, May</i>), nume de persoane, orașe, țări. "
   "Scrie propoziția corectată, cu toată punctuația.",
   items=[
    FIX("i think english is easier than maths.", ["I think English is easier than maths."], "I și English cu literă mare."),
-   FIX("my best friend is from spain.", ["My best friend is from Spain."], "Începutul propoziției și numele țării."),
    FIX("we have a test on monday, so i'm studying.", ["We have a test on Monday, so I'm studying."], "We, Monday, I'm."),
    FIX("robert speaks romanian and english.", ["Robert speaks Romanian and English."], "Nume de persoană și limbi."),
  ]),
  dict(kind='school', title='Recapitulare de la școală: prezentul simplu', rule=
-  "La persoana a III-a singular se adaugă <b>-s / -es</b>: <i>she plays, he watches, it goes</i>. "
-  "Negativ și întrebări cu <b>does / doesn't</b> + verbul fără -s.",
+  "La persoana a III-a singular se adaugă <b>-s / -es</b>: <i>she plays, he watches</i>. Negativ și întrebări cu <b>does / doesn't</b> + verbul fără -s.",
   items=[
-   TXT("Complete: My brother ___ (watch) TV every evening.", ["watches"], "he/she/it + -es după ch."),
+   TXT("Complete: My brother ___ (watch) TV every evening.", ["watches"], "he + -es după ch."),
    MC("___ your sister like pizza?", ["Do", "Does", "Is", "Has"], 1, "she → Does."),
-   TXT("Make it negative: She plays the piano. → She ___ the piano.", ["doesn't play", "does not play"], "doesn't + verbul fără -s."),
  ]),
- dict(kind='writing', title='Compunere: un e-mail către un prieten', items=[
-   WRITE("Your English friend Sam wants to start a new hobby and asks for your advice. Write an email to Sam. "
-         "Say which hobby you recommend, explain why, and say what Sam needs to start. Use <b>so … that</b> or <b>such … that</b> at least once. "
-         "Write 80–100 words.", 80, 100,
-         "Hi Sam,<br>Thanks for your email! I think you should try climbing. I started last year and it's such a fun sport that I go twice a week now. "
-         "It's great for your body, and you make friends really quickly because you always climb with a partner. "
-         "To start, you only need comfortable clothes and climbing shoes, which you can rent at the climbing centre. "
-         "There's a beginners' class on Saturday mornings, so you won't feel lost. Why don't you come with me next weekend?<br>Write soon,<br>Robert",
-         ["Răspunde la toate cele 3 cerințe (hobby, de ce, ce îi trebuie)?", "Are salut și încheiere de e-mail?", "Folosește so/such … that corect?",
-          "Majuscule, apostrof, ortografie fără greșeli de neatenție?", "80–100 de cuvinte?"]),
+ dict(kind='speaking', title='Vorbire · Partea 1 și 2', rule=
+  "Apasă „Înregistrează” și vorbește în engleză. Poți să te asculți și să încerci din nou înainte să trimiți. "
+  "La examen contează să răspunzi <b>cu propoziții întregi și cu detalii</b>, nu doar „yes” sau „no”.",
+  items=[
+   SPEAK("<b>Partea 1.</b> Tell me about the people in your family.", 30, ["Who are they?", "What are they like?", "What do you do together?"], SPEAK_CHECK),
+   SPEAK("<b>Partea 1.</b> What do you usually do at the weekend?", 30, ["Saturday and Sunday", "with whom?", "what you enjoy most"], SPEAK_CHECK),
+   SPEAK("<b>Partea 2.</b> Describe the photo. Talk about the place, the people, what they are doing and the weather.", 60,
+         ["Where is it? (by the sea, on the beach…)", "Who can you see? What are they doing?", "Is there anything else? (dogs, a boat…)", "How do you think they feel?"],
+         SPEAK_CHECK + ["Folosește „there is / there are”, prezentul continuu și „I think / maybe”?"],
+         img='img/speak-picnic.jpg', credit='Foto: John Lucas, „A family picnic at Lepe”, CC BY-SA 2.0, Wikimedia Commons'),
+ ]),
+ dict(kind='W1', title='Scriere · Partea 1: e-mail', rule=
+  "La examen: răspunzi la un e-mail și folosești <b>toate cele 4 notițe</b>. Cam 100 de cuvinte. Începe cu un salut și încheie frumos.",
+  items=[
+   WRITE("Read this email from your English friend Sam and the notes you have made.<div class='etext'>Hi Robert!<br>Great news – I'm coming to Bucharest with my parents "
+         "in the spring holidays! <b>[Great!]</b><br>What's the best way to spend a day in your city? <b>[Suggest…]</b><br>Should I bring warm clothes? <b>[Explain]</b><br>"
+         "And could you teach me a few words of Romanian? <b>[Yes, …]</b><br>See you soon,<br>Sam</div>Write your email to Sam using <b>all the notes</b>. Write about 100 words.",
+         90, 110,
+         "Hi Sam,<br>That's great news! I can't wait to see you. I think the best way to spend a day here is to walk in the old town in the morning and then go to "
+         "Herăstrău Park, where you can take a boat on the lake. In the evening we could eat traditional food together. You should bring a warm jacket, because "
+         "spring evenings can be quite cold, even if the days are sunny. And of course I'll teach you some Romanian! You can start with “bună” (hello) and "
+         "“mulțumesc” (thank you).<br>See you soon,<br>Robert",
+         ["Folosește toate cele 4 notițe?", "Salut la început și încheiere?", "Cam 100 de cuvinte?", "Majuscule, apostrof, ortografie?"]),
  ]),
 ]),
-# ======================================================================= 2
+# ============================================================================================== 2
 dict(nr=2, tema='Both / either / neither · cuvinte cu -ness, -ful, -less', sections=[
  dict(kind='grammar', title='Gramatică: both … and / either … or / neither … nor', rule=
   "<b>both A and B</b> = și A, și B. <b>either A or B</b> = ori A, ori B. <b>neither A nor B</b> = nici A, nici B.<br>"
-  "Cu <b>neither … nor</b> verbul rămâne afirmativ (negația e deja în neither): <i>Neither Tom nor Ana <b>likes</b> fish.</i> "
-  "Nu: <s>doesn't like</s>.",
+  "Cu <b>neither … nor</b> verbul rămâne afirmativ: <i>Neither Tom nor Ana <b>likes</b> fish.</i> (nu <s>doesn't like</s>)",
   items=[
    MC("___ my mum nor my dad can speak Spanish.", ["Either", "Neither", "Both", "Not"], 1, "nor merge doar cu neither."),
-   MC("You can have ___ juice or water.", ["both", "neither", "either", "nor"], 2, "or merge cu either."),
-   MC("___ Ana and Maria are in my class.", ["Both", "Either", "Neither", "And"], 0, "and merge cu both."),
+   MC("You can have ___ juice or water.", ["both", "neither", "nor", "either"], 3, "or merge cu either."),
    MC("Neither Tom nor Dan ___ football.", ["likes", "doesn't like", "don't like", "not like"], 0, "Neither face deja propoziția negativă → verb afirmativ."),
-   TXT("Complete with ONE word: I like neither tea ___ coffee.", ["nor"], "neither … nor."),
-   TXT("Join with NEITHER … NOR (start: Neither ...): Ben can't swim. Sara can't swim.",
-       ["neither ben nor sara can swim"], "Neither Ben nor Sara can swim — verbul afirmativ."),
+   TXT("Join with NEITHER … NOR (start: Neither ...): Ben can't swim. Sara can't swim.", ["neither ben nor sara can swim"], "Neither Ben nor Sara can swim."),
  ]),
- dict(kind='vocab', title='Vocabular: formarea cuvintelor (-ness, -ful, -less)', rule=
-  "<b>-ness</b> face un substantiv din adjectiv: <i>happy → happiness, kind → kindness, dark → darkness</i> (y → i).<br>"
-  "<b>-ful</b> = plin de: <i>care → careful, help → helpful</i>. <b>-less</b> = fără: <i>care → careless, hope → hopeless</i>.",
+ dict(kind='vocab', title='Vocabular: -ness, -ful, -less', rule=
+  "<b>-ness</b> face un substantiv din adjectiv: <i>kind → kindness, happy → happiness</i> (y → i).<br>"
+  "<b>-ful</b> = plin de: <i>help → helpful</i>. <b>-less</b> = fără: <i>care → careless</i>.",
   items=[
-   TXT("Write the noun: kind → ___", ["kindness"], "kind + -ness."),
    TXT("Write the noun: happy → ___", ["happiness"], "y devine i: happi + ness."),
-   TXT("Complete with a word from USE: Thanks, that was really ___. (USE)", ["useful"], "useful = folositor."),
-   TXT("Complete with a word from CARE: You made three ___ mistakes. Check your work! (CARE)", ["careless"], "careless = neatent (fără grijă)."),
+   TXT("Complete with a word from CARE: You made three ___ mistakes. Check your work! (CARE)", ["careless"], "careless = neatent."),
    MC("The ___ of the room scared the little boy.", ["dark", "darkly", "darkness", "darkful"], 2, "Trebuie un substantiv → darkness."),
  ]),
- dict(kind='reading', title='Citire: Two ways to learn a language', text=
-  "<p><b>Lena, 12:</b> I learn German both at school and with an app. At school I like working with friends, but the lessons "
-  "are sometimes slow because the teacher has to help thirty students. With the app I can choose what to practise, and it "
-  "remembers which words I always forget. The problem is that the app can't tell me if my pronunciation is good. Next summer I want to try a language course in Berlin, "
-  "so I can practise speaking with people who live there.</p>"
-  "<p><b>Adrian, 13:</b> I tried learning Italian online, but I got bored after two weeks. Neither the videos nor the games "
-  "kept my attention for long. Now I go to a small group class on Wednesdays. There are only six of us, so the teacher "
-  "corrects everybody, and I have to speak every lesson. It's scary at first, but my speaking is much better. My parents were surprised, because I'm usually quite shy "
-  "and I never used to talk in class.</p>",
+ dict(kind='R2', title='Citire · Partea 2: potrivește persoanele cu textele', rule=
+  "La examen: 5 persoane și 8 texte. Pentru fiecare persoană alegi textul care se potrivește cu <b>toate</b> dorințele ei. "
+  "Subliniază pe foaie ce vrea fiecare (zi, preț, activitate) și elimină textele care nu bifează tot.",
+  text="<p><b>Weekend workshops for teenagers</b></p>"
+       "<p><b>A · Comic Lab</b> — Learn to draw characters and tell stories in comic strips. Sundays, 10:00–13:00.</p>"
+       "<p><b>B · Robot Garage</b> — Build a small robot with motors and sensors, and take it home at the end of the course. Saturday afternoons, 120 lei.</p>"
+       "<p><b>C · Park Adventure</b> — Orienteering and team games in the park for groups of friends. Saturday mornings, 30 lei per person.</p>"
+       "<p><b>D · Talk Club International</b> — Conversation games in English with exchange students from Spain, Italy and Japan. Friday evenings, free.</p>"
+       "<p><b>E · Kitchen World</b> — Cook dishes from Mexico, India and Lebanon. All recipes are vegetarian. Saturday afternoons.</p>"
+       "<p><b>F · Story Studio</b> — Write and illustrate your own comic book with a professional illustrator. Saturday mornings, 9:00–12:00.</p>"
+       "<p><b>G · Grill Masters</b> — Learn to cook burgers and sausages on the barbecue. Sunday lunchtimes.</p>"
+       "<p><b>H · Science Show</b> — Watch exciting experiments presented by university students. No hands-on activities.</p>",
   items=[
-   MC("What does Lena like about learning at school?", ["The lessons are fast.", "She works with her friends.", "The teacher helps only her.", "She can choose the topics."], 1, "„At school I like working with friends”."),
-   MC("What is the problem with Lena's app?", ["It is too expensive.", "It forgets her words.", "It can't check her pronunciation.", "It has too many games."], 2, "„the app can't tell me if my pronunciation is good”."),
-   MC("Why did Adrian stop learning online?", ["He found it boring.", "He had no internet.", "His teacher told him to.", "It was too difficult."], 0, "„I got bored after two weeks”."),
-   MC("Why has Adrian's speaking improved?", ["He watches Italian videos.", "He speaks in every lesson.", "He lives in Italy now.", "He uses an app."], 1, "„I have to speak every lesson… my speaking is much better”."),
+   MC("Mihai loves drawing and wants to learn how to make his own comics. He is only free on Saturday mornings.", LETTERS, 5, "F: benzi desenate, sâmbătă dimineața (A e duminică)."),
+   MC("Elena wants to do something active outdoors with her friends and doesn't want to spend more than 50 lei.", LETTERS, 2, "C: în aer liber, cu prietenii, 30 lei."),
+   MC("Radu is interested in science and wants to build something he can take home.", LETTERS, 1, "B: construiește un robot și îl ia acasă (H e doar demonstrație)."),
+   MC("Ioana wants to improve her spoken English and would like to meet teenagers from other countries.", LETTERS, 3, "D: conversație în engleză cu elevi din alte țări."),
+   MC("Andrei enjoys cooking and wants to learn dishes from other countries, but he doesn't eat meat.", LETTERS, 4, "E: bucătărie internațională, rețete vegetariene (G e cu carne)."),
  ]),
- dict(kind='listening', title='Ascultare: choosing a present', audio=
-  "Dad, I need help with Grandma's birthday present. I thought about a book, but she has so many books that she gives them away. "
-  "Neither a scarf nor gloves are a good idea, because Aunt Clara always buys those. "
-  "What about a plant for her balcony? She loves flowers, and the shop near school sells small lemon trees. "
-  "They're twenty-five lei, and I've got thirty in my wallet. Can you take me there on Friday after school?",
+ dict(kind='R6', title='Citire · Partea 6: text cu spații (un cuvânt)', rule=
+  "La examen: 6 spații, scrii <b>un singur cuvânt</b> în fiecare. De obicei lipsesc cuvinte mici de gramatică: prepoziții, articole, pronume, <i>since/for, how, own, than</i>.",
+  text="<p><b>My grandmother's garden</b><br>My grandmother has lived in the same village (1) ___ she was born. Her garden is (2) ___ biggest in the street, "
+       "and every summer it is full (3) ___ tomatoes, peppers and flowers. I'm not very good (4) ___ gardening, but I enjoy working outside with her. "
+       "Last year she taught me (5) ___ to plant potatoes, and this year I grew my (6) ___ strawberries.</p>",
   items=[
-   MC("Why not a book?", ["Grandma doesn't read.", "Grandma already has many books.", "Books are expensive.", "The shop is closed."], 1, "„she has so many books that she gives them away”."),
-   MC("What present does the speaker want to buy?", ["A scarf", "Gloves", "A small lemon tree", "Flowers"], 2, "„the shop near school sells small lemon trees”."),
-   MC("How much does the present cost?", ["20 lei", "25 lei", "30 lei", "35 lei"], 1, "„They're twenty-five lei”."),
+   TXT("(1)", ["since"], "has lived … since she was born."),
+   TXT("(2)", ["the"], "the biggest — superlativ."),
+   TXT("(3)", ["of"], "full of."),
+   TXT("(4)", ["at"], "good at."),
+   TXT("(5)", ["how"], "taught me how to…"),
+   TXT("(6)", ["own"], "my own strawberries."),
+ ]),
+ dict(kind='L2', title='Ascultare · Partea 2: dialoguri scurte', rule=
+  "La examen: 6 dialoguri scurte; întrebarea e despre <b>părerea sau sentimentele</b> cuiva. Ascultă până la capăt: de multe ori primul lucru spus nu e răspunsul.",
+  items=[
+   MC("What does the girl think of the film?", ["The story was boring.", "The special effects were disappointing.", "It was too long."], 0, "„the story was so predictable that I nearly fell asleep”.",
+      audio=[('C', "What did you think of the film?"), ('A', "The special effects were amazing, but the story was so predictable that I nearly fell asleep.")]),
+   MC("How does the boy feel about the school trip?", ["excited about visiting the castle", "disappointed about where they are going", "worried about his friends"], 1, "„I'd rather go to the science museum … we went there last year”.",
+      audio=[('B', "Are you looking forward to the school trip?"), ('D', "Not really. I'd rather go to the science museum than to the castle again. We went there last year. At least I'll be with my friends.")]),
+   MC("What problem do the students have?", ["The library is closed.", "They have lost their project.", "They can't find some information."], 2, "„Neither Maria nor I could find any information”.",
+      audio=[('F', "Have you finished the history project?"), ('A', "Almost. Neither Maria nor I could find any information about the old bridge, so we're going to ask the librarian tomorrow.")]),
+   MC("What does the girl dislike about her new phone?", ["the camera", "the price", "the battery"], 2, "„the battery is a nightmare”.",
+      audio=[('C', "How's your new phone?"), ('B', "The camera's brilliant, but the battery is a nightmare. I have to charge it twice a day.")]),
+   MC("Why did the boy start volunteering at the animal shelter?", ["His parents made him.", "He loves dogs.", "He needed it for school."], 1, "„honestly, I just love dogs”.",
+      audio=[('A', "Why did you start helping at the animal shelter?"), ('D', "My parents thought it would teach me to be responsible, but honestly, I just love dogs. Walking them is the best part of my week.")]),
+   MC("What does the boy say about the new café?", ["Its cakes are very good.", "It's cheap.", "It's always full."], 0, "„The cakes are supposed to be fantastic” (scump, nu ieftin).",
+      audio=[('E', "Shall we try the new café?"), ('F', "Sure, although my brother says it's quite expensive. The cakes are supposed to be fantastic, though.")]),
+ ]),
+ dict(kind='L4', title='Ascultare · Partea 4: interviu', rule=
+  "La examen: un interviu mai lung și 6 întrebări cu 3 variante. Citește întrebările înainte să pornești înregistrarea.",
+  audio=[('C', "With me today is Daria, who's fourteen and has just won a national photography competition. Daria, how did you start taking photos?"),
+         ('A', "My grandfather gave me his old camera when I was ten. At first I only took photos of our cat, but then I started photographing birds in the park near our flat."),
+         ('C', "What was the winning photo?"),
+         ('A', "It's a heron catching a fish. I waited by the lake for nearly three hours, and I almost went home because my hands were so cold."),
+         ('C', "And what did you win?"),
+         ('A', "A week-long photography course in the Danube Delta this summer. I'm really excited, because I've never been there."),
+         ('C', "Do you use your phone for photos?"),
+         ('A', "Sometimes, for quick pictures. But for birds you need a proper zoom, so I prefer my camera."),
+         ('C', "What advice would you give other young photographers?"),
+         ('A', "Be patient. And don't delete your bad photos straight away. You can learn a lot from your mistakes.")],
+  items=[
+   MC("How did Daria get her first camera?", ["She bought it with her savings.", "Her grandfather gave it to her.", "She won it in a competition."], 1, "„My grandfather gave me his old camera”."),
+   MC("What did she photograph at first?", ["her cat", "birds in the park", "her grandfather"], 0, "„At first I only took photos of our cat”."),
+   MC("What was difficult about taking the winning photo?", ["The heron flew away.", "She was very cold.", "The lake was far from home."], 1, "„my hands were so cold”."),
+   MC("What is her prize?", ["a new camera", "a trip abroad", "a course in the Danube Delta"], 2, "„A week-long photography course in the Danube Delta”."),
+   MC("Why does she prefer her camera to her phone?", ["It has a better zoom.", "It is lighter.", "Her phone is broken."], 0, "„for birds you need a proper zoom”."),
+   MC("What is her advice?", ["Delete bad photos quickly.", "Learn from your bad photos.", "Always use your phone."], 1, "„You can learn a lot from your mistakes”."),
  ]),
  dict(kind='accuracy', title='Atenție la scris: apostroful', rule=
-  "Apostroful arată o literă lipsă: <b>don't</b> = do not, <b>I'm</b> = I am, <b>I'll</b> = I will, <b>I'd</b> = I would, <b>it's</b> = it is.<br>"
+  "Apostroful arată o literă lipsă: <b>don't</b> = do not, <b>I'm</b>, <b>I'll</b> = I will, <b>I'd</b> = I would, <b>it's</b> = it is.<br>"
   "<b>its</b> (fără apostrof) = al lui / al ei, pentru lucruri și animale: <i>The dog wagged its tail.</i>",
   items=[
    FIX("I dont know why its so cold today.", ["I don't know why it's so cold today."], "don't = do not, it's = it is."),
    FIX("Ill call you when Im home.", ["I'll call you when I'm home."], "I'll = I will, I'm = I am."),
    FIX("The cat is eating it's food.", ["The cat is eating its food."], "its = al ei (posesiv), fără apostrof."),
-   FIX("Id prefer to stay in, but its sunny.", ["I'd prefer to stay in, but it's sunny."], "I'd = I would, it's = it is."),
  ]),
  dict(kind='school', title='Recapitulare de la școală: can', rule="<b>can / can't</b> + verbul fără to: <i>I can swim. Can you ski? No, I can't.</i>",
   items=[
-   MC("___ you play the guitar?", ["Do", "Can", "Are", "Does"], 1, "Întrebare despre abilitate → Can."),
    TXT("Correct the mistake: She cans swim very well. → She ___ swim very well.", ["can"], "can nu primește -s."),
-   MC("Choose the correct sentence.", ["I can to ride a bike.", "I can ride a bike.", "I can riding a bike.", "I cans ride a bike."], 1, "can + verb fără to."),
+   MC("Choose the correct sentence.", ["I can to ride a bike.", "I can riding a bike.", "I can ride a bike.", "I cans ride a bike."], 2, "can + verb fără to."),
  ]),
- dict(kind='writing', title='Compunere: un articol', items=[
-   WRITE("You see this notice in an English school magazine: <i>“Is it better to learn at school or online? Tell us what you think and why!”</i> "
-         "Write an article (100–120 words). Use <b>both … and</b> or <b>neither … nor</b> at least once. Check capital letters and apostrophes before you send it.",
-         100, 120,
+ dict(kind='speaking', title='Vorbire · Partea 3 și 4', rule=
+  "La examen, partea 3 se face cu un coleg; aici vorbești singur: spune ce crezi despre <b>fiecare</b> idee, compară-le și alege una, cu motive. "
+  "Folosește: <i>I think… because…, That's a good idea, but…, The best one is… because…</i>",
+  items=[
+   SPEAK("<b>Partea 3.</b> Your class wants to do something to help the environment. Here are some ideas:<br>🌳 plant trees in the school yard · ♻️ start a recycling club · "
+         "🚲 organise a bike-to-school day · 💡 make posters about saving energy · 🧹 clean up the local park.<br>Talk about the ideas, then say which one is best and why.", 90,
+         ["Talk about at least 3 ideas.", "Is it easy? Is it useful?", "Compare them: …is better than… because…", "Choose one and give two reasons."],
+         SPEAK_CHECK + ["Compară ideile și alege una, cu motive?"]),
+   SPEAK("<b>Partea 4.</b> Do you think young people can really help the environment? Why / why not?", 40, ["Give your opinion.", "Give an example."], SPEAK_CHECK),
+   SPEAK("<b>Partea 4.</b> What do you and your family do at home to save energy or water?", 40, ["Two or three things you do.", "Something you could do better."], SPEAK_CHECK),
+ ]),
+ dict(kind='W2', title='Scriere · Partea 2: articol', rule=
+  "La examen alegi între un articol și o poveste, cam 100 de cuvinte. Un articol bun are un titlu, o părere clară și motive.",
+  items=[
+   WRITE("You see this notice in an English school magazine:<div class='etext'><b>Articles wanted!</b><br>Is it better to learn at school or online? Tell us what you think and why!</div>"
+         "Write your article. Use <b>both … and</b> or <b>neither … nor</b> at least once. Write about 100 words.", 90, 120,
          "<b>School or screen?</b><br>Both school and online learning have good points, but I think school is better for most students. "
-         "At school you can ask the teacher a question immediately, and you learn from your classmates' mistakes too. "
-         "It's also easier to concentrate when everyone around you is working. Online learning is useful when you want to "
-         "practise something specific, like new words, but neither videos nor apps can really check your speaking. "
-         "In my opinion, the best idea is to learn at school and use the internet for extra practice at home. "
-         "That way you get the advantages of both, and you're never bored!",
-         ["Are un titlu și o părere clară?", "Dă cel puțin două motive?", "Folosește both/and sau neither/nor corect?",
-          "Paragrafe și propoziții nu prea lungi?", "Majuscule și apostrof corecte (I, it's, don't)?", "100–120 de cuvinte?"]),
+         "At school you can ask the teacher a question immediately, and you learn from your classmates' mistakes too. It's also easier to concentrate "
+         "when everyone around you is working. Online learning is useful for practising new words, but neither videos nor apps can really check your speaking. "
+         "In my opinion, the best idea is to learn at school and use the internet for extra practice at home.",
+         ["Are un titlu și o părere clară?", "Dă cel puțin două motive?", "Folosește both/and sau neither/nor corect?", "Cam 100 de cuvinte?", "Majuscule, apostrof, ortografie?"]),
  ]),
 ]),
-# ======================================================================= 3
+# ============================================================================================== 3
 dict(nr=3, tema="Would rather / I'd prefer · colocații cu take, pay, put", sections=[
  dict(kind='grammar', title="Gramatică: would rather / would prefer / had better", rule=
   "<b>I'd rather</b> + verb fără to: <i>I'd rather stay at home.</i> Negativ: <i>I'd rather <b>not</b> go.</i><br>"
-  "<b>I'd rather + altcineva + verb la trecut</b> (dorința despre altul): <i>I'd rather you <b>came</b> tomorrow.</i><br>"
-  "<b>I'd prefer to</b> + verb: <i>I'd prefer to walk.</i> (nu: <s>I'll prefer</s>)<br>"
-  "<b>You'd better</b> + verb fără to = un sfat puternic: <i>You'd better take an umbrella.</i>",
+  "<b>I'd rather + altcineva + verb la trecut</b>: <i>I'd rather you <b>came</b> tomorrow.</i><br>"
+  "<b>I'd prefer to</b> + verb (nu <s>I'll prefer</s>). <b>You'd better</b> + verb fără to = un sfat puternic.",
   items=[
-   MC("I'd rather ___ at home tonight.", ["stay", "to stay", "staying", "stayed"], 0, "I'd rather + verb fără to."),
-   MC("I'd rather you ___ my phone without asking.", ["don't use", "didn't use", "not use", "won't use"], 1, "rather + altă persoană + trecut → didn't use."),
-   MC("It's late. You ___ go to bed.", ["had better", "would rather", "prefer", "rather"], 0, "Sfat → you'd better / had better."),
+   MC("I'd rather ___ at home tonight.", ["to stay", "stay", "staying", "stayed"], 1, "I'd rather + verb fără to."),
+   MC("I'd rather you ___ my phone without asking.", ["don't use", "won't use", "not use", "didn't use"], 3, "rather + altă persoană + trecut → didn't use."),
    MC("Choose the correct sentence.", ["I'll prefer to walk.", "I'd prefer to walk.", "I'd prefer walk.", "I prefer to walking."], 1, "I'd prefer to + verb."),
    TXT("Complete with ONE word: I'd rather ___ go to the party. I'm too tired.", ["not"], "I'd rather not + verb."),
-   TXT("Rewrite with RATHER (start: I'd rather ...): I prefer to read rather than watch TV.",
-       ["i'd rather read than watch tv", "i would rather read than watch tv"], "would rather + verb + than + verb."),
  ]),
- dict(kind='vocab', title='Vocabular: colocații cu take, pay, put', rule=
-  "<i>take part in</i> (a participa), <i>take a photo</i>, <i>take care of</i> (a avea grijă de)<br>"
-  "<i>pay attention to</i> (a fi atent la), <i>pay a visit</i> (a face o vizită)<br>"
+ dict(kind='vocab', title='Vocabular: take, pay, put', rule=
+  "<i>take part in</i> (a participa), <i>take care of</i> (a avea grijă de), <i>pay attention to</i> (a fi atent la), "
   "<i>put emphasis on</i> (a pune accent pe), <i>put off</i> (a amâna)",
   items=[
    MC("Please ___ attention to the instructions.", ["take", "make", "put", "pay"], 3, "pay attention."),
-   MC("Our school will ___ part in the competition.", ["take", "pay", "do", "put"], 0, "take part in."),
    MC("Our teacher puts a lot of ___ on clear handwriting.", ["attention", "interest", "importance", "emphasis"], 3, "put emphasis on."),
-   TXT("Complete with ONE word: Who will ___ care of your dog when you're away?", ["take"], "take care of."),
    TXT("Complete with ONE word: Don't put ___ your homework until Sunday night!", ["off"], "put off = a amâna."),
  ]),
- dict(kind='reading', title='Citire: A weekend without screens', text=
-  "<p>Last month our class did an experiment: no phones, tablets or computers for a whole weekend. At first most of us "
-  "said we would rather do extra homework than give up our phones. Our teacher just smiled and said we had better "
-  "prepare some ideas.</p>"
-  "<p>On Saturday morning I was bored and checked my pocket for my phone about twenty times. Then my little sister asked "
-  "me to help her build a cardboard castle. We spent three hours on it and even painted the walls. In the afternoon I "
-  "paid a visit to my grandparents and my grandad taught me a card game I had never played.</p>"
-  "<p>On Monday we compared notes. Almost everyone slept better, and two students finished books they had started months ago. "
-  "Not everything was positive: Matei missed an important message about football training. But when the teacher asked "
-  "if we would repeat the experiment, more than half of the class said yes.</p>",
+ dict(kind='R3', title='Citire · Partea 3: text lung', rule=
+  "La examen: un text mai lung și 5 întrebări cu 4 variante; ultima întrebare e adesea despre <b>tot textul</b> (scopul autorului, cel mai bun titlu). "
+  "Caută în text dovada pentru varianta aleasă.",
+  text="<p><b>A weekend without screens</b><br>Last month our class did an experiment: no phones, tablets or computers for a whole weekend. At first most of us "
+       "said we would rather do extra homework than give up our phones. Our teacher just smiled and said we had better prepare some ideas.</p>"
+       "<p>On Saturday morning I was bored and checked my pocket for my phone about twenty times. Then my little sister asked me to help her build a cardboard castle. "
+       "We spent three hours on it and even painted the walls. In the afternoon I paid a visit to my grandparents, and my grandad taught me a card game I had never played.</p>"
+       "<p>On Monday we compared notes. Almost everyone slept better, and two students finished books they had started months ago. Not everything was positive: "
+       "Matei missed an important message about football training. But when the teacher asked if we would repeat the experiment, more than half of the class said yes.</p>",
   items=[
    MC("How did most students feel about the experiment at the beginning?", ["Excited", "Not interested", "Scared of the teacher", "Unhappy about it"], 3, "„we would rather do extra homework than give up our phones”."),
-   MC("What did the writer do on Saturday morning at first?", ["Kept looking for the phone", "Built a castle", "Visited grandparents", "Played cards"], 0, "„checked my pocket for my phone about twenty times”."),
+   MC("What did the writer do at first on Saturday morning?", ["kept looking for the phone", "built a castle", "visited grandparents", "played cards"], 0, "„checked my pocket for my phone about twenty times”."),
    MC("What problem did Matei have?", ["He couldn't sleep.", "He didn't finish his book.", "He missed information about training.", "He lost his phone."], 2, "„missed an important message about football training”."),
-   MC("What was the result of the class discussion?", ["Nobody wanted to try again.", "Most wanted to repeat it.", "Only the teacher liked it.", "They decided to use fewer books."], 1, "„more than half of the class said yes”."),
+   MC("What happened when the teacher asked about repeating the experiment?", ["Nobody wanted to try again.", "Most of the class agreed.", "Only the teacher liked the idea.", "They decided to read more books."], 1, "„more than half of the class said yes”."),
+   MC("What is the writer's main purpose?", ["to complain about the teacher", "to describe an experiment and its results", "to persuade people to buy fewer phones", "to explain how to build a castle"], 1, "Textul descrie experimentul și ce a ieșit."),
  ]),
- dict(kind='listening', title='Ascultare: planning the class trip', audio=
-  "OK everyone, listen carefully. For the class trip we can choose between the science museum and the zoo. "
-  "Most of you voted for the zoo, but the weather forecast says it will rain on Friday, so I'd rather we went to the museum. "
-  "The bus leaves at eight fifteen, so you'd better be at school by eight. Bring your lunch, because the museum café is very expensive. "
-  "And please don't put off returning your permission form. I need it by Wednesday.",
+ dict(kind='R4', title='Citire · Partea 4: propozițiile lipsă', rule=
+  "La examen: din text lipsesc 5 propoziții; alegi din 8 (3 sunt în plus). Uită-te la ce e <b>înainte și după</b> spațiu: pronume (<i>this, he, them</i>), "
+  "cuvinte ca <i>then, but, next</i>.",
+  text="<p><b>How I learned to juggle</b><br>Last winter I was bored during the holidays, so I decided to learn something new. I found an old video about juggling and thought it looked easy. "
+       "<b>(1) ___</b> After ten minutes, my bedroom floor was covered in socks rolled into balls.</p>"
+       "<p>My older brother laughed at me, but then he gave me some good advice. <b>(2) ___</b> So the next day I practised for just a quarter of an hour, and I did the same every day after that.</p>"
+       "<p>The first real step was learning to throw one ball from hand to hand in a perfect arc. <b>(3) ___</b> It sounds boring, but it helped a lot.</p>"
+       "<p>After two weeks I could keep three balls in the air for about ten seconds. <b>(4) ___</b> I filmed myself and noticed that I was always looking at my hands instead of the balls.</p>"
+       "<p>Now I can juggle for more than two minutes. <b>(5) ___</b> Last month I even performed at our school talent show, and nobody laughed, except my brother, who clapped the loudest.</p>"
+       "<p><b>A</b> Next I want to try juggling with four.<br><b>B</b> I was completely wrong.<br><b>C</b> My brother has never been interested in sport.<br>"
+       "<b>D</b> I did this hundreds of times before I added a second ball.<br><b>E</b> The video was made by a famous circus artist.<br>"
+       "<b>F</b> Then I kept dropping them, and I couldn't understand why.<br><b>G</b> He told me to practise a little every day instead of for hours at once.<br>"
+       "<b>H</b> Juggling balls are cheap and easy to make.</p>",
   items=[
-   MC("Where will the class probably go?", ["The zoo", "The science museum", "A café", "The park"], 1, "„I'd rather we went to the museum”."),
-   MC("What time should students arrive at school?", ["7:45", "8:00", "8:15", "8:30"], 1, "„you'd better be at school by eight”."),
-   MC("When must the permission form be returned?", ["By Monday", "On Friday", "On the bus", "By Wednesday"], 3, "„I need it by Wednesday”."),
+   MC("(1)", LETTERS, 1, "„thought it looked easy” → „I was completely wrong” → podeaua plină de șosete."),
+   MC("(2)", LETTERS, 6, "„good advice” → ce i-a spus → „So the next day I practised for just a quarter of an hour”."),
+   MC("(3)", LETTERS, 3, "„throw one ball” → „I did this hundreds of times before I added a second ball”."),
+   MC("(4)", LETTERS, 5, "„could keep three balls … ten seconds” → apoi le scăpa → filmarea arată de ce."),
+   MC("(5)", LETTERS, 0, "„Now I can juggle…” → planul următor."),
+ ]),
+ dict(kind='L1', title='Ascultare · Partea 1: fragmente scurte', rule=
+  "Fiecare fragment se aude de cel mult două ori. Ascultă tot: variantele greșite apar și ele în înregistrare.",
+  items=[
+   MC("Where will the friends meet?", ["🎬 outside the cinema", "📚 by the bookshop", "☕ in a café"], 1, "Din cauza ploii: „inside the shopping centre, by the bookshop”.",
+      audio="We were going to meet outside the cinema, but it's raining, so let's meet inside the shopping centre, by the bookshop."),
+   MC("What has the girl lost?", ["📱 her phone", "👛 her wallet", "☂️ her umbrella"], 2, "„I can't find my umbrella anywhere”.",
+      audio=[('B', "I've got my phone and my wallet, but I can't find my umbrella anywhere. I think I left it on the bus.")]),
+   MC("What will they have for dinner tonight?", ["🍕 pizza", "🍝 pasta", "🐟 fish"], 1, "Pizza au avut vineri, pește mâine → paste.",
+      audio=[('C', "Shall we have pizza tonight?"), ('B', "We had pizza on Friday. Let's make pasta. There's some in the cupboard."), ('C', "Fine. And fish tomorrow, then.")]),
+   MC("How much will the boy pay for his ticket?", ["10 lei", "5 lei", "20 lei"], 0, "Elevii plătesc jumătate din 20 → 10 lei.",
+      audio=[('F', "Tickets for the museum are usually twenty lei, but students pay half price, so it's only ten lei for you. The audio guide costs five lei extra.")]),
+   MC("What is the girl going to do on Saturday?", ["🎨 paint the garage", "🛍️ go shopping", "🎾 play tennis"], 0, "Ana e bolnavă → o ajută pe tata la garaj; tenis duminică.",
+      audio=[('A', "I was going to go shopping with Ana, but she's ill, so I'll help my dad paint the garage instead. On Sunday I'm playing tennis.")]),
+   MC("Which animal ran across the path?", ["🐻 a bear", "🦌 a deer", "🦊 a fox"], 2, "„a fox ran across the path just in front of us”.",
+      audio="We didn't see any bears in the end, although the guide said they live there. We saw lots of deer, and a fox ran across the path just in front of us!"),
+   MC("What time does the shop close today?", ["5:00", "8:00", "9:00"], 0, "Azi e sărbătoare → închide la cinci.",
+      audio=[('E', "The shop's usually open until eight, but today is a holiday, so we close at five. Tomorrow we open at nine.")]),
+ ]),
+ dict(kind='L3', title='Ascultare · Partea 3: completează notițele', rule="Un cuvânt, un număr sau o oră în fiecare spațiu. Ortografia contează.",
+  audio="Good morning, this is your school radio. The inter-school football tournament will take place on Saturday the ninth of May, at the sports centre in Titan Park. "
+        "The first match begins at half past nine, and each match lasts twenty minutes. Every team needs seven players and two reserves. "
+        "All players must wear shin pads. Water and fruit will be provided, but please bring your own lunch. "
+        "The winning team will receive a trophy and free tickets to a national league match. If you want to join our school team, speak to Mr Ionescu in the gym before Friday.",
+  items=[
+   TXT("Date: Saturday ___ May", ["9", "9th", "ninth", "the ninth", "the 9th"], "„Saturday the ninth of May”."),
+   TXT("First match starts at: ___", ["9:30", "9.30", "half past nine", "nine thirty"], "„at half past nine”."),
+   TXT("Each match lasts ___ minutes", ["20", "twenty"], "„each match lasts twenty minutes”."),
+   TXT("All players must wear ___", ["shin pads", "shinpads", "shin-pads"], "„must wear shin pads”."),
+   TXT("Bring your own ___", ["lunch"], "„please bring your own lunch”."),
+   TXT("Speak to Mr Ionescu in the ___", ["gym"], "„in the gym before Friday”."),
  ]),
  dict(kind='accuracy', title='Atenție la scris: which / that / who, nu what', rule=
-  "Ca să legi o propoziție de un substantiv folosești <b>which</b> sau <b>that</b> (pentru lucruri) și <b>who</b> (pentru persoane), nu <b>what</b>.<br>"
-  "<i>The room <b>which</b> is noisy…</i> · <i>The boy <b>who</b> lives next door…</i> · "
+  "Ca să legi o propoziție de un substantiv: <b>which / that</b> pentru lucruri, <b>who</b> pentru persoane — nu <b>what</b>. "
   "Pentru o idee întreagă: <i>…, <b>which</b> makes me happy.</i>",
   items=[
-   FIX("There are many kids in class what can be noisy.", ["There are many kids in class, which can be noisy.", "There are many kids in class which can be noisy."], "Se referă la toată ideea → which."),
    FIX("The girl what sits next to me is from Italy.", ["The girl who sits next to me is from Italy.", "The girl that sits next to me is from Italy."], "Persoană → who (sau that)."),
    FIX("This is the game what I told you about.", ["This is the game which I told you about.", "This is the game that I told you about."], "Lucru → which / that."),
    FIX("We won the match, what made me happy.", ["We won the match, which made me happy."], "Comentariu despre toată propoziția → , which."),
  ]),
- dict(kind='school', title='Recapitulare de la școală: prezentul continuu', rule="<b>am / is / are + verb-ing</b> pentru ce se întâmplă acum: <i>She is reading. They aren't playing.</i>",
+ dict(kind='school', title='Recapitulare de la școală: prezentul continuu', rule="<b>am / is / are + verb-ing</b> pentru ce se întâmplă acum: <i>She is reading.</i>",
   items=[
    TXT("Complete: Look! The children ___ (play) in the snow.", ["are playing"], "they → are + playing."),
    TXT("Spelling: swim → ___ (the -ing form)", ["swimming"], "consoană dublată: swimming."),
-   MC("___ he wearing a jacket?", ["Do", "Does", "Is", "Are"], 2, "he → Is … -ing."),
  ]),
- dict(kind='writing', title='Compunere: o poveste', items=[
-   WRITE("Write a story (100–120 words) that begins with this sentence: <i>“I would rather have stayed at home, but my friend insisted.”</i> "
-         "Use paragraphs. Check that every sentence starts with a capital letter and ends with a full stop.", 100, 120,
-         "I would rather have stayed at home, but my friend insisted. Alex had two tickets for the climbing wall in the new sports centre, "
-         "and he didn't want to go alone.<br>When we arrived, I looked up at the wall and my legs started shaking. It was so high that I "
-         "couldn't see the top. The instructor checked our ropes and told me to pay attention to my feet, not to the floor.<br>"
-         "Slowly, I started to climb. Halfway up I wanted to give up, but Alex shouted, “You can do it!” Five minutes later, I touched the bell at the top.<br>"
-         "Now I go every Saturday, and I'm the one who insists.",
-         ["Începe cu propoziția dată și are un final?", "Are paragrafe (început, mijloc, sfârșit)?", "Folosește timpuri trecute corect?",
-          "Majusculă la început și punct la sfârșitul fiecărei propoziții?", "100–120 de cuvinte?"]),
+ dict(kind='speaking', title='Vorbire · Partea 1 și 2', rule="Răspunde cu propoziții întregi și cu detalii. La poză: <i>In the picture I can see…, On the left/right…, I think…</i>",
+  items=[
+   SPEAK("<b>Partea 1.</b> What's your favourite subject at school? Why?", 30, ["Which subject?", "Why do you like it?", "An example from a lesson"], SPEAK_CHECK),
+   SPEAK("<b>Partea 1.</b> What did you do last weekend?", 30, ["Use the past simple: went, played, watched…", "Who were you with?", "Did you enjoy it?"],
+         SPEAK_CHECK + ["Folosește corect trecutul (went, saw, played)?"]),
+   SPEAK("<b>Partea 2.</b> Describe the photo. Talk about the place, the things you can see and the man.", 60,
+         ["Where is it? (a market, a shop…)", "What can you see? (fruit, boxes, baskets…)", "What is the man doing? How does he feel?", "Would you like to shop there? Why?"],
+         SPEAK_CHECK + ["Numește multe obiecte și culori (vocabular variat)?"],
+         img='img/speak-market.jpg', credit='Foto: John Hoey, „At the Fruit and Vegetable Market”, CC BY 2.0, Wikimedia Commons'),
+ ]),
+ dict(kind='W2', title='Scriere · Partea 2: poveste', rule=
+  "La examen, povestea începe cu o propoziție dată. Folosește trecutul, paragrafe și un final clar. Cam 100 de cuvinte.",
+  items=[
+   WRITE("Write a story that begins with this sentence:<div class='etext'><i>I would rather have stayed at home, but my friend insisted.</i></div>"
+         "Check that every sentence starts with a capital letter and ends with a full stop. Write about 100 words.", 90, 120,
+         "I would rather have stayed at home, but my friend insisted. Alex had two tickets for the new climbing wall, and he didn't want to go alone.<br>"
+         "When we arrived, I looked up and my legs started shaking. The wall was so high that I couldn't see the top. The instructor checked our ropes and told me to pay attention to my feet, not to the floor.<br>"
+         "Halfway up I wanted to give up, but Alex shouted, “You can do it!” Five minutes later, I touched the bell at the top.<br>Now I go every Saturday.",
+         ["Începe cu propoziția dată și are un final?", "Paragrafe (început, mijloc, sfârșit)?", "Trecutul folosit corect?", "Cam 100 de cuvinte?", "Majuscule și punct la fiecare propoziție?"]),
  ]),
 ]),
-# ======================================================================= 4
+# ============================================================================================== 4
 dict(nr=4, tema='Present perfect · for / since · cuvinte cu -tion, -ment', sections=[
- dict(kind='grammar', title='Gramatică: present perfect, for / since, It’s … since', rule=
+ dict(kind='grammar', title='Gramatică: present perfect, for / since', rule=
   "<b>have / has + participiul III</b> pentru ceva început în trecut și care ține până acum: <i>I <b>have lived</b> here for five years.</i><br>"
-  "<b>for</b> + durată (<i>for two weeks</i>), <b>since</b> + momentul de început (<i>since 2020, since Monday</i>).<br>"
-  "Transformare: <i>I haven't seen him <b>for</b> a year.</i> = <i>It's a year <b>since</b> I <b>last saw</b> him.</i> = <i>I last saw him a year ago.</i>",
+  "<b>for</b> + durată, <b>since</b> + momentul de început. "
+  "<i>I haven't seen him <b>for</b> a year.</i> = <i>It's a year <b>since</b> I <b>last saw</b> him.</i>",
   items=[
    MC("I have known Ana ___ we were six.", ["for", "since", "ago", "from"], 1, "Moment de început → since."),
-   MC("We've lived in this flat ___ three years.", ["for", "since", "ago", "during"], 0, "Durată → for."),
    MC("___ you ever been to London?", ["Did", "Were", "Has", "Have"], 3, "Experiență → Have you ever been."),
    MC("I ___ my keys. I can't open the door.", ["lost", "was losing", "lose", "have lost"], 3, "Rezultat acum → have lost."),
-   TXT("Complete with ONE word: It's two years ___ I last went skiing.", ["since"], "It's + durată + since + trecut."),
    TXT("Rewrite (start: It's a month since ...): I haven't seen my cousin for a month.",
        ["it's a month since i last saw my cousin", "it is a month since i last saw my cousin", "it's a month since i saw my cousin", "it is a month since i saw my cousin"],
        "It's a month since I last saw my cousin."),
  ]),
- dict(kind='vocab', title='Vocabular: substantive cu -tion și -ment', rule=
-  "Multe verbe devin substantive cu <b>-tion</b> sau <b>-ment</b>: <i>decide → decision, explain → explanation, invite → invitation, "
-  "improve → improvement, enjoy → enjoyment, agree → agreement</i>.",
+ dict(kind='vocab', title='Vocabular: -tion și -ment', rule=
+  "Multe verbe devin substantive cu <b>-tion</b> sau <b>-ment</b>: <i>decide → decision, explain → explanation, invite → invitation, improve → improvement</i>.",
   items=[
    TXT("Write the noun: invite → ___", ["invitation"], "invite + -ation."),
-   TXT("Write the noun: improve → ___", ["improvement"], "improve + -ment."),
-   TXT("Complete with a word from EXPLAIN: The teacher's ___ was very clear. (EXPLAIN)", ["explanation"], "explain → explanation (atenție: fără i după expl-)."),
-   TXT("Complete with a word from DECIDE: It was a difficult ___ to make. (DECIDE)", ["decision"], "decide → decision."),
+   TXT("Complete with a word from EXPLAIN: The teacher's ___ was very clear. (EXPLAIN)", ["explanation"], "explain → explanation."),
    MC("We were all in ___ that the plan was good.", ["agree", "agreeing", "agreed", "agreement"], 3, "in agreement = de acord."),
  ]),
- dict(kind='reading', title='Citire: The young beekeeper', text=
-  "<p>Luca has kept bees since he was nine. It started when his grandfather, who has had beehives for forty years, "
-  "asked him to help during the summer holidays. \"I was terrified the first time,\" Luca remembers. \"I've been stung "
-  "about fifteen times since then, but now I know how to stay calm.\"</p>"
-  "<p>Every spring Luca checks the hives to see if the bees have survived the winter. In summer he collects the honey, and in "
-  "autumn he makes sure the bees have enough food. His biggest achievement so far is a small business: he has sold "
-  "more than eighty jars of honey to neighbours and teachers. The jars have handwritten labels which his sister designed, "
-  "and his grandfather says Luca is more careful with the bees than he was at the same age.</p>"
-  "<p>Luca has recently started giving short talks at primary schools. \"Most children think bees are dangerous,\" he says. "
-  "\"After my talk, they understand that without bees we wouldn't have many of the fruits we eat.\"</p>",
+ dict(kind='R5', title='Citire · Partea 5: text cu spații (variante)', rule="Alege cuvântul care merge cu ce e înainte și după spațiu (colocații, prepoziții).",
+  text="<p><b>Our school newspaper</b><br>When our teacher suggested starting a school newspaper, most of us weren't (1) ___ interested. But after the first issue (2) ___ out, "
+       "everything changed. We interviewed the head teacher, (3) ___ a competition for the best photo of the school and wrote reviews of films. The newspaper was a huge (4) ___: "
+       "we sold all one hundred copies in a single day. Since then we have (5) ___ a new issue every month, and more students want to join the team. "
+       "We are now looking forward (6) ___ publishing it online as well.</p>",
   items=[
-   MC("How did Luca start keeping bees?", ["At a summer camp", "By helping his grandfather", "At school", "From a book"], 1, "„his grandfather… asked him to help”."),
-   MC("How does Luca feel about bees now?", ["Calm", "Still terrified", "Bored", "Angry"], 0, "„now I know how to stay calm”."),
-   MC("What does Luca do in autumn?", ["Collects honey", "Checks if the bees survived", "Makes sure the bees have food", "Sells the hives"], 2, "„in autumn he makes sure the bees have enough food”."),
-   MC("What is the purpose of Luca's school talks?", ["To sell honey", "To find new beekeepers", "To show why bees are important", "To warn about dangerous bees"], 2, "„they understand that without bees we wouldn't have many of the fruits”."),
+   MC("(1)", ["very", "many", "lot", "such"], 0, "weren't very interested."),
+   MC("(2)", ["went", "came", "got", "took"], 1, "come out = a apărea (o publicație)."),
+   MC("(3)", ["made", "did", "organised", "put"], 2, "organise a competition."),
+   MC("(4)", ["win", "victory", "luck", "success"], 3, "a huge success."),
+   MC("(5)", ["produced", "brought", "made", "done"], 0, "produce an issue = a scoate un număr."),
+   MC("(6)", ["for", "at", "to", "of"], 2, "look forward to + -ing."),
  ]),
- dict(kind='listening', title='Ascultare: a radio interview', audio=
-  "Interviewer: Today I'm talking to Ioana, who has played chess since she was seven. Ioana, how long have you been in the national team? "
-  "Ioana: For two years now. I joined after I won the junior championship in twenty twenty-four. "
-  "Interviewer: What's the hardest part? "
-  "Ioana: Concentration. A game can last four hours, so I've started running in the mornings. It really helps my brain. "
-  "Interviewer: And your next competition? "
-  "Ioana: It's in Vienna in March. I've never played there before, so I'm a bit nervous.",
+ dict(kind='R6', title='Citire · Partea 6: text cu spații (un cuvânt)', rule="Un singur cuvânt în fiecare spațiu. Gândește-te la gramatică: articol, prepoziție, comparație, timp verbal.",
+  text="<p><b>My first concert</b><br>I'll never forget my first concert. My mum had bought the tickets (1) ___ a surprise for my birthday. We had to queue for (2) ___ hour "
+       "before the doors opened, but it was worth it. The band played all my favourite songs, and (3) ___ the end the singer threw his guitar pick into the crowd. "
+       "I tried to catch it, but the girl next to me was quicker (4) ___ me. Since that night I (5) ___ been to five more concerts, but none of them was (6) ___ exciting as the first one.</p>",
   items=[
-   MC("How long has Ioana been in the national team?", ["Seven years", "Four years", "Two years", "One year"], 2, "„For two years now”."),
-   MC("Why has she started running?", ["To lose weight", "To help her concentrate", "Her coach told her to", "To meet friends"], 1, "„It really helps my brain” — concentrarea."),
-   MC("How does Ioana feel about the competition in Vienna?", ["Very confident", "Bored", "Angry", "A little nervous"], 3, "„I'm a bit nervous”."),
+   TXT("(1)", ["as"], "as a surprise."),
+   TXT("(2)", ["an"], "an hour (h mut → an)."),
+   TXT("(3)", ["at"], "at the end."),
+   TXT("(4)", ["than"], "quicker than — comparativ."),
+   TXT("(5)", ["have"], "Since that night I have been — present perfect."),
+   TXT("(6)", ["as"], "as exciting as."),
+ ]),
+ dict(kind='L2', title='Ascultare · Partea 2: dialoguri scurte', rule="Întrebarea e despre părerea sau sentimentele cuiva. Ascultă până la capăt.",
+  items=[
+   MC("How did the boy feel about the maths test?", ["It was harder than he expected.", "It was easier than he expected.", "He didn't have time to finish."], 1, "„Easier than I expected”.",
+      audio=[('A', "How was the maths test?"), ('D', "Easier than I expected, actually. I thought the last question would be impossible, but I'd practised that kind of problem.")]),
+   MC("Why can't the boy go climbing on Sunday?", ["He has to help his grandfather.", "He doesn't like climbing.", "He is ill."], 0, "„I've promised to help my grandad move house”.",
+      audio=[('B', "Do you want to come to the climbing centre on Sunday?"), ('C', "I'd love to, but I've promised to help my grandad move house. Maybe next weekend?")]),
+   MC("What would the boy like to change about the new library?", ["the number of computers", "the lights", "the opening hours"], 2, "„I just wish it stayed open later”.",
+      audio=[('E', "What do you think of the new library?"), ('F', "It's much brighter than the old one, and there are more computers. I just wish it stayed open later.")]),
+   MC("Why is the girl tired?", ["She has been studying for hours.", "She went to bed late.", "She has been playing sport."], 0, "„I've been revising … since six this morning”.",
+      audio=[('C', "You look tired."), ('A', "I am. I've been revising for the history exam since six this morning. I'll have a break after lunch.")]),
+   MC("What does the girl think of the book?", ["It was too slow to finish.", "The ending was surprising.", "The film is better."], 1, "„the ending was such a surprise”.",
+      audio=[('D', "Have you read the book for English class yet?"), ('B', "Yes, I finished it yesterday. The beginning was slow, but the ending was such a surprise that I want to read it again.")]),
+   MC("Why isn't the girl's sister going to the party?", ["She doesn't like parties.", "She has an exam the next day.", "She is too young."], 1, "„she's got a piano exam the next morning”.",
+      audio=[('F', "Is your sister coming to the party?"), ('A', "She wanted to, but she's got a piano exam the next morning, so Mum said no.")]),
+ ]),
+ dict(kind='L4', title='Ascultare · Partea 4: interviu', rule="Citește cele 6 întrebări înainte să pornești înregistrarea. Fiecare variantă greșită e de obicei menționată, dar nu răspunde la întrebare.",
+  audio=[('C', "Today I'm talking to Ioana, who has played chess since she was seven. Ioana, how long have you been in the national team?"),
+         ('A', "For two years now. I joined after I won the junior championship in twenty twenty-four."),
+         ('C', "Who taught you to play?"),
+         ('A', "My grandmother, actually. She's not a professional, but she's very patient, and she still beats me sometimes."),
+         ('C', "What's the hardest part of a tournament?"),
+         ('A', "Concentration. A game can last four hours, so I've started running in the mornings. It really helps my brain."),
+         ('C', "How do you prepare for a game?"),
+         ('A', "I study my opponent's old games online, but I never play on the day before a tournament. I go for a walk or read a book instead."),
+         ('C', "And your next competition?"),
+         ('A', "It's in Vienna in March. I've never played there before, so I'm a bit nervous."),
+         ('C', "What would you say to someone who wants to start playing?"),
+         ('A', "Don't worry about losing. I lost almost every game in my first year, and that's how I learned.")],
+  items=[
+   MC("How long has Ioana been in the national team?", ["seven years", "two years", "one year"], 1, "„For two years now”."),
+   MC("Who taught her to play chess?", ["her grandmother", "a professional coach", "her mother"], 0, "„My grandmother, actually”."),
+   MC("Why has she started running?", ["to lose weight", "to help her concentrate", "because her coach told her to"], 1, "„It really helps my brain” — concentrarea."),
+   MC("What does she do on the day before a tournament?", ["She plays practice games.", "She studies online all day.", "She relaxes and doesn't play."], 2, "„I never play on the day before … go for a walk or read”."),
+   MC("How does she feel about the competition in Vienna?", ["a little nervous", "very confident", "bored"], 0, "„I'm a bit nervous”."),
+   MC("What is her advice for beginners?", ["Don't be afraid of losing.", "Play online every day.", "Find a good coach."], 0, "„Don't worry about losing”."),
  ]),
  dict(kind='accuracy', title='Atenție la scris: cuvinte care se încurcă', rule=
-  "<b>quiet</b> = liniștit / <b>quite</b> = destul de · <b>feel</b> = a simți / <b>fell</b> = a căzut · "
-  "<b>though</b> = deși / <b>through</b> = prin · <b>totally</b> (cu doi l) · <b>know</b> (cu k mut).",
+  "<b>quiet</b> = liniștit / <b>quite</b> = destul de · <b>feel</b> = a simți / <b>fell</b> = a căzut · <b>though</b> = deși · <b>totally</b> (doi l) · <b>know</b> (k mut).",
   items=[
    FIX("The library is very quite, so I can study.", ["The library is very quiet, so I can study."], "quiet = liniștit."),
-   FIX("I fell happy when I finish a hard problem.", ["I feel happy when I finish a hard problem."], "feel = a simți (prezent)."),
    FIX("Even tho it was cold, we went out.", ["Even though it was cold, we went out."], "though se scrie complet."),
    FIX("I still dont now why it's tottaly different.", ["I still don't know why it's totally different."], "don't, know, totally."),
  ]),
- dict(kind='school', title='Recapitulare de la școală: some / any, much / many', rule=
-  "<b>some</b> în propoziții afirmative, <b>any</b> în negative și întrebări. <b>many</b> cu numărabile (books), <b>much</b> cu nenumărabile (milk).",
+ dict(kind='school', title='Recapitulare de la școală: some / any, much / many', rule="<b>some</b> în afirmații, <b>any</b> în negații și întrebări; <b>many</b> cu numărabile, <b>much</b> cu nenumărabile.",
   items=[
    MC("Is there ___ milk in the fridge?", ["any", "some", "many", "a"], 0, "Întrebare → any."),
    MC("How ___ apples do we need?", ["much", "many", "any", "some"], 1, "apples e numărabil → many."),
-   TXT("Complete with ONE word: There isn't ___ sugar left.", ["any", "much"], "Negativ cu nenumărabil → any (sau much)."),
  ]),
- dict(kind='writing', title='Compunere: un e-mail despre o reușită', items=[
-   WRITE("Your English-speaking cousin wrote: <i>“What's the best thing you've done this year? Tell me about it!”</i> "
-         "Write an email (100–120 words). Use the present perfect at least twice (for example <i>I've learned…, I've been…</i>) and <b>for</b> or <b>since</b>. "
-         "Read it again before sending: capital letters, apostrophes, spelling.", 100, 120,
-         "Hi Daria,<br>The best thing I've done this year is probably the maths olympiad training. I've been working on it since November, "
-         "two evenings a week. At first some problems were so hard that I almost gave up, but now I've learned to write every step, "
-         "and I make fewer careless mistakes.<br>I've also started a small game with my dad: whoever finishes a problem first chooses "
-         "the dessert. I've won three times so far!<br>The competition is in February. I'm a bit nervous, but I feel much more "
-         "confident than a month ago.<br>What about you? Have you started anything new?<br>Love,<br>Robert",
-         ["Răspunde la întrebare și dă detalii?", "Present perfect folosit corect de cel puțin două ori?", "for / since corect?",
-          "Salut, paragrafe, încheiere?", "Majuscule, apostrof, ortografie (quiet/quite, feel/fell)?", "100–120 de cuvinte?"]),
+ dict(kind='speaking', title='Vorbire · Partea 3 și 4', rule="Vorbește despre fiecare idee, compară-le și alege una. Folosește: <i>I'd rather… because…, …is more fun than…, What about…?</i>",
+  items=[
+   SPEAK("<b>Partea 3.</b> You want to spend a Saturday with your family. Here are some ideas:<br>🏔️ hiking in the mountains · 🏛️ a museum · 🎳 bowling · "
+         "🍳 cooking a big lunch together · 🚴 a bike ride.<br>Talk about the ideas, then say which one your family would enjoy most and why.", 90,
+         ["Talk about at least 3 ideas.", "Who would like it? Is it expensive? Does it depend on the weather?", "Use: I'd rather… because…", "Choose one and give two reasons."],
+         SPEAK_CHECK + ["Folosește „I'd rather / I'd prefer” corect?"]),
+   SPEAK("<b>Partea 4.</b> Is it important for families to spend time together? Why?", 40, ["Your opinion", "A reason and an example"], SPEAK_CHECK),
+   SPEAK("<b>Partea 4.</b> Have you ever done something new with your family? Tell me about it.", 40, ["Use the present perfect: I've never… / We've…", "Then the past: Last summer we…"],
+         SPEAK_CHECK + ["Folosește present perfect și trecutul?"]),
+ ]),
+ dict(kind='W1', title='Scriere · Partea 1: e-mail', rule="Folosește toate cele 4 notițe. Cam 100 de cuvinte. Recitește: majuscule, apostrof, ortografie.",
+  items=[
+   WRITE("Read this email from your English friend Mia and the notes you have made.<div class='etext'>Hi!<br>Our class is organising an exchange with a Romanian school next autumn, "
+         "and I might stay with you! <b>[Great news!]</b><br>What's a typical school day like for you? <b>[Tell Mia]</b><br>What should I see in your town? <b>[Suggest…]</b><br>"
+         "Is there anything I shouldn't bring? <b>[Explain]</b><br>Bye for now,<br>Mia</div>Write your email to Mia using <b>all the notes</b>. Write about 100 words.", 90, 110,
+         "Hi Mia,<br>That's great news! My family would love to have you here. On a typical school day I get up at seven and lessons start at eight. "
+         "We have six lessons, and I've just started a robotics club after school. You should definitely see the old town and the Village Museum, "
+         "where you can see traditional houses from all over Romania. You don't need to bring a towel or a hairdryer, because we've got plenty. "
+         "Just bring comfortable shoes, because we'll walk a lot!<br>See you in autumn,<br>Robert",
+         ["Folosește toate cele 4 notițe?", "Present perfect folosit cel puțin o dată?", "Salut și încheiere?", "Cam 100 de cuvinte?", "Majuscule, apostrof, ortografie?"]),
  ]),
 ]),
 ]
