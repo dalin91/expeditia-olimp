@@ -14,3 +14,4 @@ else
 fi
 python3 split_content.py
 python3 build_robo.py
+python3 build_placement.py

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120f33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Test de engleză · Expediția Olimp</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<style>
+/* Aceeași lume ca jocul: noapte indigo, coral pentru acțiune, mentă pentru reușită. O coloană de telefon. */
+:root{color-scheme:dark;--bg:#120f33;--card:#221f5c;--card2:#2b2870;--ink:#f3f1ff;--mute:#b9b4e6;--line:#3b3888;--acc:#ff6b4a;--acc2:#ffb199;--ok:#5ef0c3;--bad:#ff8a8a;--gold:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:"Baloo 2",Nunito,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,8vw,42px)}h2{font-size:25px}h3{font-size:19px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 56px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--card2)}
+button.pri{background:var(--acc);color:#1a0d08;font-weight:800}
+button.ghost{background:transparent;border:2px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,textarea,select{font:17px Nunito,sans-serif;color:var(--ink);background:#0f0d2b;border:2px solid var(--line);border-radius:12px;padding:8px 10px;min-height:44px}
+textarea{width:100%;line-height:1.5}
+a{color:var(--acc2)}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px}
+.top b{font-family:"Baloo 2",Nunito,sans-serif;font-size:19px;flex:1}
+.top small{color:var(--mute);font-size:13px;white-space:nowrap}
+.dots{display:flex;gap:5px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--acc)}.dots i.done{background:var(--ok)}
+.hero{margin:16px 0 8px;border-radius:24px;padding:22px 20px;background:radial-gradient(120% 90% at 85% 0,#3b2f9a 0,#1b1850 60%,#120f33 100%)}
+.hero p{color:var(--mute);margin:8px 0 0}
+.card{background:var(--card);border-radius:20px;padding:16px;margin:14px 0}
+.note{color:var(--mute);font-size:14px}
+ul.tips{margin:8px 0 0;padding-left:20px}ul.tips li{margin:6px 0}
+.instr{color:var(--acc2);font-weight:800;margin:14px 0 4px}
+.q{margin:0 0 6px;font-weight:700}
+.q .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--card2);font-size:14px;margin-right:6px}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:#0f0d2b;border:2px solid var(--line);padding:10px 14px}
+.opt.sel{border-color:var(--acc);background:#2a1a3e}
+.dk{background:transparent;color:var(--mute);font-size:14px;min-height:36px;padding:4px 10px;border:1px dashed var(--line)}
+.dk.sel{color:var(--ink);border-style:solid;border-color:var(--acc2)}
+.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}
+.sent{font-size:18px;line-height:1.9}
+.sent input{width:8.5em;max-width:100%;padding:4px 8px;min-height:38px;margin:0 2px}
+.sent input.wide{width:13em}
+.base{display:inline-block;font-weight:800;letter-spacing:.05em;color:var(--gold);margin-left:6px}
+.keyw{display:inline-block;font-weight:800;letter-spacing:.08em;background:var(--card2);border-radius:8px;padding:2px 10px;margin:6px 0}
+.text{background:#f3f1ff;color:#1b1850;border-radius:16px;padding:16px 18px;font-size:17px;line-height:1.6}
+.text h3{color:#1b1850;margin-bottom:6px}.text p{margin:0 0 10px}.text p:last-child{margin:0}
+.play{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.play button.pri{min-width:150px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.next{display:grid;gap:10px;margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{background:#0f0d2b;border:2px solid var(--line);border-radius:99px;min-height:40px;padding:6px 14px;font-size:15px}
+.chip.sel{border-color:var(--acc);background:#2a1a3e}
+.wc{font-weight:800}.wc.ok{color:var(--ok)}
+.big{font-family:"Baloo 2",Nunito,sans-serif;font-size:28px;line-height:1.1;color:var(--gold)}
+.fb{font-size:15px;margin-top:6px}.fb.no{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:700}
+td.r,th.r{text-align:right;white-space:nowrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:800;color:var(--acc2);min-height:32px}
+.it{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.it:last-child{border-bottom:0}
+.it .f{color:var(--mute)}
+.wtext{white-space:pre-wrap;background:#0f0d2b;border-radius:12px;padding:12px;margin:8px 0;font-size:16px}
+.rub{display:grid;gap:10px;margin-top:8px}.rub label{display:grid;gap:4px;font-size:15px}
+.rub select{width:6em}
+.pre{white-space:pre-line}
+.badge{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800;background:var(--card2)}
+.badge.ok{background:#16483f;color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f0d2b;border:2px solid var(--acc2);border-radius:14px;padding:10px 16px;z-index:9;max-width:92vw}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap" id="top"><b>Test de engleză</b></div></header>
+<main class="wrap" id="app"><p class="note" style="margin-top:20px">Se încarcă…</p></main>
+<script>
+'use strict';
+/* Testul de plasare: copilul vede itemii fără răspunsuri; serverul notează fiecare etapă și decide dacă urmează una mai grea.
+   Starea de lucru stă și în localStorage, ca testul să continue de unde a rămas dacă telefonul închide pagina. */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TK='olimp-parent-token', SK='olimp-placement';
+const getTok=()=>{try{return sessionStorage.getItem(TK)||localStorage.getItem(TK)||''}catch(e){return ''}};
+const setTok=t=>{try{sessionStorage.setItem(TK,t)}catch(e){}};
+const clearTok=()=>{try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}};
+async function api(method,path,body,auth){
+  const h={'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+getTok();
+  const r=await fetch(path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error||('Eroare '+r.status));e.status=r.status;e.data=j;throw e}return j}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3200)}
+const words=t=>(String(t).match(/[A-Za-z']+/g)||[]).length;
+
+let T=null, NAME='', st=null;
+const load=()=>{try{return JSON.parse(localStorage.getItem(SK)||'null')}catch(e){return null}};
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify(st))}catch(e){}};
+const fresh=()=>({id:null,expect:null,writingTask:null,screen:0,ans:{},dk:{},skipped:[],plays:{},acc:0,about:{},done:[]});
+
+/* ---------- timp activ (doar cât pagina e vizibilă) ---------- */
+let tick=Date.now();
+function flushTime(){if(st&&st.id&&!document.hidden){st.acc+=(Date.now()-tick)/1000;tick=Date.now();save()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushTime();else tick=Date.now()});
+
+/* ---------- vocea telefonului ---------- */
+const NOVELTY=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i;
+const hasTTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
+function pickVoice(){if(!hasTTS)return null;const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)&&!NOVELTY.test(v.name));
+  return vs.find(v=>/en[-_]GB/i.test(v.lang)&&/daniel|serena|kate|arthur|martha|google uk/i.test(v.name))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/samantha|google us/i.test(v.name))||vs[0]||null}
+if(hasTTS){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}
+let speaking=false;
+function speak(text,rate,onend){
+  if(!hasTTS){onend&&onend();return}
+  speechSynthesis.cancel();const v=pickVoice();
+  const parts=text.match(/[^.!?]+[.!?]+["”]?|[^.!?]+$/g)||[text];
+  let done=false;const fin=()=>{if(done)return;done=true;speaking=false;clearTimeout(timer);onend&&onend()};
+  const timer=setTimeout(fin,(words(text)/(2.4*rate)+4)*1000);
+  speaking=true;
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang=v?v.lang:'en-GB';if(v)u.voice=v;u.rate=rate;
+    if(i===parts.length-1){u.onend=fin;u.onerror=fin}speechSynthesis.speak(u)})}
+
+/* ---------- pornire ---------- */
+async function boot(){
+  try{const s=await api('GET','/api/state');NAME=(s.settings||{}).name||''}catch(e){}
+  if(location.hash==='#parinte')return parent();
+  try{T=await api('GET','/api/placement/test')}catch(e){$('#app').innerHTML=`<div class="card"><h3>Testul nu poate porni</h3><p class="note">${esc(e.message)} Verifică legătura cu serverul și reîncarcă pagina.</p></div>`;return}
+  st=load()||fresh();
+  if(st.id){try{const s=await api('GET','/api/placement/status?id='+encodeURIComponent(st.id));
+      if(s.finished){st.expect='done'}else if(s.expect!==st.expect){st.expect=s.expect;st.writingTask=s.writingTask;st.screen=0;st.ans={};st.dk={};st.skipped=[]}
+      save()}catch(e){if(e.status===404){st=fresh();save()}}}
+  route()}
+window.addEventListener('hashchange',()=>{if(location.hash==='#parinte')parent();else if(T)route();else boot()});
+
+function route(){
+  window.scrollTo(0,0);
+  if(!st.id)return intro();
+  if(st.expect==='done')return done();
+  if(st.between&&LV(st.between))return between();
+  if(st.expect==='writing')return writing();
+  return level()}
+
+function topbar(html){$('#top').innerHTML=html||'<b>Test de engleză</b>'}
+
+function intro(){
+  topbar('<b>Test de engleză</b><a href="../" class="note">← Olimp</a>');
+  $('#app').innerHTML=`<section class="hero"><h1>${NAME?'Salut, '+esc(NAME)+'!':'Salut!'}</h1>
+   <p>Vrem să vedem ce știi deja la engleză, ca să alegem exercițiile potrivite pentru tine. Nu e o notă și nu se trece în catalog.</p></section>
+   <div class="card"><h3>Cum merge</h3><ul class="tips">
+    <li>Durează cam <b>20–30 de minute</b>. Ai nevoie de liniște.</li>
+    <li>Testul are până la <b>5 etape</b>, tot mai grele. Se oprește singur când întrebările devin prea grele, deci e normal să nu le știi pe toate.</li>
+    <li>Dacă nu știi un răspuns, apasă <b>„Nu știu”</b> în loc să ghicești. Așa aflăm exact de unde pornim.</li>
+    <li>La ascultare, telefonul citește textul. Dă volumul mai tare sau pune căștile.</li>
+    <li>Lucrează singur, fără dicționar, traducător sau ajutor.</li></ul>
+    <div class="play" style="margin-top:14px"><button id="snd">🔊 Încearcă sunetul</button><span class="note" id="sndN">${hasTTS?'':'Telefonul nu poate citi cu voce; ascultarea va fi sărită.'}</span></div></div>
+   <div class="card"><h3>Întâi, câteva întrebări despre tine</h3>${T.about.map(q=>`<p class="q" style="margin-top:14px">${esc(q.q)}</p><div class="chips" data-k="${esc(q.k)}">${q.options.map(o=>`<button class="chip${st.about[q.k]===o?' sel':''}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`).join('')}
+    <p class="fb no" id="aE"></p><div class="next"><button class="pri" id="go">Încep testul</button></div></div>`;
+  $('#snd').onclick=()=>{if(!hasTTS){toast('Pe acest telefon nu merge vocea.');return}speak('Hello! Can you hear me? Great, let\'s start.',0.95);const v=pickVoice();$('#sndN').textContent=v?'Voce: '+v.name:'Se folosește vocea implicită.'};
+  $$('.chips').forEach(c=>c.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.about[c.dataset.k]=b.dataset.o;$$('.chip',c).forEach(x=>x.classList.toggle('sel',x===b));save()});
+  $('#go').onclick=async()=>{
+    if(T.about.some(q=>!st.about[q.k])){$('#aE').textContent='Răspunde mai întâi la toate întrebările de mai sus.';return}
+    $('#go').disabled=true;
+    try{const v=pickVoice();const r=await api('POST','/api/placement/start',{about:st.about,voice:hasTTS?(v?v.name+' ('+v.lang+')':'implicită'):'fără voce'});
+      Object.assign(st,{id:r.id,expect:r.expect,screen:0,ans:{},dk:{},skipped:[],plays:{},acc:0,done:[]});tick=Date.now();save();route()}
+    catch(e){$('#aE').textContent=e.message;$('#go').disabled=false}}}
+
+/* ---------- etapele ---------- */
+const LV=id=>T.levels.find(l=>l.id===id), LI=id=>T.levels.findIndex(l=>l.id===id);
+function level(){
+  const L=LV(st.expect);if(!L){st=fresh();save();return intro()}
+  const sc=L.screens[st.screen],li=LI(L.id),key=L.id+':'+st.screen;
+  topbar(`<b>Etapa ${li+1} <span class="note">· ${esc(L.name)}</span></b><span class="dots">${L.screens.map((_,i)=>`<i class="${i<st.screen?'done':i===st.screen?'on':''}"></i>`).join('')}</span>`);
+  let n=0;const num=()=>`<span class="num">${++n}</span>`;
+  let body='';
+  if(sc.kind==='reading')body+=`<div class="text" lang="en"><h3>${esc(sc.title||'')}</h3>${sc.text.split(/\n\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</div>`;
+  if(sc.kind==='listening'){const left=2-(st.plays[key]||0),skip=st.skipped.includes(sc.items[0].id);
+    body+=`<div class="card" style="margin:8px 0"><div class="play"><button class="pri" id="play" ${left<=0||skip?'disabled':''}>${left===2?'▶ Ascultă':'▶ Ascultă încă o dată'}</button><span class="note" id="plN">${skip?'Ascultarea a fost sărită.':left<=0?'Ai ascultat de 2 ori.':'Mai poți asculta de '+left+(left===1?' dată.':' ori.')}</span></div>
+     ${skip?'':`<button class="dk" id="noSound" style="margin-top:10px">Nu se aude nimic</button>`}</div>`}
+  body+=sc.items.map(it=>`<div class="item" data-id="${it.id}">${itemHTML(it,num)}</div>`).join('');
+  $('#app').innerHTML=`<p class="instr">${esc(sc.ro)}</p>${body}<p class="fb no" id="lE"></p><div class="next"><button class="pri" id="cont">${st.screen<L.screens.length-1?'Continuă':'Termină etapa'}</button></div>`;
+  wire(sc,key,L)}
+
+function itemHTML(it,num){
+  const dk=st.dk[it.id], v=st.ans[it.id];
+  const dkb=`<div style="margin-top:8px"><button class="dk${dk?' sel':''}" data-dk="${it.id}">${dk?'✓ ':''}Nu știu</button></div>`;
+  if(it.type==='mc'){
+    const p=it.prompt.includes('___')?esc(it.prompt).replace('___','<b>_____</b>'):esc(it.prompt);
+    return `<p class="q" lang="en">${num()}${p}</p><div class="opts">${it.options.map((o,i)=>`<button class="opt${v===i&&!dk?' sel':''}" data-i="${i}" lang="en">${esc(o)}</button>`).join('')}</div>${dkb}`}
+  const inp=`<input type="text" class="${it.type==='kwt'?'wide':''}" data-in="${it.id}" value="${esc(dk?'':(v||''))}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="răspuns" ${dk?'disabled':''}>`;
+  const [a,b]=it.prompt.split('___');
+  if(it.type==='kwt')return `<p class="q">${num()}<span class="note">Scrie 2–5 cuvinte, folosind cuvântul dat (nu îl schimba), ca a doua propoziție să spună același lucru.</span></p>
+     <p class="sent" lang="en" style="margin:0"><i>${esc(it.first)}</i></p><div class="keyw" lang="en">${esc(it.key)}</div><p class="sent" lang="en" style="margin:0">${esc(a)}${inp}${esc(b)}</p>${dkb}`;
+  if(it.type==='wf')return `<p class="q">${num()}<span class="note">Schimbă forma cuvântului din dreapta ca să se potrivească.</span></p><p class="sent" lang="en" style="margin:0">${esc(a)}${inp}${esc(b)} <span class="base">${esc(it.base)}</span></p>${dkb}`;
+  return `<p class="sent q" lang="en" style="margin:0;font-weight:400">${num()}${esc(a)}${inp}${esc(b)}</p>${dkb}`}
+
+function answered(it){return st.dk[it.id]||st.skipped.includes(it.id)||(it.type==='mc'?Number.isInteger(st.ans[it.id]):String(st.ans[it.id]||'').trim()!=='')}
+
+function wire(sc,key,L){
+  $$('.item').forEach(el=>{const id=el.dataset.id;
+    $$('.opt',el).forEach(b=>b.onclick=()=>{st.ans[id]=+b.dataset.i;delete st.dk[id];$$('.opt',el).forEach(x=>x.classList.toggle('sel',x===b));const d=$('[data-dk]',el);d.classList.remove('sel');d.textContent='Nu știu';save()});
+    const inp=$('[data-in]',el);if(inp)inp.oninput=()=>{st.ans[id]=inp.value;save()};
+    $('[data-dk]',el).onclick=e=>{const on=!st.dk[id];if(on){st.dk[id]=true;delete st.ans[id]}else delete st.dk[id];
+      e.target.classList.toggle('sel',on);e.target.textContent=(on?'✓ ':'')+'Nu știu';$$('.opt',el).forEach(x=>x.classList.remove('sel'));if(inp){inp.disabled=on;if(on)inp.value='';else inp.focus()}save()}});
+  const play=$('#play');
+  if(play)play.onclick=()=>{if(speaking)return;st.plays[key]=(st.plays[key]||0)+1;save();play.disabled=true;$('#plN').textContent='Se aude…';
+    speak(sc.script,L.rate||1,()=>{const left=2-(st.plays[key]||0);play.disabled=left<=0;play.textContent='▶ Ascultă încă o dată';$('#plN').textContent=left<=0?'Ai ascultat de 2 ori.':'Mai poți asculta o dată.'})};
+  const ns=$('#noSound');
+  if(ns)ns.onclick=()=>{if(ns.dataset.sure!=='1'){ns.dataset.sure='1';ns.textContent='Sigur? Apasă din nou ca să sari peste ascultare';return}
+    if(hasTTS)speechSynthesis.cancel();sc.items.forEach(it=>{if(!st.skipped.includes(it.id))st.skipped.push(it.id)});save();level()};
+  $('#cont').onclick=async()=>{
+    if(!sc.items.every(answered)){$('#lE').textContent='Răspunde la fiecare întrebare sau apasă „Nu știu”.';return}
+    if(hasTTS)speechSynthesis.cancel();
+    if(st.screen<L.screens.length-1){st.screen++;save();return level()}
+    flushTime();$('#cont').disabled=true;
+    const answers={};L.screens.forEach(s=>s.items.forEach(it=>{answers[it.id]=st.dk[it.id]?null:(st.ans[it.id]??null)}));
+    try{const r=await api('POST','/api/placement/block',{id:st.id,level:L.id,answers,skipped:st.skipped,secs:Math.round(st.acc)});
+      st.done.push(L.id);Object.assign(st,{expect:r.expect,writingTask:r.writingTask,screen:0,ans:{},dk:{},skipped:[],plays:{},acc:0,between:L.id});tick=Date.now();save();route()}
+    catch(e){$('#cont').disabled=false;$('#lE').textContent=e.status===409&&e.data.expect?'Testul a continuat pe alt dispozitiv. Reîncarcă pagina.':'Nu s-a putut trimite ('+e.message+'). Verifică internetul și apasă din nou.'}}}
+
+function between(){
+  const prev=LV(st.between),nxt=LV(st.expect);
+  topbar('<b>Test de engleză</b>');
+  $('#app').innerHTML=`<section class="hero" style="text-align:center"><div style="font-size:54px">${nxt?'🚀':'✍️'}</div>
+   <h2>Etapa ${LI(prev.id)+1} terminată!</h2>
+   <p>${nxt?`Urmează etapa ${LI(nxt.id)+1}. Întrebările sunt puțin mai grele. Respiră, ia o gură de apă dacă vrei.`:'Ai terminat întrebările. Mai e o singură parte: scrii un text scurt în engleză.'}</p></section>
+   <div class="next"><button class="pri" id="go">${nxt?'Mergem mai departe':'Spre ultima parte'}</button></div>`;
+  $('#go').onclick=()=>{delete st.between;tick=Date.now();save();route()}}
+
+/* ---------- scriere ---------- */
+function writing(){
+  const w=T.writing[st.writingTask];if(!w){st.expect='done';save();return done()}
+  topbar('<b>Ultima parte: scriere</b>');
+  $('#app').innerHTML=`<p class="instr">${esc(w.ro)}</p>
+   <div class="text pre" lang="en" style="font-weight:600">${esc(w.en)}</div>
+   <p class="note">Lungime: ${esc(w.target)}. Scrie în engleză, fără traducător. Nu contează dacă mai greșești; contează ce poți spune.</p>
+   <textarea id="wt" rows="10" lang="en" autocapitalize="sentences" autocorrect="off" spellcheck="false" placeholder="Write here…">${esc(st.wtext||'')}</textarea>
+   <p class="note"><span class="wc" id="wc"></span></p><p class="fb no" id="wE"></p>
+   <div class="next"><button class="pri" id="send">Trimite</button><button class="ghost" id="skipW">Nu pot scrie acum</button></div>`;
+  const ta=$('#wt'),wc=$('#wc');
+  const upd=()=>{const n=words(ta.value);wc.textContent=n+(n===1?' cuvânt':' cuvinte');wc.classList.toggle('ok',n>=w.min)};upd();
+  ta.oninput=()=>{st.wtext=ta.value;upd();save()};
+  const send=async skipped=>{flushTime();
+    try{await api('POST','/api/placement/writing',{id:st.id,text:skipped?'':ta.value,skipped,secs:Math.round(st.acc)});st.expect='done';delete st.wtext;save();done()}
+    catch(e){$('#wE').textContent='Nu s-a putut trimite ('+e.message+'). Apasă din nou.'}};
+  $('#send').onclick=()=>{const n=words(ta.value);
+    if(n<w.min&&$('#send').dataset.sure!=='1'){$('#send').dataset.sure='1';$('#send').textContent='Trimit așa';$('#wE').textContent=`Ai scris ${n} ${n===1?'cuvânt':'cuvinte'}; ținta este ${w.target}. Mai adaugi ceva sau trimiți așa?`;return}
+    send(false)};
+  $('#skipW').onclick=()=>{const b=$('#skipW');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sigur? Apasă din nou ca să sari peste';return}send(true)}}
+
+function done(){
+  topbar('<b>Test de engleză</b><a href="../" class="note">← Olimp</a>');
+  $('#app').innerHTML=`<section class="hero" style="text-align:center"><div style="font-size:60px">🏁</div><h2>Gata${NAME?', '+esc(NAME):''}! Bravo!</h2>
+   <p>Ai terminat testul. Părintele vede rezultatele și împreună alegeți de unde porniți cu engleza.</p></section>
+   <div class="next"><a href="../"><button class="pri" style="width:100%">Înapoi la Expediția Olimp</button></a></div>
+   <p class="note" style="margin-top:28px;text-align:center"><button class="dk" id="again">Test nou (doar dacă îți spune părintele)</button></p>`;
+  $('#again').onclick=e=>{if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Sigur? Apasă din nou';return}st=fresh();save();intro()}}
+
+/* ---------- zona părintelui ---------- */
+const SKILL={grammar:'Gramatică',vocab:'Vocabular',reading:'Citire',listening:'Ascultare'};
+let PD=null;
+async function parent(){
+  topbar('<b>Rezultate · engleză</b><a href="../#parinte" class="note">← Zona părintelui</a>');
+  if(!getTok())return login();
+  try{PD=await api('GET','/api/placement',null,true)}catch(e){if(e.status===401){clearTok();return login()}$('#app').innerHTML=`<p class="fb no">${esc(e.message)}</p>`;return}
+  drawParent()}
+function login(){
+  $('#app').innerHTML=`<div class="card" style="margin-top:20px"><h3>Parola de părinte</h3><p class="note">Rezultatele testului le vezi doar tu.</p>
+   <div class="row" style="margin-top:10px"><input id="pw" type="password" autocomplete="current-password" style="flex:1"><button class="pri" id="pwOk">Intră</button></div><p class="fb no" id="pwE"></p></div>`;
+  const go=async()=>{try{const r=await api('POST','/api/login',{password:$('#pw').value});setTok(r.token);parent()}catch(e){$('#pwE').textContent=e.message}};
+  $('#pwOk').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()}}
+function fmtDate(ms){try{return new Date(ms).toLocaleString('ro-RO',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function drawParent(){
+  const B=PD.bank,IT={},LVL={};B.levels.forEach(L=>{LVL[L.id]=L;L.screens.forEach(s=>s.items.forEach(it=>IT[it.id]={...it,level:L.id,text:s.text,script:s.script}))});
+  const opt0=(sel)=>[...Array(6)].map((_,i)=>`<option value="${i}" ${sel===i?'selected':''}>${i}</option>`).join('');
+  const cards=PD.attempts.map(a=>{const S=a.summary,tried=a.order||[];
+    const lvRows=tried.map(id=>{const r=a.levels[id],L=LVL[id];return `<tr><td>${esc(L.name)}</td><td class="r">${r.score}/${r.counted}${r.counted<r.total?'<br><span class="note" style="font-size:12px">fără ascultare</span>':''}</td><td class="r">${r.passed?'<span class="ok">trecut</span>':'<span class="bad">nu</span>'}</td><td class="r">${r.secs<60?'<1':Math.round(r.secs/60)} min</td></tr>`}).join('');
+    const skRows=Object.keys(SKILL).map(k=>{const per=S.skills[k]||{};return `<tr><td>${SKILL[k]}</td>${tried.map(id=>{const x=per[id];return `<td class="r">${x?`<span class="${x[0]/x[1]>=0.7?'ok':x[0]/x[1]<0.5?'bad':''}">${x[0]}/${x[1]}</span>`:'–'}</td>`}).join('')}</tr>`}).join('');
+    const det=tried.map(id=>`<p class="q" style="margin-top:10px">${esc(LVL[id].name)}</p>`+Object.entries(a.levels[id].items).map(([iid,r])=>{const it=IT[iid];if(!it)return '';
+      const corr=it.type==='mc'?it.options[it.answer]:it.answers.join(' / ');
+      const given=r.skipped?'<span class="note">sărit (fără sunet)</span>':r.given===null||r.given===undefined?'<span class="note">„Nu știu”</span>':esc(it.type==='mc'?(it.options[r.given]??r.given):r.given);
+      return `<div class="it"><span class="${r.ok?'ok':'bad'}">${r.ok?'✓':r.skipped?'–':'✗'}</span> <span lang="en">${esc(it.type==='kwt'?it.first+' → '+it.prompt:it.prompt)}</span><br>Răspuns: <b>${given}</b>${r.ok?'':` · corect: <b lang="en">${esc(corr)}</b>`}<br><span class="f">${SKILL[it.skill]} · ${esc(it.focus)}</span></div>`}).join('')).join('');
+    const w=a.writing,wt=w&&B.writing[w.task],rv=(a.review||{}).writing||{},sp=(a.review||{}).speaking||{};
+    const wsum=['c','o','l'].every(k=>Number.isInteger(rv[k]))?rv.c+rv.o+rv.l:null;
+    const wverdict=wsum===null?'':wsum>=12?`Scrierea e la nivelul sarcinii (${esc(wt.level)}).`:wsum>=8?`Scrierea e aproape de nivelul sarcinii (${esc(wt.level)}).`:`Scrierea e sub nivelul sarcinii (${esc(wt.level)}): de lucrat.`;
+    const band=S.passed.includes('pe')?'B2':S.passed.includes('ke')?'B1':'A1–A2';
+    return `<div class="card" data-a="${esc(a.id)}">
+     <div class="row" style="justify-content:space-between"><b>${esc(fmtDate(a.created))}</b><span class="badge ${a.finished?'ok':''}">${a.finished?'terminat':'în lucru'}</span></div>
+     <p class="note" style="margin:6px 0 0">Nivel estimat din întrebări</p><div class="big">${esc(S.estimate)}</div>
+     ${S.target?`<p style="margin:6px 0 0">De lucrat spre: <b>${esc(S.target)}</b></p>`:''}
+     <p class="note">${S.minutes} minute de lucru efectiv · voce: ${esc(a.voice||'–')}</p>
+     ${tried.length?`<table style="margin-top:8px"><tr><th>Etapă</th><th class="r">Scor</th><th class="r">Prag 70%</th><th class="r">Timp</th></tr>${lvRows}</table>
+     <div style="overflow-x:auto"><table style="margin-top:12px"><tr><th>Pe abilități</th>${tried.map(id=>`<th class="r">${esc(LVL[id].cefr)}<br>${esc(LVL[id].short)}</th>`).join('')}</tr>${skRows}</table></div>`:''}
+     ${Object.keys(a.about||{}).length?`<details><summary>Ce a spus despre el</summary>${B.about.map(q=>a.about[q.k]?`<div class="it">${esc(q.q)}<br><b>${esc(a.about[q.k])}</b></div>`:'').join('')}</details>`:''}
+     ${tried.length?`<details><summary>Fiecare întrebare, cu răspunsul lui</summary>${det}</details>`:''}
+     <details ${w&&!w.skipped&&wsum===null?'open':''}><summary>Scriere${w?(w.skipped?' (sărită)':` · ${w.words} cuvinte`):' (încă nu)'}${wsum!==null?` · ${wsum}/15`:''}</summary>
+      ${w?`<p class="note pre" lang="en" style="margin:8px 0 0">${esc(wt.en)}</p>
+       ${w.skipped?'<p>A ales să nu scrie acum.</p>':`<div class="wtext" lang="en">${esc(w.text)||'<span class="note">(gol)</span>'}</div><p class="note">${w.words} cuvinte (ținta: ${esc(wt.target)}) · ${Math.round(w.secs/60)} min</p>`}
+       <p class="note"><b>Ce înseamnă „la nivel” (${esc(wt.level)}):</b> ${esc(wt.expect)}</p>
+       ${w.skipped?'':`<div class="rub">${B.rubric.map(r=>`<label><span><b>${esc(r.name)}</b> <span class="note">${esc(r.d)}</span></span><select data-w="${r.k}"><option value="">–</option>${opt0(rv[r.k])}</select></label>`).join('')}
+        <label>Observații<textarea data-w="note" rows="2">${esc(rv.note||'')}</textarea></label><button data-savew>Salvează evaluarea scrierii</button>${wverdict?`<p class="ok" style="margin:0">${wverdict}</p>`:''}</div>`}`:'<p class="note">Apare după ce termină întrebările.</p>'}
+     </details>
+     <details><summary>Vorbire (opțional, o faci tu, 3–5 minute)${['f','a','v'].every(k=>Number.isInteger(sp[k]))?` · ${sp.f+sp.a+sp.v}/15`:''}</summary>
+      <p class="note">Pune-i în engleză 2–3 întrebări de la nivelul lui (${band}) și lasă-l să vorbească cât poate. Nu-l corecta pe loc.</p>
+      <ul class="tips" lang="en">${(B.speaking.questions[band]||[]).map(q=>`<li>${esc(q)}</li>`).join('')}</ul>
+      <div class="rub">${B.speaking.rubric.map(r=>`<label><span><b>${esc(r.name)}</b> <span class="note">${esc(r.d)}</span></span><select data-s="${r.k}"><option value="">–</option>${opt0(sp[r.k])}</select></label>`).join('')}
+       <label>Observații<textarea data-s="note" rows="2">${esc(sp.note||'')}</textarea></label><button data-saves>Salvează evaluarea vorbirii</button></div>
+     </details>
+     <div class="row" style="margin-top:14px"><button class="ghost" data-del>Șterge acest test</button></div></div>`}).join('');
+  $('#app').innerHTML=`<div class="card" style="margin-top:16px"><h3>Test de plasare la engleză</h3>
+   <p class="note" style="margin-top:6px">Copilul deschide <b>${esc(location.origin)}/placement/</b> pe telefon (sau din jocul instalat: Zona părintelui → „Deschide testul de engleză”). Rezultatul apare aici după fiecare etapă. Etapele: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First; trece mai departe cu cel puțin 70%.</p>
+   <p class="note">Nivelul estimat vine doar din întrebările notate automat. Scrierea (și vorbirea, dacă o faci) le evaluezi tu cu grila de mai jos; ele confirmă sau corectează estimarea.</p></div>
+   ${cards||'<div class="card"><p class="note" style="margin:0">Niciun test încă.</p></div>'}`;
+  $$('[data-a]').forEach(c=>{const id=c.dataset.a;
+    const collect=attr=>{const o={};$$(`[data-${attr}]`,c).forEach(e=>{const k=e.dataset[attr];if(k==='note'){if(e.value.trim())o.note=e.value.trim()}else if(e.value!=='')o[k]=+e.value});return o};
+    const sv=async(body)=>{try{await api('POST','/api/placement/review',{id,...body},true);toast('Salvat.');parent()}catch(e){if(e.status===401){clearTok();login()}else toast(e.message)}};
+    const bw=$('[data-savew]',c);if(bw)bw.onclick=()=>sv({writing:collect('w')});
+    $('[data-saves]',c).onclick=()=>sv({speaking:collect('s')});
+    $('[data-del]',c).onclick=async e=>{const b=e.target;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Sigur? Apasă din nou ca să ștergi definitiv';return}
+      try{await api('DELETE','/api/placement?id='+encodeURIComponent(id),null,true);toast('Testul a fost șters.');parent()}catch(err){toast(err.message)}}})}
+
+boot();
+</script>
+</body>
+</html>
