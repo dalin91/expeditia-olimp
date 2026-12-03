@@ -32,23 +32,28 @@ server/            # ce intră în containerul Docker
   server.py        # HTTP + API + SQLite + backup zilnic + Robo opțional
   Dockerfile, docker-compose.yml, .env.example, INSTALL.md (instrucțiuni pentru părinte)
   robo.json        # GENERAT: enunțuri/indicii/soluții în text, doar pentru promptul lui Robo
+  placement_en.json # GENERAT: testul de plasare la engleză, CU chei (serverul le scoate înainte să trimită itemii)
   static/          # jocul: index.html (sursa principală a aplicației), content.json (GENERAT), manifest, sw.js, icons/, fonts/
+    placement/index.html  # testul de plasare la engleză (copil) + rezultatele (#parinte)
 content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   data_a.py data_b.py data_c.py   # fișele 1–28: enunțuri + soluții (LaTeX)
   meta.py          # indicii (3/problemă) + tipurile de răspuns verificabile + stațiile finale (BOSSES)
   twins.py         # 70 de probleme gemene
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → server/static/content.json
   build_robo.py    → server/robo.json
+  placement_en.py  # SURSA testului de engleză (50 de itemi originali, Movers→B2 First, scrieri, grile)
+  build_placement.py → validează și scrie server/placement_en.json
   verify_a.py verify_bc.py verify_tw.py   # verifică PRIN CALCUL toate răspunsurile
 worksheets/        # build.py (LaTeX → PDF) + pdf/ (fișele gata de printat)
 scripts/           # build_content.sh, verify_answers.sh
-tests/             # test_server_e2e.py (Playwright) — DOAR pe o instanță de test cu DATA_DIR gol
+tests/             # test_server_e2e.py, test_placement_e2e.py (Playwright) — DOAR pe o instanță de test cu DATA_DIR gol
 tools/             # make_icons.py (regenerează iconițele)
 legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în contul Claude); nu se mai folosește
 ```
 
 ## Fluxuri de lucru
 - **Modifici o problemă/indiciu/răspuns**: editezi `content/*.py` → `scripts/build_content.sh` → `scripts/verify_answers.sh` (adaugă verificarea noului răspuns în scriptul potrivit) → rebuild container.
+- **Modifici testul de engleză**: editezi `content/placement_en.py` → `python3 content/build_placement.py` (validează: 10 itemi/nivel, chei valide, poziții variate) → rebuild container. Itemii sunt originali, scriși după formatul public Cambridge; nu se copiază din teste oficiale sau culegeri.
 - **Regenerezi PDF-urile**: `cd worksheets && python3 build.py pdf data_a data_b data_c` (cere `pdflatex`, pachetele `enumitem`, `tabularx`, `fancyhdr`, `lmodern`).
 - **Rulezi local fără Docker**: `cd server && DATA_DIR=/tmp/olimp-test PORT=8099 python3 server.py`, apoi `OLIMP_URL=http://localhost:8099/ python3 tests/test_server_e2e.py` (cere `pip install playwright && playwright install chromium`).
 - **Formulele** sunt MathML pre-randat (nu există bibliotecă de matematică în pagină). Notația cu bară $\overline{abc}$ este randată ca `<span class="ovl">` (MathML-ul nu o întindea corect). Formulele inline lungi sunt tăiate la = / + / · ca să încapă pe telefon.
@@ -65,6 +70,14 @@ legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în co
 | POST | /api/password | părinte | {old, new} |
 | GET | /api/export | părinte | copie JSON |
 | POST | /api/robo | — | {key, pi, h, q}; promptul se construiește pe server din robo.json; limită/oră |
+| GET | /api/placement/test | — | itemii testului de engleză FĂRĂ răspunsuri |
+| POST | /api/placement/start | — | {about, voice} → {id, expect}; maximum 40 de teste salvate |
+| GET | /api/placement/status?id= | — | {expect, writingTask, finished} — pentru reluare |
+| POST | /api/placement/block | — | {id, level, answers, skipped, secs} → serverul notează; ≥70% → nivelul următor, altfel scrierea; un nivel trimis nu se reface |
+| POST | /api/placement/writing | — | {id, text, skipped, secs} → test terminat |
+| GET | /api/placement | părinte | toate testele + rezumat (nivel estimat, pe abilități) + banca cu chei |
+| POST | /api/placement/review | părinte | {id, writing:{c,o,l,note}, speaking:{f,a,v,note}} (0–5) |
+| DELETE | /api/placement?id= | părinte | șterge un test |
 Parola: PBKDF2-SHA256 200k. Sesiuni de părinte: 12 h. Date: volumul Docker `olimp-data` → `/data/olimp.db`, backup zilnic în `/data/backups` (30 de zile).
 CLI: `python server.py reset-password` | `python server.py backup`.
 
@@ -89,6 +102,9 @@ Rămas (ține de părinte):
 - Pe iPhone-ul real: aplicația Tailscale conectată → Safari → Adaugă pe ecranul principal; verificat că progresul apare în zona Părinte de pe laptop.
 - Robo: amânat de părinte (fără `ANTHROPIC_API_KEY`). Când se activează: `server/.env`, apoi `docker compose up -d` și în log trebuie să apară „Robo: activat”.
 - Backup: volumul `server_olimp-data` nu e inclus în Backrest (`pi-config` → QNAP); aplicația face doar backup zilnic local în `/data/backups`.
+
+### Test de plasare la engleză (adăugat 3 dec 2026)
+Pagina `/placement/` (link și din Zona părintelui). Adaptiv: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First, câte 10 itemi (3 gramatică/vocabular, text + 3 întrebări, 2 completări, ascultare + 2 întrebări); trece mai departe cu ≥70% din itemii la care a putut răspunde. Ascultarea folosește vocea telefonului (speechSynthesis, en-GB, max. 2 ascultări; „Nu se aude nimic” o scoate din scor). La final, o scriere pe nivelul atins, evaluată de părinte cu o grilă 0–5 (conținut, organizare, limbă); vorbirea e opțională, tot cu grilă. Rezultatele: `/placement/#parinte`. Verificat în cloud cu `tests/test_placement_e2e.py` (ALL OK, inclusiv 360 px); **neverificat pe iPhone real**: vocea en-GB din Safari și ascultarea în aplicația instalată.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

@@ -52,6 +52,11 @@ docker compose up -d      # repornește cu cheia
 
 Fără cheie, butonul lui Robo nu apare. Implicit, Robo poate răspunde de cel mult 30 de ori pe oră (`ROBO_MAX_PER_HOUR`).
 
+## 6½. Testul de engleză
+- Actualizare: `git pull`, apoi în `server/`: `docker compose up -d --build`.
+- Robert deschide în Safari `https://<adresa ta>.ts.net/placement/` (sau tu: Zona părintelui → „Deschide testul pe acest telefon”, care te scoate întâi din zona părintelui). Durează 20–30 de minute; dă-i căștile sau volumul mai tare pentru ascultare.
+- Rezultatele: Zona părintelui → „Vezi rezultatele testului” (sau `/placement/#parinte`). Acolo evaluezi și scrierea (3 criterii, 0–5).
+
 ## 7. Întreținere
 
 | Ce vrei | Comanda |

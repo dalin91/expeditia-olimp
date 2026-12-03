@@ -413,6 +413,8 @@ function drawParent(){
     rows+=`<tr><td>${n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
   $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Raportul se actualizează singur la 20 de secunde. Cât timp ești aici poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
    <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
+   <div class="card"><h3>Engleză: test de plasare</h3><p class="note">Test adaptiv de 20–30 de minute, de la A1 Movers până la B2 First: citire, gramatică, vocabular, ascultare (citită de telefon) și o scriere scurtă pe care o evaluezi tu. Adresa pentru copil: <b>${escT(location.origin)}/placement/</b></p>
+   <div class="parts"><button id="plRes">Vezi rezultatele testului</button><button class="ghost" id="plOpen">Deschide testul pe acest telefon (ieși din zona părintelui)</button></div></div>
    <div class="card"><h3>Setări</h3><div class="parts">
    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="ua" style="width:24px;min-height:24px;flex:none" ${S.unlockAll?'checked':''}> Deblochează toate misiunile</label>
    <label>Numele copilului<input id="pn" value="${escT(S.name||'')}" maxlength="24"></label><button id="pnS">Salvează numele</button></div></div>
@@ -425,6 +427,8 @@ function drawParent(){
   $('#pnS').onclick=async()=>{const v=$('#pn').value.trim();await parentCall(()=>api('PUT','/api/settings',{name:v},true));SET.name=S.name=v;cache();renderTop();toast('Numele a fost salvat.')};
   $('#pwC').onclick=async()=>{await parentCall(()=>api('POST','/api/password',{old:$('#po').value,new:$('#pnw').value},true));$('#po').value=$('#pnw').value='';toast('Parola a fost schimbată.')};
   $('#exp').onclick=async()=>{const j=await parentCall(()=>api('GET','/api/export',null,true));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(j,null,1)],{type:'application/json'}));a.download='expeditia-olimp-backup.json';document.body.appendChild(a);a.click();a.remove()};
+  $('#plRes').onclick=()=>{location.href='placement/#parinte'};
+  $('#plOpen').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.href='placement/'};
   $('#out').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.hash='harta'};
   $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()})}
 

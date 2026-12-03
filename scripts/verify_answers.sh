@@ -5,3 +5,4 @@ cd "$(dirname "$0")/../content"
 python3 verify_a.py | tail -1
 python3 verify_bc.py | tail -1
 python3 verify_tw.py | tail -1
+python3 build_placement.py | tail -1   # testul de engleză: structură și chei

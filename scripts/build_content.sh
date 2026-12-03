@@ -8,3 +8,4 @@ python3 build_content.py
 node validate.js
 node mathml.js
 python3 build_robo.py
+python3 build_placement.py

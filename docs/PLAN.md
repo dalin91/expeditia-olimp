@@ -104,3 +104,6 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 
 ---
 Sursa: documentul „Expediția Olimp – plan de dezvoltare v2” (https://claude.ai/artifact/64Z8aWbv76d7AdNAMcutAy), copiat aici pe 3 decembrie 2026. De acum, **acest fișier este versiunea de lucru**; documentul din Claude nu se mai actualizează.
+
+## Stare: testul de plasare la engleză (3 dec 2026)
+Făcut înaintea etapei de engleză, ca prim pas al research-ului: `/placement/` în aplicația de pe server (vezi CLAUDE.md). Rezultatul lui Robert (nivel estimat, abilitățile slabe, scrierea evaluată de părinte) se folosește la alegerea nivelului de start pentru pachetul de engleză; reevaluare cu un test nou la 6–8 săptămâni.
