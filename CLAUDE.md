@@ -103,8 +103,8 @@ Rămas (ține de părinte):
 - Robo: amânat de părinte (fără `ANTHROPIC_API_KEY`). Când se activează: `server/.env`, apoi `docker compose up -d` și în log trebuie să apară „Robo: activat”.
 - Backup: volumul `server_olimp-data` nu e inclus în Backrest (`pi-config` → QNAP); aplicația face doar backup zilnic local în `/data/backups`.
 
-### Test de plasare la engleză (adăugat 3 dec 2026)
-Pagina `/placement/` (link și din Zona părintelui). Adaptiv: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First, câte 10 itemi (3 gramatică/vocabular, text + 3 întrebări, 2 completări, ascultare + 2 întrebări); trece mai departe cu ≥70% din itemii la care a putut răspunde. Ascultarea folosește vocea telefonului (speechSynthesis, en-GB, max. 2 ascultări; „Nu se aude nimic” o scoate din scor). La final, o scriere pe nivelul atins, evaluată de părinte cu o grilă 0–5 (conținut, organizare, limbă); vorbirea e opțională, tot cu grilă. Rezultatele: `/placement/#parinte`. Verificat în cloud cu `tests/test_placement_e2e.py` (ALL OK, inclusiv 360 px); **neverificat pe iPhone real**: vocea en-GB din Safari și ascultarea în aplicația instalată.
+## Test de plasare la engleză (adăugat 3 dec 2026)
+Pagina `/placement/` (pe Pi: `https://pi5-1.tail813aa2.ts.net:8443/placement/`; link și din Zona părintelui). Adaptiv: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First, câte 10 itemi (3 gramatică/vocabular, text + 3 întrebări, 2 completări, ascultare + 2 întrebări); trece mai departe cu ≥70% din itemii la care a putut răspunde. Ascultarea folosește vocea telefonului (speechSynthesis, en-GB, max. 2 ascultări; „Nu se aude nimic” o scoate din scor). La final, o scriere pe nivelul atins, evaluată de părinte cu o grilă 0–5 (conținut, organizare, limbă); vorbirea e opțională, tot cu grilă. Rezultatele: `/placement/#parinte`. Verificat în cloud cu `tests/test_placement_e2e.py` (ALL OK, inclusiv 360 px); **neverificat pe iPhone real**: vocea en-GB din Safari și ascultarea în aplicația instalată.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
