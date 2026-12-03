@@ -83,7 +83,7 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 1. Finalizarea instalării actuale pe Pi 5 (lista NEVERIFICAT din CLAUDE.md). **Făcut pe 3 decembrie**, cu excepția pașilor care țin de părinte (iPhone-ul real, Robo amânat); detalii în CLAUDE.md.
 2. Verificarea pe server + soluție și problemă geamănă pe puncte. **Implementată pe 3 decembrie pe ramura `etapa2`** (offline: răspunsul se păstrează și se verifică la revenire; grile cu răspuns după fiecare întrebare); se trece pe jocul real după ce o încearcă părintele.
 3. Validarea demonstrațiilor de către părinte + notificări ntfy. **Implementată pe 3 decembrie** (ramura `etapa2`): pas de control, poză, validare, notificări pentru demonstrații / misiuni / note; rezumatul zilei și alerta de sâmbătă rămân pentru etapa 4 (au nevoie de calendar).
-4. Cristale, jurnal, recompense, obiectivul săptămânal. **Cristalele, jurnalul și recompensele: făcute pe 3 decembrie** (obiectiv: 200 de cristale = 100 RON credit jocuri PC, până pe 6 martie 2027; testul de engleză = 5 cristale). Obiectivul săptămânal și seria așteaptă calendarul școlar și zilele sesiunilor.
+4. Cristale, jurnal, recompense, obiectivul săptămânal. **Cristalele, jurnalul și recompensele: făcute pe 3 decembrie** (obiectiv: **150** de cristale = 100 RON credit jocuri PC, până pe 6 martie 2027; testul de engleză = 5 cristale). **Săptămâna luni–duminică + 3 mementouri pentru Robert (luni, joi, sâmbătă), făcute pe 3 decembrie**; seria în săptămâni rămâne de făcut.
 5. Recapitulare și încălzire.
 6. Refactorizarea în motor + pachetul de matematică.
 7. Piper și pachetul de engleză (clasa a V-a și A2 Key).

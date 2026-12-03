@@ -71,7 +71,7 @@ async def main():
     ok(c['balance'] == 9.75 and c['bySubject'].get('engleza') == 5, 'testul de engleză terminat → +5 (materia engleză)')
     time.sleep(0.5)
     ok(any(m['topic'] == 'olimp-parinte' and 'engleză' in m['title'] for m in SENT), 'ntfy: părintele află că testul de engleză e gata')
-    ok(c['goal']['crystals'] == 200 and '100 RON' in c['goal']['label'], 'obiectivul implicit: 200 de cristale = 100 RON credit jocuri PC')
+    ok(c['goal']['crystals'] == 150 and '100 RON' in c['goal']['label'], 'obiectivul implicit: 150 de cristale = 100 RON credit jocuri PC')
     async with async_playwright() as p:
         b = await p.chromium.launch(); errs = []
         pg = await (await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)).new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -79,7 +79,7 @@ async def main():
         ok((await pg.text_content('#cryTot')).strip() == '9,75', 'Robert vede soldul sus: 9,75')
         await pg.click('#cryBtn'); await pg.wait_for_timeout(800)
         t = await pg.text_content('#modalRoot')
-        ok('100 RON' in t and 'mai ai nevoie de 190,25' in t.replace('\u00a0',' ') and 'răspuns corect fără ajutor' in t, 'ecranul cristalelor: obiectivul, cât mai trebuie, jurnalul')
+        ok('100 RON' in t and 'mai ai nevoie de 140,25' in t.replace('\u00a0',' ') and 'răspuns corect fără ajutor' in t, 'ecranul cristalelor: obiectivul, cât mai trebuie, jurnalul')
         await pg.screenshot(path='/tmp/cristale.png')
         await pg.click('#cOkc')
         # indiciu cerut din aplicație → notat pe server
@@ -91,6 +91,8 @@ async def main():
         await pp.goto(URL); await pp.wait_for_timeout(700); await pp.click('#btnParent'); await pp.fill('#pw', 'luna2027'); await pp.click('#pwOk'); await pp.wait_for_timeout(1800)
         t = await pp.text_content('#cryPar')
         ok('10' in t and 'Acordă o recompensă' in t, 'zona Părinte: soldul și recompensa')
+        w = await pp.text_content('#weekPar')
+        ok('Săptămâna asta' in w and 'Sâmbătă, ora' in w and 'Pauză' in w, 'zona Părinte: săptămâna, orele mementourilor, pauza')
         await pp.screenshot(path='/tmp/cristale_parinte.png', full_page=False)
         ok(not errs, 'fără erori JavaScript: ' + '; '.join(errs[:3]))
         await b.close()

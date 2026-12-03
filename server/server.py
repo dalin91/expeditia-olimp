@@ -30,6 +30,7 @@ NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "").strip()
 NTFY_PARENT = os.environ.get("NTFY_TOPIC_PARENT", "olimp-parinte").strip()
 NTFY_CHILD = os.environ.get("NTFY_TOPIC_CHILD", "olimp-robert").strip()
 APP_URL = os.environ.get("APP_URL", "").strip()
+REMINDERS = os.environ.get("REMINDERS", "1").strip() not in ("0", "no", "off")   # copia de test: REMINDERS=0
 
 LOCK = threading.Lock()
 MIME = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -448,6 +449,8 @@ def notify_done(old_m, new_m):
     for key, mk in new_m.items():
         if not isinstance(mk, dict) or not mk.get("done") or (old_m.get(key) or {}).get("done"):
             continue
+        with LOCK, db() as con:
+            log_event(con, "mission_done", key, val=mk.get("stars"))
         t = int(mk.get("t") or 0)
         pend = sum(1 for p in (mk.get("p") or {}).values() if isinstance(p, dict)
                    for st in list((p.get("parts") or {}).values()) + list(((p.get("tw") or {}).get("parts") or {}).values())
@@ -573,7 +576,7 @@ DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2
 RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
             "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat"}
-DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 200, "until": "2027-03-06"}
+DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 150, "until": "2027-03-06"}
 
 def crystal_settings():
     st, _ = kv_get("settings", {})
@@ -646,6 +649,115 @@ def crystals():
         by_sub[sub] = round(by_sub.get(sub, 0) + d, 2)
     return {"balance": round(tot_e - tot_s, 2), "earned": tot_e, "spent": tot_s, "bySubject": by_sub,
             "goal": goal, "rules": rules, "ruleText": RULE_TXT, "journal": journal}
+
+
+# ---------------- săptămâna: obiectiv + mementouri (etapa 4) ----------------
+# Săptămâna = luni–duminică (ora României, TZ din container). Ședință de matematică = o misiune terminată;
+# ședință de engleză = (până există traseul de engleză) testul de plasare terminat.
+# Mementouri către Robert: luni, joi, sâmbătă, adaptate la cât a lucrat, cât mai are și cât timp a rămas.
+# Sâmbătă, dacă nu a atins ținta, primește și părintele o alertă. Mod pauză (teze, concursuri, vacanță) = fără mementouri.
+import datetime
+DEFAULT_WEEK = {"mate": 2, "engleza": 2, "times": {"0": "18:30", "3": "18:30", "5": "10:00"}, "pause": False, "parentAlert": True}
+DAY_RO = {0: "luni", 3: "joi", 5: "sâmbătă"}
+
+def week_settings():
+    st, _ = kv_get("settings", {})
+    w = json.loads(json.dumps(DEFAULT_WEEK)); w.update({k: v for k, v in (st.get("week") or {}).items() if k in DEFAULT_WEEK})
+    return w
+
+def week_bounds(now=None):
+    now = now or datetime.datetime.now()
+    start = (now - datetime.timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start, start + datetime.timedelta(days=7)
+
+def week_status(now=None):
+    now = now or datetime.datetime.now()
+    w = week_settings()
+    start, end = week_bounds(now)
+    t0, t1 = int(start.timestamp()), int(end.timestamp())
+    with db() as con:
+        mate = [r[0] for r in con.execute("SELECT key FROM events WHERE kind='mission_done' AND parent=0 AND ts>=? AND ts<?", (t0, t1))]
+        pls = [json.loads(r[0]) for r in con.execute("SELECT data FROM placement")]
+    eng_done = [a for a in pls if a.get("finished") and t0 <= int(a.get("finishedAt") or a.get("updated", 0) // 1000) < t1]
+    placement_ever = any(a.get("finished") for a in pls)
+    english_ready = False          # devine True când există traseul de engleză (etapa 7)
+    eng_target = w["engleza"] if english_ready else (0 if placement_ever and not eng_done else 1)
+    c = crystals()
+    week_cry = round(sum(x["delta"] for x in c["journal"] if x["delta"] > 0 and t0 <= x["ts"] < t1), 2)
+    g = c["goal"]
+    try:
+        until = datetime.datetime.strptime(g.get("until") or "", "%Y-%m-%d")
+        weeks_left = max(1, -(-(until - now).days // 7))
+    except ValueError:
+        until, weeks_left = None, None
+    need = max(0.0, g["crystals"] - c["balance"])
+    return {"start": start.strftime("%Y-%m-%d"), "mate": {"done": len(mate), "target": w["mate"], "missions": [mission_label(k) for k in mate]},
+            "engleza": {"done": len(eng_done), "target": eng_target, "ready": english_ready, "placementDone": placement_ever},
+            "crystalsWeek": week_cry, "balance": c["balance"], "goal": g, "need": round(need, 2), "weeksLeft": weeks_left,
+            "pace": round(need / weeks_left, 1) if weeks_left else None, "daysLeft": (end - now).days + (1 if (end - now).seconds else 0),
+            "pause": w["pause"], "settings": w}
+
+def ro(x):
+    """Număr cu virgulă, ca în română (11,5)."""
+    return f"{x:g}".replace(".", ",")
+
+def reminder_text(slot, st):
+    """slot 0 = luni, 3 = joi, 5 = sâmbătă → (titlu, mesaj) pentru Robert."""
+    m, e, g = st["mate"], st["engleza"], st["goal"]
+    left_m, left_e = max(0, m["target"] - m["done"]), max(0, e["target"] - e["done"])
+    todo = []
+    if left_m: todo.append(f"{left_m} {'misiune' if left_m == 1 else 'misiuni'} de matematică")
+    if left_e: todo.append("testul de engleză" if not e["ready"] else f"{left_e} {'ședință' if left_e == 1 else 'ședințe'} de engleză")
+    goal_line = (f"💎 {ro(st['balance'])} din {ro(g['crystals'])} pentru {g['label']}"
+                 + (f"; ca să ajungi la timp, cam {ro(st['pace'])} pe săptămână" if st["pace"] and st["need"] > 0 else "")
+                 + ("; obiectivul e atins!" if st["need"] <= 0 else "") + ".")
+    if slot == 0:
+        title = "Săptămână nouă la Expediția Olimp"
+        body = (f"Ținta săptămânii: {' și '.join(todo) if todo else 'ce ai de făcut'}. "
+                + (f"Mai sunt {st['weeksLeft']} săptămâni până pe {datetime.datetime.strptime(g['until'], '%Y-%m-%d').strftime('%d.%m')}. " if st["weeksLeft"] else "")
+                + goal_line)
+    elif slot == 3:
+        if not todo:
+            title, body = "Bravo, ai terminat ținta săptămânii!", f"Săptămâna asta ai strâns {ro(st['crystalsWeek'])} cristale. Orice misiune în plus te apropie de obiectiv. " + goal_line
+        else:
+            eng = "" if not e["target"] else (f", {e['done']} din {e['target']} la engleză" if e["ready"] else f", testul de engleză: {'gata' if e['done'] else 'încă nu'}")
+            done_txt = f"Până acum: {m['done']} din {m['target']} la matematică{eng}."
+            title, body = "Jumătate de săptămână", f"{done_txt} Mai ai de făcut: {' și '.join(todo)}. Ai {st['daysLeft']} zile la dispoziție (joi–duminică). " + goal_line
+    else:
+        if not todo:
+            title, body = "Săptămână reușită! 🎉", f"Ai făcut tot ce era de făcut și ai strâns {ro(st['crystalsWeek'])} cristale săptămâna asta. " + goal_line
+        else:
+            title, body = "Mai ai weekendul", f"Îți mai lipsesc: {' și '.join(todo)}. Ai sâmbătă și duminică. " + goal_line
+    return title, body
+
+def week_loop():
+    """Verifică în fiecare minut dacă e ora unui memento; ce s-a trimis se ține minte în kv, deci un restart nu dublează."""
+    while True:
+        try:
+            now = datetime.datetime.now()
+            w = week_settings()
+            slot = str(now.weekday())
+            hhmm = w["times"].get(slot)
+            if hhmm and not w["pause"] and now.strftime("%H:%M") >= hhmm:
+                start, _ = week_bounds(now)
+                tag = f"{start.strftime('%Y-%m-%d')}:{slot}"
+                sent, _ = kv_get("reminders_sent", {})
+                if tag not in sent and now.strftime("%H:%M") < "22:00":
+                    st = week_status(now)
+                    title, body = reminder_text(int(slot), st)
+                    ntfy(NTFY_CHILD, title, body, click=APP_URL or None, tags=["rocket"])
+                    if slot == "5" and w.get("parentAlert") and (st["mate"]["done"] < st["mate"]["target"] or st["engleza"]["done"] < st["engleza"]["target"]):
+                        ntfy(NTFY_PARENT, "Ținta săptămânii nu e atinsă încă",
+                             f"Matematică {st['mate']['done']}/{st['mate']['target']}" + (f", engleză {st['engleza']['done']}/{st['engleza']['target']}" if st["engleza"]["target"] else "")
+                             + f". Cristale săptămâna asta: {ro(st['crystalsWeek'])}.", click=(APP_URL + "#parinte") if APP_URL else None, tags=["warning"])
+                    sent = {k: v for k, v in sent.items() if k >= (start - datetime.timedelta(days=60)).strftime("%Y-%m-%d")}
+                    sent[tag] = int(time.time())
+                    kv_set("reminders_sent", sent)
+                    with LOCK, db() as con:
+                        log_event(con, "reminder", val=f"{slot} {title}", parent=False)
+        except Exception as e:
+            print("mementouri:", e, flush=True)
+        time.sleep(60)
 
 # ---------------- HTTP ----------------
 GZ_CACHE = {}
@@ -731,6 +843,8 @@ class H(BaseHTTPRequestHandler):
             settings, _ = kv_get("settings", {}); progress, upd = kv_get("progress", {"m": {}})
             return self.send(200, {"exported": time.strftime("%Y-%m-%d %H:%M"), "settings": settings, "progress": progress},
                              extra={"Content-Disposition": 'attachment; filename="expeditia-olimp-backup.json"'})
+        if p == "/api/week":
+            return self.send(200, week_status(), extra={"Cache-Control": "no-store"})
         if p == "/api/crystals":
             c = crystals()
             if not valid_session(self.token()):
@@ -906,6 +1020,30 @@ class H(BaseHTTPRequestHandler):
             if amount > 0:
                 ntfy(NTFY_CHILD, "Recompensă primită!", f"{reason} · ai folosit {amount:g} cristale, îți rămân {c['balance']:g}.", click=APP_URL or None, tags=["gift"])
             return self.send(200, c)
+        if p == "/api/week/settings":
+            if not self.need_parent():
+                return
+            st, _ = kv_get("settings", {"name": "", "unlockAll": False})
+            w = week_settings()
+            try:
+                for k in ("mate", "engleza"):
+                    if k in b: w[k] = max(0, min(14, int(b[k])))
+                for k in ("pause", "parentAlert"):
+                    if k in b: w[k] = bool(b[k])
+                if isinstance(b.get("times"), dict):
+                    w["times"] = {d: t for d, t in b["times"].items() if d in ("0", "1", "2", "3", "4", "5", "6") and re.match(r"^([01]\d|2[0-3]):[0-5]\d$", str(t))}
+            except (ValueError, TypeError):
+                return self.send(400, {"error": "valori invalide"})
+            st["week"] = w
+            kv_set("settings", st)
+            return self.send(200, week_status())
+        if p == "/api/week/test":
+            if not self.need_parent():
+                return
+            slot = int(b.get("slot", 0))
+            title, body = reminder_text(slot if slot in (0, 3, 5) else 0, week_status())
+            ntfy(NTFY_PARENT, "[probă] " + title, body, click=APP_URL or None, tags=["rocket"])
+            return self.send(200, {"title": title, "body": body})
         if p == "/api/crystals/undo":
             if not self.need_parent():
                 return
@@ -1174,6 +1312,8 @@ def main():
     load_placement()
     migrate_v2()
     threading.Thread(target=backup_loop, daemon=True).start()
+    if REMINDERS:
+        threading.Thread(target=week_loop, daemon=True).start()
     print(f"Expediția Olimp pornește pe portul {PORT} · Robo: {'activ (' + ROBO_MODEL + ')' if API_KEY else 'dezactivat'}"
           f" · ntfy: {'activ (' + NTFY_PARENT + ', ' + NTFY_CHILD + ')' if NTFY_URL and NTFY_TOKEN else 'dezactivat'}"
           f" · test engleză: {'da' if PLACEMENT else 'nu'}", flush=True)
