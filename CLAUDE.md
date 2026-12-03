@@ -27,7 +27,8 @@ Toate schimbările viitoare sunt în [`docs/PLAN.md`](docs/PLAN.md) (versiunea d
 - **Grilele** dau rezultatul și explicația după fiecare întrebare („Verifică”); răspunsul nu se mai poate schimba după verificare.
 - Soluția văzută DUPĂ ce a rezolvat totul nu e penalizată; la demonstrații soluția e necesară pentru autoevaluare.
 - Medalia **SOLO** = misiune fără niciun ajutor. Robo (AI) folosit → stele argintii.
-- Demonstrațiile („arătați că…”) sunt autoevaluate: Complet (3★), Aproape (2★), Ideea (1★), Nu (0★).
+- **Demonstrațiile** („arătați că…”, etapa 3): Robert scrie pe foaie cu toți pașii → **pasul de control** (rezultatul-cheie, verificat de server; `content/controls.py`) → corect = **1★ imediat** → **poză cu foaia** (sau „fără poză”) → soluția → autoevaluarea, care e doar o **propunere** → părintele validează din zona Părinte: **Complet 3★ / Jumătate 2★ / Nimic** (rămâne doar steaua pasului de control) + bifa **„Lipsesc pași”** (mesaj pentru Robert). Până la validare misiunea poate fi terminată („așteaptă confirmarea părintelui”). Soluția deschisă înaintea pasului de control = ajutor (geamănă pentru acel punct, pasul de control pierdut).
+- **Pașii pe foaie**: mesajul „ca la concurs, se punctează și rezolvările parțiale; scrie toți pașii” apare la începutul misiunii, la fiecare demonstrație, deasupra soluțiilor și în nota părintelui.
 
 ## Structura
 ```
@@ -39,17 +40,20 @@ server/            # ce intră în containerul Docker
 content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   data_a.py data_b.py data_c.py   # fișele 1–28: enunțuri + soluții (LaTeX)
   meta.py          # indicii (3/problemă) + tipurile de răspuns verificabile + stațiile finale (BOSSES)
-  twins.py         # 70 de probleme gemene
+  twins.py         # 70 de probleme gemene (+ TWMAP)
+  controls.py      # pașii de control ai celor 68 de demonstrații (etapa 3)
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
-  verify_a.py verify_bc.py verify_tw.py   # verifică PRIN CALCUL toate răspunsurile
+  verify_a.py verify_bc.py verify_tw.py verify_controls.py   # verifică PRIN CALCUL toate răspunsurile și pașii de control
 worksheets/        # build.py (LaTeX → PDF) + pdf/ (fișele gata de printat)
 scripts/           # build_content.sh, verify_answers.sh
 tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_server_e2e.py    # fluxul de bază (Playwright)
   test_etapa2_e2e.py    # etapa 2: verificare pe server, soluție/geamănă pe puncte, offline, grile (cu aserțiuni)
   test_check_parity.py  # verificarea din Python = vechea verificare din JS (legacy_check.js) pe ~8 700 de cazuri
+  test_etapa3_e2e.py    # etapa 3: pas de control, poză, validare, notificări (server ntfy fals pe :8097)
+  run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
 legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în contul Claude); nu se mai folosește
 ```
@@ -78,6 +82,11 @@ legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în co
 | POST | /api/twin | — | {key, pi} → {html, parts, map}; geamăna fără răspunsuri |
 | POST | /api/grid | — | {key, i, k} → {ok, k, a, why}; definitiv după prima verificare |
 | POST | /api/reset-mission | părinte | {key}; golește evidența unei misiuni (folosit la „Resetează grila”) |
+| POST | /api/check (sc 'oc'/'tc') | — | pasul de control al demonstrației j (problemă / geamănă) |
+| POST | /api/proof | — | {key, pi, sc, j, self, photo: dataURL JPEG\|null} → demonstrația trimisă spre validare (poza în `/data/photos`, 60 de zile) |
+| GET | /api/proofs | părinte | demonstrațiile de validat + cele validate în ultimele 7 zile (pas de control, propunerea lui Robert, barem) |
+| GET | /api/photo?key&pi&sc&j | părinte | poza foii |
+| POST | /api/grade | părinte | {key, pi, sc, j, grade: 3\|2\|0, miss} → nota (tabela `proofs`); notificare pentru copil |
 `GET /api/state` întoarce și `cv` (versiunea lui answers.json; telefonul își golește copia locală de soluții/gemene când se schimbă). La `PUT /api/progress` serverul **înlocuiește** orice `ok` cu ce a verificat el (`sanitize_progress`). Tabela `events` e jurnalul de verificări / soluții / gemene deschise (`parent=1` când e părintele) — baza pentru cristale (etapa 4) și recapitulare (etapa 5). Migrarea `migrate_v2` (o singură dată, flag `migrated_v2` în kv) preia „corect”-urile din progresul vechi.
 Parola: PBKDF2-SHA256 200k. Sesiuni de părinte: 12 h. Date: volumul Docker `olimp-data` → `/data/olimp.db`, backup zilnic în `/data/backups` (30 de zile).
 CLI: `python server.py reset-password` | `python server.py backup`.
@@ -113,6 +122,12 @@ Verificat pe Pi 5:
 - migrarea `migrate_v2` testată pe progres în formatul vechi (idempotentă); baza reală nu avea încă progres;
 - vizual pe lățime de telefon (390 px): fără depășire; părintele vede soluțiile fără să schimbe starea copilului.
 Rămas: părintele încearcă versiunea pe copia de test (`http://192.168.0.100:8081`, container `olimp-etapa2-test`, volum separat), apoi merge în `main` și rebuild pe jocul real.
+
+## Etapa 3 (ramura `etapa2`, 3 dec 2026) — demonstrații validate de părinte + ntfy
+Decizii: B + C + A (pas de control 1★ + poză + validarea părintelui), mesajele despre pașii pe foaie, ntfy propriu (vezi `docs/PLAN.md`).
+Notificări (doar dacă `NTFY_URL` + `NTFY_TOKEN` sunt setate în `server/.env`): părintele (`olimp-parinte`) — demonstrație de validat, misiune îndeplinită (stele, timp, demonstrații în așteptare); Robert (`olimp-robert`) — nota primită (+ mesajul „lipsesc pași”). Containerul ajunge la ntfy prin `http://192.168.0.100:2586`.
+Verificat pe Pi 5: `verify_controls.py` (68/68), paritate, `test_etapa3_e2e.py` + `test_etapa2_e2e.py` + `test_server_e2e.py` (prin `tests/run_e2e_pi.sh`).
+Încă neimplementat din plan (etape ulterioare): rezumatul zilei, alerta de sâmbătă, notificările de program pentru Robert (au nevoie de calendar/orar — etapa 4).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

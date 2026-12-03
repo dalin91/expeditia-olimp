@@ -22,7 +22,14 @@ ROBO_MODEL = os.environ.get("ROBO_MODEL", "claude-sonnet-5-5").strip()
 ROBO_PER_HOUR = int(os.environ.get("ROBO_MAX_PER_HOUR", "30"))
 BACKUP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "30"))
 SESSION_HOURS = int(os.environ.get("PARENT_SESSION_HOURS", "12"))
-MAX_BODY = 2_000_000
+MAX_BODY = 8_000_000      # o poză cu foaia (JPEG micșorat în telefon) are de obicei sub 1 MB
+PHOTO_DAYS = int(os.environ.get("PHOTO_KEEP_DAYS", "60"))
+# notificări ntfy (etapa 3); fără NTFY_URL/NTFY_TOKEN nu se trimite nimic
+NTFY_URL = os.environ.get("NTFY_URL", "").strip().rstrip("/")
+NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "").strip()
+NTFY_PARENT = os.environ.get("NTFY_TOPIC_PARENT", "olimp-parinte").strip()
+NTFY_CHILD = os.environ.get("NTFY_TOPIC_CHILD", "olimp-robert").strip()
+APP_URL = os.environ.get("APP_URL", "").strip()
 
 LOCK = threading.Lock()
 MIME = {".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -46,6 +53,10 @@ def init_db():
         # jurnal de evenimente (verificări, soluții și gemene deschise) — baza pentru cristale și recapitulare
         con.execute("CREATE TABLE IF NOT EXISTS events (ts INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT, pi INTEGER, sc TEXT, j INTEGER, "
                     "u TEXT, val TEXT, ok INTEGER, parent INTEGER NOT NULL DEFAULT 0)")
+        # etapa 3: demonstrațiile trimise spre validare (poză + autoevaluare) și nota părintelui
+        con.execute("CREATE TABLE IF NOT EXISTS proofs (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
+                    "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
+                    "PRIMARY KEY (key, pi, sc, j))")
 
 def kv_get(k, default=None):
     with db() as con:
@@ -105,6 +116,10 @@ def backup_now():
     cutoff = time.time() - BACKUP_DAYS * 86400
     for f in bdir.glob("olimp-*.db"):
         if f.stat().st_mtime < cutoff:
+            f.unlink()
+    pcut = time.time() - PHOTO_DAYS * 86400
+    for f in (DATA / "photos").glob("*.jpg"):
+        if f.stat().st_mtime < pcut:
             f.unlink()
     return dest
 
@@ -268,10 +283,16 @@ def find_prob(key, pi):
     return probs[pi]
 
 def find_part(key, pi, sc, j):
+    """sc: 'o' problema, 't' geamăna; 'oc' / 'tc' = pasul de control al demonstrației j (etapa 3)."""
     pr = find_prob(key, pi)
-    parts = pr["parts"] if sc == "o" else (pr.get("tw") or {}).get("parts") if sc == "t" else None
-    if not parts or not (isinstance(j, int) and 0 <= j < len(parts)):
+    base = sc[:1]
+    parts = pr["parts"] if base == "o" else (pr.get("tw") or {}).get("parts") if base == "t" else None
+    if not parts or sc not in ("o", "t", "oc", "tc") or not (isinstance(j, int) and 0 <= j < len(parts)):
         raise ValueError("punct necunoscut")
+    if sc.endswith("c"):
+        if not parts[j].get("c"):
+            raise ValueError("punctul nu are pas de control")
+        return parts[j]["c"]
     return parts[j]
 
 def log_event(con, kind, key=None, pi=None, sc=None, j=None, u=None, val=None, ok=None, parent=False):
@@ -297,6 +318,15 @@ def sanitize_progress(prog):
     ver = {}
     for key, pi, sc, j, ok, val in checks_for():
         ver[(key, pi, sc, j)] = (ok, val)
+    pf = {}
+    with db() as con:
+        for key, pi, sc, j, self_, grade, miss, sub, gr in con.execute("SELECT key, pi, sc, j, self, grade, miss, submitted, graded FROM proofs"):
+            pf[(key, pi, sc, j)] = (self_, grade, miss, sub, gr)
+    def fix_proof(st, key, pi, sc, j):
+        c = st.get("c") if isinstance(st.get("c"), dict) else {}
+        c["ok"] = bool(ver.get((key, pi, sc + "c", j), (0,))[0]); st["c"] = c
+        r = pf.get((key, pi, sc, j))
+        st["sub"] = bool(r); st["grade"] = r[1] if r else None; st["miss"] = bool(r and r[2])
     for key, mk in m.items():
         if not isinstance(mk, dict):
             continue
@@ -319,14 +349,18 @@ def sanitize_progress(prog):
         for spi, p in (mk.get("p") or {}).items():
             if not isinstance(p, dict) or not spi.isdigit():
                 continue
-            for sj, st in (p.get("parts") or {}).items():
-                if isinstance(st, dict) and sj.isdigit():
-                    st["ok"] = bool(ver.get((key, int(spi), "o", int(sj)), (0,))[0])
-            tw = p.get("tw")
-            if isinstance(tw, dict):
-                for sj, st in (tw.get("parts") or {}).items():
-                    if isinstance(st, dict) and sj.isdigit():
-                        st["ok"] = bool(ver.get((key, int(spi), "t", int(sj)), (0,))[0])
+            try:
+                pr = find_prob(key, int(spi))
+            except ValueError:
+                continue
+            for sc, parts, defs in (("o", p.get("parts") or {}, pr["parts"]), ("t", (p.get("tw") or {}).get("parts") or {} if isinstance(p.get("tw"), dict) else {}, (pr.get("tw") or {}).get("parts") or [])):
+                for sj, st in parts.items():
+                    if not (isinstance(st, dict) and sj.isdigit()):
+                        continue
+                    j = int(sj)
+                    st["ok"] = bool(ver.get((key, int(spi), sc, j), (0,))[0])
+                    if j < len(defs) and defs[j]["t"] == "proof":
+                        fix_proof(st, key, int(spi), sc, j)
     return {"m": m}
 
 def migrate_v2():
@@ -354,6 +388,93 @@ def migrate_v2():
         log_event(con, "migrate_v2", val=n)
     kv_set("migrated_v2", {"at": now, "rows": n})
     print("migrare etapa 2:", n, "răspunsuri preluate din progresul vechi", flush=True)
+
+# ---------------- notificări ntfy și etichete (etapa 3) ----------------
+PUBLIC = {}
+def load_public():
+    global PUBLIC
+    p = STATIC / "content.json"
+    PUBLIC = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+def mission_label(key):
+    if key.startswith("f"):
+        f = (PUBLIC.get("fise") or {}).get(key[1:]) or {}
+        return f"Misiunea {key[1:]} · {f.get('tema', '')}".strip(" ·")
+    for b in PUBLIC.get("bosses") or []:
+        if "s-" + b["id"] == key:
+            return b["titlu"]
+    return key
+
+def part_label(key, pi, sc, j):
+    boss = key.startswith("s-")
+    try:
+        parts = find_prob(key, pi)["parts"] if sc == "o" else find_prob(key, pi)["tw"]["parts"]
+        u = parts[j].get("u", "*")
+    except Exception:
+        u = "*"
+    pub_q = ""
+    try:
+        pp = (PUBLIC["fise"][key[1:]]["probs"] if not boss else next(b for b in PUBLIC["bosses"] if "s-" + b["id"] == key)["probs"])[pi]
+        pub_q = pp["parts"][j]["q"] if sc == "o" else ""
+    except Exception:
+        pass
+    lbl = f"{'Problema' if boss else 'Proba'} {pi + 1}" + ("" if u == "*" else f", punctul {u})") + (" · geamăna" if sc == "t" else "")
+    return lbl, re.sub(r"<[^>]+>", "", pub_q)
+
+def ntfy(topic, title, msg, click=None, tags=None, priority=None):
+    if not (NTFY_URL and NTFY_TOKEN and topic):
+        return
+    def go():
+        try:
+            body = {"topic": topic, "title": title, "message": msg}
+            if click: body["click"] = click
+            if tags: body["tags"] = tags
+            if priority: body["priority"] = priority
+            req = urllib.request.Request(NTFY_URL, data=json.dumps(body).encode(), method="POST",
+                                         headers={"Authorization": "Bearer " + NTFY_TOKEN, "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=10).read()
+        except Exception as e:
+            print("ntfy:", e, flush=True)
+    threading.Thread(target=go, daemon=True).start()
+
+def stars_txt(gold, silver):
+    return "★" * gold + ("" if not silver else f" + {silver} argintii")
+
+def notify_done(old_m, new_m):
+    """Misiune terminată → mesaj pentru părinte (stele, timp)."""
+    for key, mk in new_m.items():
+        if not isinstance(mk, dict) or not mk.get("done") or (old_m.get(key) or {}).get("done"):
+            continue
+        t = int(mk.get("t") or 0)
+        pend = sum(1 for p in (mk.get("p") or {}).values() if isinstance(p, dict)
+                   for st in list((p.get("parts") or {}).values()) + list(((p.get("tw") or {}).get("parts") or {}).values())
+                   if isinstance(st, dict) and st.get("sub") and st.get("grade") is None)
+        gold, silver = int(mk.get("gold") or 0), int(mk.get("silver") or 0)
+        msg = (f"{gold} stele aurii, {silver} argintii · timp {t // 60} min" + (" · medalia SOLO" if mk.get("solo") else "")
+               + (f"\n{pend} demonstrați{'e' if pend == 1 else 'i'} de validat" if pend else ""))
+        ntfy(NTFY_PARENT, f"Misiune îndeplinită: {mission_label(key)}", msg, click=(APP_URL + "#parinte") if APP_URL else None, tags=["trophy"])
+
+def proof_list(include_graded_days=7):
+    cut = int(time.time()) - include_graded_days * 86400
+    out = []
+    with db() as con:
+        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded FROM proofs "
+                           "WHERE grade IS NULL OR graded >= ? ORDER BY grade IS NOT NULL, submitted", (cut,)).fetchall()
+        ctl = {(k, pi, sc, j): (ok, tries) for k, pi, sc, j, ok, tries in con.execute("SELECT key, pi, sc, j, ok, tries FROM checks WHERE sc IN ('oc','tc')")}
+    for key, pi, sc, j, photo, self_, grade, miss, sub, gr in rows:
+        try:
+            pr = find_prob(key, pi); src = pr if sc == "o" else pr["tw"]; part = src["parts"][j]
+        except Exception:
+            continue
+        lbl, q = part_label(key, pi, sc, j)
+        sols = src.get("sols") or {}
+        c = ctl.get((key, pi, sc + "c", j), (0, 0))
+        out.append({"key": key, "pi": pi, "sc": sc, "j": j, "mission": mission_label(key), "label": lbl,
+                    "q": part.get("q") or q, "ctlQ": (part.get("c") or {}).get("q"), "ctlOk": bool(c[0]), "ctlTries": c[1],
+                    "ctlAns": answer_text(part["c"]) if part.get("c") else None,
+                    "self": self_, "grade": grade, "miss": bool(miss), "submitted": sub, "graded": gr, "photo": bool(photo),
+                    "sol": sols.get(part.get("u", "*")) or None, "twinHtml": pr["tw"]["html"] if sc == "t" else None})
+    return out
 
 # ---------------- HTTP ----------------
 GZ_CACHE = {}
@@ -435,6 +556,24 @@ class H(BaseHTTPRequestHandler):
             settings, _ = kv_get("settings", {}); progress, upd = kv_get("progress", {"m": {}})
             return self.send(200, {"exported": time.strftime("%Y-%m-%d %H:%M"), "settings": settings, "progress": progress},
                              extra={"Content-Disposition": 'attachment; filename="expeditia-olimp-backup.json"'})
+        if p == "/api/proofs":
+            if not self.need_parent():
+                return
+            return self.send(200, {"proofs": proof_list()}, extra={"Cache-Control": "no-store"})
+        if p == "/api/photo":
+            if not self.need_parent():
+                return
+            q = dict(x.split("=", 1) for x in (self.path.split("?", 1)[1] if "?" in self.path else "").split("&") if "=" in x)
+            try:
+                with db() as con:
+                    r = con.execute("SELECT photo FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?",
+                                    (q.get("key", ""), int(q.get("pi", -1)), q.get("sc", ""), int(q.get("j", -1)))).fetchone()
+            except ValueError:
+                r = None
+            f = (DATA / "photos" / r[0]) if r and r[0] else None
+            if not f or not f.is_file():
+                return self.send(404, {"error": "nu există poză"})
+            return self.send(200, raw=f.read_bytes(), ctype="image/jpeg", extra={"Cache-Control": "private, max-age=86400"})
         if p == "/healthz":
             return self.send(200, {"ok": True})
         if p.startswith("/api/"):
@@ -490,7 +629,7 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, KeyError, TypeError):
                 return self.send(400, {"error": "punct necunoscut"})
             if part["t"] not in AUTO_TYPES:
-                return self.send(400, {"error": "acest punct nu se verifică automat"})
+                return self.send(400, {"error": "acest punct nu se verifică automat"})   # (pasul de control al unei demonstrații e num/set/mc)
             val = str(b.get("val", ""))[:500]
             ok, msg = check_part(part, val)
             record_check(key, pi, sc, j, val, ok, parent=valid_session(self.token()))
@@ -510,6 +649,7 @@ class H(BaseHTTPRequestHandler):
             parts = src["parts"]
             want = [j for j, x in enumerate(parts) if x.get("u") in units]
             answers = {str(j): answer_text(parts[j]) for j in want if parts[j]["t"] in AUTO_TYPES}
+            answers.update({"c" + str(j): answer_text(parts[j]["c"]) for j in want if parts[j].get("c")})   # pașii de control
             with LOCK, db() as con:
                 log_event(con, "solution", key, pi, sc, u=",".join(units), parent=valid_session(self.token()))
             return self.send(200, {"html": html, "answers": answers})
@@ -521,7 +661,8 @@ class H(BaseHTTPRequestHandler):
                     raise ValueError
             except (ValueError, KeyError, TypeError):
                 return self.send(400, {"error": "problema nu are geamănă"})
-            pub = [{k: x[k] for k in ("t", "q", "u", "o", "k", "p") if k in x} for x in tw["parts"]]
+            pubf = lambda x: {k: x[k] for k in ("t", "q", "u", "o", "k", "p") if k in x}
+            pub = [dict(pubf(x), **({"c": pubf(x["c"])} if x.get("c") else {})) for x in tw["parts"]]
             with LOCK, db() as con:
                 log_event(con, "twin", key, pi, "t", parent=valid_session(self.token()))
             return self.send(200, {"html": tw["html"], "parts": pub, "map": tw["map"]})
@@ -540,12 +681,79 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": bool(prev[0]), "k": int(prev[1]), "a": q["a"], "why": q["why"]})
             record_check(key, i, "g", 0, k, k == q["a"], parent=valid_session(self.token()))
             return self.send(200, {"ok": k == q["a"], "k": k, "a": q["a"], "why": q["why"]})
+        if p == "/api/proof":
+            try:
+                key, pi, sc, j = str(b.get("key", "")), b.get("pi"), str(b.get("sc", "o")), b.get("j")
+                part = find_part(key, pi, sc, j)
+                if part["t"] != "proof" or sc not in ("o", "t"):
+                    raise ValueError
+                self_ = int(b.get("self")) if b.get("self") is not None else None
+                if self_ is not None and not 0 <= self_ <= 3:
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                return self.send(400, {"error": "demonstrație necunoscută"})
+            with db() as con:
+                prev = con.execute("SELECT grade FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc, j)).fetchone()
+            if prev and prev[0] is not None:
+                return self.send(409, {"error": "Demonstrația a fost deja validată de părinte."})
+            name = None
+            photo = str(b.get("photo") or "")
+            if photo:
+                m = re.match(r"^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$", photo)
+                if not m:
+                    return self.send(400, {"error": "poza nu are formatul așteptat"})
+                import base64
+                data = base64.b64decode(m.group(1))
+                if not data.startswith(b"\xff\xd8") or len(data) > 6_000_000:
+                    return self.send(400, {"error": "poza nu are formatul așteptat"})
+                (DATA / "photos").mkdir(exist_ok=True)
+                name = f"{re.sub(r'[^a-z0-9-]', '', key)}_{pi}_{sc}_{j}_{int(time.time())}.jpg"
+                (DATA / "photos" / name).write_bytes(data)
+            now = int(time.time())
+            with LOCK, db() as con:
+                con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted, graded) VALUES (?,?,?,?,?,?,NULL,0,?,NULL) "
+                            "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted",
+                            (key, pi, sc, j, name, self_, now))
+                log_event(con, "proof_submit", key, pi, sc, j, val=self_, parent=valid_session(self.token()))
+            lbl, q = part_label(key, pi, sc, j)
+            ntfy(NTFY_PARENT, "Demonstrație de validat", f"{mission_label(key)} · {lbl}" + ("" if name else " (fără poză)"),
+                 click=(APP_URL + "#parinte") if APP_URL else None, tags=["pencil"])
+            return self.send(200, {"ok": True, "photo": bool(name)})
+        if p == "/api/grade":
+            if not self.need_parent():
+                return
+            try:
+                key, pi, sc, j = str(b.get("key", "")), int(b.get("pi")), str(b.get("sc", "o")), int(b.get("j"))
+                grade = int(b.get("grade"))
+                if grade not in (0, 2, 3):
+                    raise ValueError
+                miss = bool(b.get("miss"))
+            except (ValueError, KeyError, TypeError):
+                return self.send(400, {"error": "notă invalidă"})
+            with LOCK, db() as con:
+                cur = con.execute("UPDATE proofs SET grade=?, miss=?, graded=? WHERE key=? AND pi=? AND sc=? AND j=?",
+                                  (grade, int(miss), int(time.time()), key, pi, sc, j))
+                if not cur.rowcount:
+                    return self.send(404, {"error": "demonstrația nu a fost trimisă"})
+                log_event(con, "proof_grade", key, pi, sc, j, val=grade, ok=int(miss), parent=True)
+                ctl_ok = con.execute("SELECT ok FROM checks WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc + "c", j)).fetchone()
+            stars = grade if grade else (1 if ctl_ok and ctl_ok[0] else 0)
+            lbl, q = part_label(key, pi, sc, j)
+            verdict = {3: "complet", 2: "jumătate", 0: "nu e încă bună"}[grade]
+            msg = f"{mission_label(key)} · {lbl}: {verdict} · {'★' * stars or 'fără stele'}"
+            if miss:
+                msg += "\nRezultatul e bun, dar pe foaie lipsesc pași. La concurs ai fi pierdut puncte, așa că data viitoare scrie fiecare pas."
+            ntfy(NTFY_CHILD, "Părintele a verificat demonstrația", msg, click=APP_URL or None, tags=["star"])
+            prog, _ = kv_get("progress", {"m": {}})
+            kv_set("progress", sanitize_progress(prog))
+            return self.send(200, {"ok": True})
         if p == "/api/reset-mission":
             if not self.need_parent():
                 return
             key = str(b.get("key", ""))
             with LOCK, db() as con:
                 con.execute("DELETE FROM checks WHERE key=?", (key,))
+                con.execute("DELETE FROM proofs WHERE key=?", (key,))
                 log_event(con, "reset_mission", key, parent=True)
             return self.send(200, {"ok": True})
         if p == "/api/robo":
@@ -574,7 +782,14 @@ class H(BaseHTTPRequestHandler):
             prog = b.get("progress")
             if not isinstance(prog, dict) or not isinstance(prog.get("m", {}), dict):
                 return self.send(400, {"error": "format greșit"})
-            return self.send(200, {"updatedAt": kv_set("progress", sanitize_progress({"m": prog.get("m", {})}))})
+            old, _ = kv_get("progress", {"m": {}})
+            new = sanitize_progress({"m": prog.get("m", {})})
+            upd = kv_set("progress", new)
+            try:
+                notify_done(old.get("m") or {}, new["m"])
+            except Exception as e:
+                print("notify:", e, flush=True)
+            return self.send(200, {"updatedAt": upd})
         if p == "/api/settings":
             if not self.need_parent():
                 return
@@ -596,6 +811,7 @@ class H(BaseHTTPRequestHandler):
             kv_set("progress", {"m": {}})
             with LOCK, db() as con:
                 con.execute("DELETE FROM checks")
+                con.execute("DELETE FROM proofs")
                 log_event(con, "reset_all", parent=True)
             return self.send(200, {"ok": True})
         return self.send(404, {"error": "nu există"})
@@ -617,9 +833,11 @@ def main():
         return
     load_robo()
     load_answers()
+    load_public()
     migrate_v2()
     threading.Thread(target=backup_loop, daemon=True).start()
-    print(f"Expediția Olimp pornește pe portul {PORT} · Robo: {'activ (' + ROBO_MODEL + ')' if API_KEY else 'dezactivat'}", flush=True)
+    print(f"Expediția Olimp pornește pe portul {PORT} · Robo: {'activ (' + ROBO_MODEL + ')' if API_KEY else 'dezactivat'}"
+          f" · ntfy: {'activ (' + NTFY_PARENT + ', ' + NTFY_CHILD + ')' if NTFY_URL and NTFY_TOKEN else 'dezactivat'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
 
 

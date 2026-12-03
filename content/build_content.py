@@ -3,6 +3,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); os.chd
 import data_a, data_b, data_c
 from meta import M, GRID_HINTS, BOSSES
 from twins import T as TW, TWMAP
+from controls import C as CTRL
 
 def esc(t): return t.replace('&','&amp;')
 def find_brace(s,i):
@@ -89,6 +90,15 @@ def split_sol(sol, us):
     missing=[u for u in want if u not in seg]
     if missing: raise SystemExit('soluția nu are punctele %s: %s'%(missing,sol[:80]))
     return {u:((pre+'\n') if pre else '')+seg[u] for u in want}
+def mk_parts(parts, us, src, nr, i):
+    """Părțile cu eticheta de punct; demonstrațiile primesc pasul de control (etapa 3)."""
+    out=[]; k=0
+    for p,u in zip(parts,us):
+        d=dict(part(p),u=u)
+        if p['t']=='proof':
+            d['c']=part(CTRL[(src,nr,i,k)]); k+=1
+        out.append(d)
+    return out
 def twin_map(key, ous, tus):
     oset=sorted(set(ous)); tset=sorted(set(tus))
     if key in TWMAP:
@@ -116,11 +126,11 @@ for f in allf:
         for i,(st,sol) in enumerate(zip(f['probleme'],f['solutii']),1):
             hints,parts=M[(f['nr'],i)]
             us=units(parts)
-            pr=dict(html=tex2html(st),hints=[tex2html(h) for h in hints],parts=[dict(part(p),u=u) for p,u in zip(parts,us)],sol=tex2html(sol,nl_br=True),
+            pr=dict(html=tex2html(st),hints=[tex2html(h) for h in hints],parts=mk_parts(parts,us,'O',f['nr'],i),sol=tex2html(sol,nl_br=True),
                     sols={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()})
             if (f['nr'],i) in TW:
                 ts,tp,tsol=TW[(f['nr'],i)]; tus=units(tp)
-                pr['tw']=dict(html=tex2html(ts),parts=[dict(part(p),u=u) for p,u in zip(tp,tus)],sol=tex2html(tsol,nl_br=True),
+                pr['tw']=dict(html=tex2html(ts),parts=mk_parts(tp,tus,'T',f['nr'],i),sol=tex2html(tsol,nl_br=True),
                               sols={u:tex2html(x,nl_br=True) for u,x in split_sol(tsol,tus).items()},map=twin_map((f['nr'],i),us,tus))
             d['probs'].append(pr)
     fise[f['nr']]=d
@@ -136,7 +146,7 @@ for b in BOSSES:
     bb=dict(id=b['id'],after=b['after'],nr=b['nr'],titlu=b['titlu'],sub=b['sub'],link=b['link'],probs=[])
     for i,(hints,parts) in enumerate(b['meta']):
         us=units(parts)
-        pr=dict(hints=[tex2html(h) for h in hints],parts=[dict(part(p),u=u) for p,u in zip(parts,us)])
+        pr=dict(hints=[tex2html(h) for h in hints],parts=mk_parts(parts,us,'B',b['id'],i+1))
         if b['probleme']:
             sol=NPSOL[i].replace(r'\n','\n'); pr['html']=tex2html(b['probleme'][i]); pr['sol']=tex2html(sol,nl_br=True)
             pr['sols']={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()}

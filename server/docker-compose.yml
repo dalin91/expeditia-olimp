@@ -13,6 +13,13 @@ services:
       ROBO_MODEL: ${ROBO_MODEL:-claude-sonnet-5-5}
       ROBO_MAX_PER_HOUR: ${ROBO_MAX_PER_HOUR:-30}
       BACKUP_KEEP_DAYS: "30"
+      # Notificări ntfy (etapa 3): demonstrații de validat, misiuni terminate (părinte), note primite (copil).
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOKEN: ${NTFY_TOKEN:-}
+      NTFY_TOPIC_PARENT: ${NTFY_TOPIC_PARENT:-olimp-parinte}
+      NTFY_TOPIC_CHILD: ${NTFY_TOPIC_CHILD:-olimp-robert}
+      APP_URL: ${APP_URL:-}
+      PHOTO_KEEP_DAYS: "60"
     volumes:
       - olimp-data:/data     # aici stau progresul, parola (criptată) și backup-urile zilnice
 

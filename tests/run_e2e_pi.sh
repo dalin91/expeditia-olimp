@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Rulează testele cap-coadă pe Pi (fără Playwright instalat): pentru fiecare test pornește o instanță de TEST nouă,
+# cu un folder de date gol (nou la fiecare rulare), pe portul 8099, și rulează testul într-un container Playwright.
+#   bash tests/run_e2e_pi.sh                 # toate
+#   bash tests/run_e2e_pi.sh test_etapa3_e2e.py
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TESTS="${*:-test_etapa3_e2e.py test_etapa2_e2e.py test_server_e2e.py}"
+fail=0
+for t in $TESTS; do
+  data="$(mktemp -d /tmp/olimp-test.XXXXXX)"
+  ( cd "$ROOT/server" && DATA_DIR="$data" PORT=8099 NTFY_URL=http://127.0.0.1:8097 NTFY_TOKEN=test APP_URL=http://x/ \
+      exec python3 server.py > "$data/server.log" 2>&1 ) &
+  srv=$!
+  for _ in 1 2 3 4 5 6 7 8 9 10; do curl -s -m1 http://127.0.0.1:8099/healthz >/dev/null && break; sleep 0.5; done
+  echo "== $t"
+  docker run --rm --network host -v "$ROOT:/w" -e OLIMP_URL=http://127.0.0.1:8099/ mcr.microsoft.com/playwright/python:v1.49.1-noble \
+    sh -c "pip install -q playwright==1.49.1 >/dev/null 2>&1; python /w/tests/$t" 2>&1 | grep -E 'REZULTAT|FAIL|errors:|Error' || true
+  kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null || true
+done

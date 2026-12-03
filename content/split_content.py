@@ -5,15 +5,25 @@ import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 c = json.load(open(os.path.join(HERE, 'content.full.json'), encoding='utf-8'))
 PUB_PART = ('t', 'q', 'u', 'o', 'k', 'p')          # 'p' = parametrii așezărilor (n, sume țintă), fac parte din enunț
-def pub_part(p): return {k: p[k] for k in PUB_PART if k in p and p[k] is not None}
-def priv_part(p): return {k: p[k] for k in ('t', 'u', 'v', 'alt', 'k', 'p') if k in p and p[k] is not None}
+def pub_part(p):
+    d = {k: p[k] for k in PUB_PART if k in p and p[k] is not None}
+    if p.get('c'): d['c'] = pub_part(p['c'])        # pasul de control: întrebarea, fără răspuns
+    return d
+def priv_part(p):
+    d = {k: p[k] for k in ('t', 'u', 'v', 'alt', 'k', 'p', 'o') if k in p and p[k] is not None}
+    if p.get('c'): d['c'] = priv_part(p['c'])
+    return d
+def full_part(p):   # geamăna: întrebare + răspuns (serverul taie răspunsurile când o trimite telefonului)
+    d = dict(pub_part(p), **priv_part(p))
+    if p.get('c'): d['c'] = dict(pub_part(p['c']), **priv_part(p['c']))
+    return d
 def pub_prob(pr):
     return dict(html=pr.get('html'), hints=pr['hints'], parts=[pub_part(p) for p in pr['parts']],
                 tw=bool(pr.get('tw')), sol=bool(pr.get('sols')))
 def priv_prob(pr):
     out = dict(parts=[priv_part(p) for p in pr['parts']], sols=pr.get('sols'))
     t = pr.get('tw')
-    if t: out['tw'] = dict(html=t['html'], parts=[dict(pub_part(p), **priv_part(p)) for p in t['parts']], sols=t['sols'], map=t['map'])
+    if t: out['tw'] = dict(html=t['html'], parts=[full_part(p) for p in t['parts']], sols=t['sols'], map=t['map'])
     return out
 pub = dict(planets=c['planets'], fise={}, bosses=[]); ans = {}
 for nr, f in c['fise'].items():
