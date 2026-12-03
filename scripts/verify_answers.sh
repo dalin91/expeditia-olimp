@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Verifică prin calcul toate răspunsurile din fișe, din joc și din problemele gemene.
+set -euo pipefail
+cd "$(dirname "$0")/../content"
+python3 verify_a.py | tail -1
+python3 verify_bc.py | tail -1
+python3 verify_tw.py | tail -1

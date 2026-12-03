@@ -1,0 +1,66 @@
+# Expediția Olimp — instalare pe serverul de acasă
+
+Jocul rulează într-un singur container Docker. Progresul lui Robert se salvează pe server (într-o bază SQLite din volumul `olimp-data`), deci îl vezi la fel de pe orice telefon, tabletă sau laptop din rețea ori din Tailscale.
+
+## 1. Pornește containerul
+
+Copiază folderul `olimp-server` pe unul dintre serverele Linux (de exemplu cu `scp -r olimp-server user@server:~/`), apoi:
+
+```bash
+cd ~/olimp-server
+docker compose up -d --build
+```
+
+Verificare: `docker compose ps` trebuie să arate containerul `expeditia-olimp` ca `healthy` după un minut.
+Dacă portul 8080 e ocupat, schimbă în `docker-compose.yml` linia `"8080:8080"` în, de exemplu, `"8090:8080"`.
+
+## 2. Prima pornire (o faci tu, nu copilul)
+
+Deschide de pe laptop `http://IP-SERVER:8080`. Apare ecranul „Pregătește expediția”: scrii numele copilului și alegi parola de părinte. Gata.
+
+## 3. Adresă sigură prin Tailscale (recomandat)
+
+Pe server rulează:
+
+```bash
+sudo tailscale serve --bg 8080
+```
+
+Jocul devine disponibil la `https://NUME-SERVER.NUME-TAILNET.ts.net` (comanda îți afișează adresa exactă). Este nevoie ca în consola Tailscale să fie activate MagicDNS și certificatele HTTPS.
+Cu HTTPS, aplicația de pe iPhone păstrează și o copie a jocului, ca să se deschidă chiar dacă serverul nu răspunde pentru moment. Merge și pe `http://IP-SERVER:8080`, dar fără copia aceasta.
+
+## 4. Pe iPhone-ul lui Robert
+
+1. Aplicația Tailscale instalată și conectată (dacă vrea să joace și în afara casei).
+2. Deschide adresa jocului în **Safari**.
+3. Butonul Partajează → **Adaugă pe ecranul principal** → apare iconița „Olimp”.
+4. De acum deschide jocul din iconiță, ca pe o aplicație.
+
+## 5. Zona părintelui
+
+Pe orice dispozitiv: butonul **Părinte** → parola. Vezi pentru fiecare misiune stelele aurii (fără ajutor) și argintii (cu ajutor), indiciile, soluțiile văzute, problemele gemene și timpul. Tot de acolo: deblochezi misiunile, schimbi numele sau parola, descarci o copie a progresului ori resetezi progresul.
+Pe telefonul copilului **nu** bifa „Ține-mă minte”: fără bifă, accesul de părinte se închide odată cu aplicația.
+
+## 6. Robo (opțional)
+
+Robo răspunde la întrebări fără să dea rezultatul. Are nevoie de o cheie API Anthropic (se plătește după folosire):
+
+```bash
+cp .env.example .env      # apoi scrie cheia după ANTHROPIC_API_KEY=
+docker compose up -d      # repornește cu cheia
+```
+
+Fără cheie, butonul lui Robo nu apare. Implicit, Robo poate răspunde de cel mult 30 de ori pe oră (`ROBO_MAX_PER_HOUR`).
+
+## 7. Întreținere
+
+| Ce vrei | Comanda |
+| --- | --- |
+| Ai uitat parola de părinte | `docker compose exec olimp python server.py reset-password` (progresul rămâne) |
+| Backup acum | `docker compose exec olimp python server.py backup` |
+| Copiezi backup-urile pe server | `docker compose cp olimp:/data/backups ./backups` |
+| Vezi jurnalul | `docker compose logs -f olimp` |
+| Actualizezi jocul | înlocuiești fișierele, apoi `docker compose up -d --build` (progresul rămâne în volum) |
+
+Serverul face automat câte un backup pe zi și păstrează ultimele 30 de zile.
+Nu șterge volumul `olimp-data` (de exemplu cu `docker compose down -v`): acolo sunt progresul și parola.

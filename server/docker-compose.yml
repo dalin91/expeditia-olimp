@@ -1,0 +1,20 @@
+services:
+  olimp:
+    build: .
+    image: expeditia-olimp:latest
+    container_name: expeditia-olimp
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # schimbă primul număr dacă portul 8080 e deja folosit pe server
+    environment:
+      TZ: Europe/Bucharest
+      # Robo (opțional): pune cheia în fișierul .env, lângă acest fișier. Fără cheie, Robo nu apare în joc.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ROBO_MODEL: ${ROBO_MODEL:-claude-sonnet-5-5}
+      ROBO_MAX_PER_HOUR: ${ROBO_MAX_PER_HOUR:-30}
+      BACKUP_KEEP_DAYS: "30"
+    volumes:
+      - olimp-data:/data     # aici stau progresul, parola (criptată) și backup-urile zilnice
+
+volumes:
+  olimp-data:

@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+content/content.latex.json
+tests/out/
+tools/tmp/
+server/.env
+server/data/
+worksheets/tmp/

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#120f33">
+<title>Expediția Olimp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* VOICE: o expediție spațială pentru un copil de 11 ani — caldă, curajoasă, fără zgomot.
+   IDEA: jurnalul de bord al unui explorator: harta stelară, misiuni, stații de control.
+   PICTURE: cerul cu planeta-țintă și racheta, apoi traseul vertical prin 14 planete.
+   COLOUR and TYPE: noapte indigo (dominant), violet-albastru (suport), coral (accent), mentă pentru reușită; Baloo 2 + Nunito.
+   LAYOUT: o coloană de telefon (max 680px), titlu mic, harta e imaginea; misiunile sunt carduri. */
+:root{color-scheme:dark;--bg:#120f33;--bg2:#1b1850;--card:#221f5c;--card2:#2b2870;--ink:#f3f1ff;--mute:#b9b4e6;--line:#3b3888;--acc:#ff6b4a;--acc2:#ffb199;--ok:#5ef0c3;--bad:#ff8a8a;--gold:#ffd166}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
+h1,h2,h3,.disp{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,7vw,44px)}h2{font-size:26px}h3{font-size:20px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 48px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--card2)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.pri{background:var(--acc);color:#1a0d08;font-weight:800}
+button.ghost{background:transparent;border:2px solid var(--line)}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{font:16px Nunito,sans-serif;color:var(--ink);background:#0f0d2b;border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+a{color:var(--acc2)}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:8px}
+.who{display:flex;align-items:center;gap:10px;flex:1}
+.who b{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-size:19px;display:block;line-height:1.1}
+.who small{color:var(--mute);font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:99px;padding:4px 10px;font-weight:800;font-size:14px;white-space:nowrap}
+.xpbar{height:6px;background:#0d0b26;border-radius:6px;overflow:hidden;margin-top:4px}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--gold))}
+.hero{position:relative;margin:14px 0 6px;border-radius:24px;overflow:hidden;background:radial-gradient(120% 90% at 80% 10%,#3b2f9a 0,#1b1850 55%,#120f33 100%);min-height:210px}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .txt{position:relative;padding:20px 20px 18px;max-width:62%}
+.hero p{margin:8px 0 0;color:var(--mute);font-size:15px}
+.next{margin-top:14px}
+/* hartă */
+.path{position:relative;margin-top:22px;padding-left:28px}
+.path:before{content:"";position:absolute;left:43px;top:10px;bottom:10px;border-left:3px dashed var(--line)}
+.planet{position:relative;margin:0 0 26px}
+.planet .ph{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.orb{width:34px;height:34px;border-radius:50%;flex:none;box-shadow:inset -6px -6px 0 rgba(0,0,0,.25),0 0 0 4px var(--bg);position:relative;z-index:1}
+.planet .ph b{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-size:21px;display:block;line-height:1.1}
+.planet .ph small{color:var(--mute);font-size:13px}
+.mis{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 10px 50px;width:calc(100% - 50px);background:var(--card);border:2px solid transparent;padding:12px 14px;border-radius:16px}
+.mis.cur{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,107,74,.18)}
+.mis.lock{opacity:.5}
+.mis .n{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-weight:800;font-size:22px;width:38px;height:38px;border-radius:12px;background:var(--card2);display:grid;place-items:center;flex:none}
+.mis .t{flex:1}.mis .t b{display:block;font-size:16px;line-height:1.25}.mis .t small{color:var(--mute);font-size:13px}
+.stars{color:var(--gold);letter-spacing:1px;font-size:14px;white-space:nowrap;text-align:right}.sg{color:var(--gold)}.ss{color:#c8d1e6}.se{color:var(--mute);opacity:.55}
+.tag{display:inline-block;font:700 12px/1.6 Nunito,sans-serif;background:#3b3888;color:#e6e3ff;border-radius:99px;padding:0 8px;letter-spacing:0;vertical-align:middle}
+.solo{display:inline-block;font:800 11px/1.7 Nunito,sans-serif;letter-spacing:.06em;color:#1a0d08;background:linear-gradient(90deg,var(--gold),#ffe9a8);border-radius:99px;padding:0 8px}.solo.big{font-size:15px;padding:4px 14px;margin-bottom:6px}
+.twin{margin-top:14px;border:2px solid #7ad3ff;background:#18234f;border-radius:16px;padding:12px}.twin h4{font:800 18px/1.2 "Baloo 2",Nunito,sans-serif;margin:0 0 4px;color:#9fe0ff}
+.station{margin:0 0 28px 0;background:linear-gradient(135deg,#3a1f5f,#5b2346);border-radius:20px;padding:16px;display:flex;gap:14px;align-items:center;width:100%;text-align:left;position:relative;z-index:1}
+.station.lock{filter:grayscale(.6);opacity:.6}
+.station .t b{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-size:20px;display:block}.station .t small{color:#f1d3e2;font-size:13px}
+/* misiune */
+.mhead{padding:16px 0 4px}
+.mhead small{color:var(--mute)}
+.tbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.timer{font-variant-numeric:tabular-nums;font-weight:800}
+.goal{flex:1;height:8px;background:#0d0b26;border-radius:8px;overflow:hidden;min-width:80px}.goal i{display:block;height:100%;background:var(--ok)}
+.card{background:var(--card);border-radius:20px;padding:16px;margin:14px 0}
+.card h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.stmt{margin:10px 0 6px}
+.stmt ol.ab{list-style:none;padding-left:0;counter-reset:ab;margin:8px 0}
+.stmt ol.ab li{counter-increment:ab;position:relative;padding-left:28px;margin:4px 0}
+.stmt ol.ab li:before{content:counter(ab,lower-alpha) ")";position:absolute;left:0;font-weight:800;color:var(--acc2)}
+.ovl{display:inline-block;font-family:"STIX Two Math","STIX Two Text","Cambria Math","Times New Roman",serif;font-size:1.1em;line-height:1.1;border-top:.09em solid currentColor;padding:.04em .04em 0;margin:0 .06em}.ovl i{font-style:italic}math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",math;font-size:1.1em}.md{overflow-x:auto;overflow-y:hidden;margin:8px 0;max-width:100%}.md math{font-size:1.15em}.sol,.stmt,.hint,.part .q{overflow-wrap:anywhere}
+.parts{display:grid;gap:10px;margin-top:12px}
+.part{background:var(--bg2);border-radius:14px;padding:10px 12px}
+.part .q{font-weight:700;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input{flex:1 1 160px}
+.fb{font-size:15px;margin-top:6px;min-height:0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.done .q:after{content:" ✓";color:var(--ok)}
+.choice button{min-width:56px;font-weight:800}
+.choice button.sel{background:var(--acc);color:#1a0d08}
+.hints{margin-top:12px;display:grid;gap:8px}
+.hint{background:#2f2a7c;border-left:4px solid var(--gold);border-radius:10px;padding:8px 12px;font-size:15.5px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sol{margin-top:12px;background:#15133e;border:2px dashed var(--line);border-radius:14px;padding:12px;font-size:15.5px}
+.self{display:grid;gap:6px;margin-top:8px}
+.self button{text-align:left}
+.robo{margin-top:10px;background:#14304a;border-radius:14px;padding:10px 12px}
+.robo .ans{white-space:pre-wrap;margin-top:8px;font-size:15.5px}
+.prev{margin-top:8px}
+.prev svg{width:100%;max-width:280px;height:auto;display:block}
+.prev table{border-collapse:collapse;margin-top:4px}.prev td{border:1px solid var(--line);width:40px;height:34px;text-align:center;font-weight:800}
+.prev .sum td{border:0;color:var(--mute);font-weight:600;font-size:13px}
+.grid-q{margin:8px 0 4px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{flex:1 1 110px;text-align:left}
+.opts button.sel{outline:3px solid var(--acc)}.opts button.r{background:#155e4b}.opts button.w{background:#6b2232}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(8,6,25,.72);display:grid;place-items:center;padding:20px}
+.modal .box{background:var(--bg2);border-radius:22px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal .box p{color:var(--mute)}
+.big-stars{font-size:clamp(22px,7.5vw,34px);letter-spacing:2px;text-align:center;margin:8px 0;line-height:1.2;overflow-wrap:anywhere}
+.mstars{display:block;text-align:left;margin-top:4px;font-size:15px}
+@media (prefers-reduced-motion:no-preference){.big-stars{animation:pop .6s ease-out}@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1)}}}
+table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.rep td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}table.rep td.r{text-align:right;white-space:nowrap}
+.note{color:var(--mute);font-size:14px}
+.back{background:transparent;padding:8px 6px;font-weight:800}
+.sync{font-size:12px;color:var(--mute)}
+@media(max-width:420px){.hero .txt{max-width:70%}.mis{margin-left:44px;width:calc(100% - 44px)}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="who" id="who">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e9e6ff"/><rect x="9" y="12" width="22" height="15" rx="7" fill="#2b2870"/><rect x="12" y="15" width="10" height="5" rx="2.5" fill="#8fd8ff" opacity=".8"/><circle cx="20" cy="20" r="18" fill="none" stroke="#ff6b4a" stroke-width="3"/></svg>
+    <div style="flex:1"><b id="whoName">Exploratorul</b><small id="whoRank">Cadet</small><div class="xpbar"><i id="xpFill" style="width:0"></i></div></div>
+  </div>
+  <span class="pill" title="Stele">★ <span id="starTot">0</span></span>
+  <button class="ghost" id="btnParent" aria-label="Zona părintelui" style="padding:8px 12px;font-size:14px;font-weight:800">Părinte</button>
+</div></header>
+<main class="wrap" id="app"><p class="note" style="padding-top:30px">Se încarcă harta stelară…</p></main>
+<div id="modalRoot"></div>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const escT=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=['#ff9f6e','#7ad3ff','#c79bff','#7cf0a8','#ffd166','#ff7ab6','#8fa8ff','#f7b267','#6ee7e0','#ff8f8f','#b8f36b','#9d8cff','#ffc2e2','#ffe08a'];
+const RANKS=[[0,'Cadet'],[150,'Pilot'],[400,'Navigator'],[800,'Căpitan'],[1300,'Comandor'],[2000,'Amiral']];
+const peek=new Set();
+let C=null, S=null, NODES=[], db=null, uid=null, sampleFn=null, parentMode=false, saveTimer=null, writing=false, dirty=false, tick=null, curKey=null;
+
+/* ---------- stare ---------- */
+const blank=()=>({v:1,name:'',pin:'',unlockAll:false,updatedAt:0,m:{}});
+function loadLocal(){try{const s=localStorage.getItem('expeditia-olimp');return s?JSON.parse(s):null}catch(e){return null}}
+function saveLocal(){try{localStorage.setItem('expeditia-olimp',JSON.stringify(S))}catch(e){}}
+function touch(){S.updatedAt=Date.now();saveLocal();dirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(flush,1500)}
+async function flush(){if(!db||!uid||writing||!dirty)return;writing=true;dirty=false;
+  try{await db.doc('data/users/'+uid+'/progres').set(JSON.parse(JSON.stringify(S)));setSync('Salvat în cont')}
+  catch(e){dirty=true;setSync('Salvat doar pe acest dispozitiv')}
+  writing=false;if(dirty){clearTimeout(saveTimer);saveTimer=setTimeout(flush,1500)}}
+function setSync(t){const el=$('#sync');if(el)el.textContent=t}
+function ms(key){return S.m[key]||(S.m[key]={p:{},done:false,t:0,stars:0})}
+function ps(m,i){return m.p[i]||(m.p[i]={h:0,ai:0,sol:false,parts:{}})}
+function pt(p,j){return p.parts[j]||(p.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
+
+/* ---------- noduri hartă ---------- */
+function buildNodes(){NODES=[];C.planets.forEach((pl,pi)=>{pl.fise.forEach(nr=>{NODES.push({key:'f'+nr,type:C.fise[nr].grid?'grid':'mis',nr,pl:pi});
+  C.bosses.filter(b=>b.after===nr).forEach(b=>NODES.push({key:'s-'+b.id,type:'boss',boss:b,pl:pi}))})})}
+const isDone=k=>!!(S.m[k]&&S.m[k].done);
+function unlocked(i){return S.unlockAll||i===0||isDone(NODES[i-1].key)}
+function nodeData(n){return n.type==='boss'?n.boss:C.fise[n.nr]}
+function partsOf(n){return n.type==='grid'?null:nodeData(n).probs}
+
+/* ---------- scor ---------- */
+const AUTO=t=>!['proof','self'].includes(t);
+function ensureTw(p){return p.tw||(p.tw={on:false,parts:{},gave:false,sol:false})}
+function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
+function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}
+function partStars(p,part,st){if(part.t==='self')return st.self?3:0;if(part.t==='proof')return st.self==null?0:st.self;if(!st.ok)return 0;return Math.max(1,3-p.h)}
+function partResolved(part,st){return part.t==='proof'||part.t==='self'?st.self!=null:(st.ok||st.gave)}
+function twinState(pr,p){if(!pr.tw||!p.tw||!p.tw.on)return 'none';const t=p.tw;if(t.gave)return 'lost';
+  if(!pr.tw.parts.every((part,j)=>partResolved(part,tpt(p,j))))return 'open';
+  return pr.tw.parts.every((part,j)=>{const st=tpt(p,j);return AUTO(part.t)?(st.ok&&!st.gave):st.self>=2})?'won':'lost'}
+function probStars(pr,p){const v=pr.parts.map((part,j)=>partStars(p,part,pt(p,j)));let s=Math.round(v.reduce((a,b)=>a+b,0)/v.length);if(twinState(pr,p)==='won')s=3;return s}
+function probResolved(pr,p){return pr.parts.every((part,j)=>partResolved(part,pt(p,j)))&&twinState(pr,p)!=='open'}
+function recompute(n){const m=ms(n.key),was=m.done;
+  if(n.type==='grid'){const g=m.g||{},st=g.sub?Math.round(g.correct*9/12):0,ai=!!(g.hint&&Object.keys(g.hint).length);
+    m.stars=st;m.gold=ai?0:st;m.silver=ai?st:0;m.done=!!g.sub;m.solo=m.done&&!ai;return !was&&m.done}
+  let gold=0,silver=0,all=true,aid=false;partsOf(n).forEach((pr,i)=>{const p=ps(m,i),s=probStars(pr,p);if(aided(p)){silver+=s;aid=true}else gold+=s;if(!probResolved(pr,p))all=false});
+  m.stars=gold+silver;m.gold=gold;m.silver=silver;m.done=all;m.solo=all&&!aid;return !was&&all}
+function totals(){let st=0,xp=0,solo=0;Object.values(S.m).forEach(m=>{st+=m.stars||0;xp+=(m.gold||0)*10+(m.silver||0)*5;if(m.solo)solo++;
+  Object.values(m.p||{}).forEach(p=>Object.values(p.parts||{}).forEach(x=>{if(x.ok&&!x.gave)xp+=5}))});return{st,xp,solo}}
+function rank(xp){let r=RANKS[0],nx=null;for(let i=0;i<RANKS.length;i++){if(xp>=RANKS[i][0]){r=RANKS[i];nx=RANKS[i+1]||null}}return{name:r[1],from:r[0],to:nx?nx[0]:r[0]+1,next:nx}}
+function renderTop(){const {st,xp,solo}=totals(),r=rank(xp);$('#whoName').textContent=S.name||'Exploratorul';
+  $('#whoRank').textContent=r.name+' · '+xp+' XP'+(solo?' · '+solo+' Solo':'');$('#who').title=r.next?'Următorul grad: '+r.next[1]+' la '+r.next[0]+' XP':'Grad maxim';
+  $('#xpFill').style.width=Math.min(100,(xp-r.from)/(r.to-r.from)*100)+'%';$('#starTot').textContent=st}
+const starStr=(n,max)=>'★'.repeat(n)+'☆'.repeat(Math.max(0,max-n));
+const starsHTML=(g,sv,max)=>`<span class="sg">${'★'.repeat(g)}</span><span class="ss">${'★'.repeat(sv)}</span><span class="se">${'☆'.repeat(Math.max(0,max-g-sv))}</span>`;
+function openTwins(key){const n=NODES.find(x=>x.key===key),m=S.m[key];if(!n||!m||n.type==='grid')return 0;return partsOf(n).filter((pr,i)=>m.p[i]&&twinState(pr,m.p[i])==='open').length}
+
+/* ---------- matematică ---------- */
+function math(root){}
+
+/* ---------- harta ---------- */
+function heroSVG(){return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ ${Array.from({length:40},(_,i)=>`<circle cx="${(i*97)%400}" cy="${(i*53)%220}" r="${i%5?0.9:1.7}" fill="#fff" opacity="${.3+(i%4)*.15}"/>`).join('')}
+ <circle cx="330" cy="70" r="70" fill="#ff9f6e"/><circle cx="330" cy="70" r="70" fill="url(#sh)"/>
+ <ellipse cx="330" cy="76" rx="110" ry="16" fill="none" stroke="#ffd166" stroke-width="5" opacity=".75" transform="rotate(-14 330 76)"/>
+ <path d="M300 48a30 10 0 0 1 50 0" stroke="#e0713f" stroke-width="7" fill="none" opacity=".6"/>
+ <g transform="translate(265 165) rotate(-38)"><path d="M0-34c10 10 13 26 10 44H-10c-3-18 0-34 10-44z" fill="#f3f1ff"/><circle cy="-8" r="5" fill="#7ad3ff"/>
+ <path d="M-10 6l-9 12h9zM10 6l9 12h-9z" fill="#ff6b4a"/><path d="M-6 12q6 22 12 0" fill="#ffd166"/></g>
+ <defs><radialGradient id="sh" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120f33" stop-opacity=".55"/></radialGradient></defs></svg>`}
+function renderMap(){curKey=null;stopTick();const curI=NODES.findIndex((n,i)=>unlocked(i)&&!isDone(n.key));
+  let h=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>${C.planets.length} planete, 26 de misiuni și 3 stații de control până la olimpiadă.</p></div></section>`;
+  if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
+  else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
+  h+=`<p class="sync" id="sync"></p><div class="path">`;
+  let lastPl=-1;
+  NODES.forEach((n,i)=>{const pl=C.planets[n.pl];if(n.pl!==lastPl){if(lastPl>=0)h+='</div>';lastPl=n.pl;
+      h+=`<div class="planet"><div class="ph"><span class="orb" style="background:${COLORS[n.pl%COLORS.length]}"></span><span><b>Planeta ${escT(pl.name)}</b><small>Săptămâna ${pl.w} · ${escT(pl.sub)}</small></span></div>`}
+    const m=S.m[n.key],ok=unlocked(i),st=m?m.stars||0:0;
+    if(n.type==='boss'){h+=`<button class="station ${ok?'':'lock'}" data-go="${n.key}" ${ok?'':'aria-disabled="true"'}>
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><rect x="4" y="18" width="38" height="12" rx="4" fill="#ffd166"/><rect x="15" y="8" width="16" height="30" rx="6" fill="#f3f1ff"/><circle cx="23" cy="20" r="4" fill="#ff6b4a"/><rect x="0" y="21" width="6" height="6" fill="#7ad3ff"/><rect x="40" y="21" width="6" height="6" fill="#7ad3ff"/></svg>
+      <span class="t"><b>${escT(n.boss.titlu)}</b><small>${escT(n.boss.sub)}</small><br><span class="stars">${m&&m.done?starsHTML(m.gold||0,m.silver||0,12)+(m.solo?' <span class="solo">SOLO</span>':''):ok?'Deschisă':'Se deschide după misiunile de dinainte'}</span></span></button>`}
+    else{const f=C.fise[n.nr];h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}">
+      <span class="n">${n.nr}</span><span class="t"><b>${escT(f.tema)}</b><small>${n.type==='grid'?'Grilă · 12 întrebări':'3 probe'} · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${openTwins(n.key)?' · <span class="tag">geamănă de rezolvat</span>':''}${m&&m.done&&m.silver?' · <span class="tag">cu ajutor</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,9)}${m.solo?' <span class="solo">SOLO</span>':''}</span>`:''}</span></button>`}});
+  h+='</div></div>';$('#app').innerHTML=h;renderTop();setSync(db?'Progresul se salvează în contul tău':'Progresul se salvează pe acest dispozitiv');
+  $$('[data-go]').forEach(b=>b.onclick=()=>{const i=NODES.findIndex(n=>n.key===b.dataset.go);if(!unlocked(i)&&!parentMode){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go});
+  const cur=$('.mis.cur');if(cur&&window.scrollY<10)setTimeout(()=>{},0)}
+
+/* ---------- cronometru ---------- */
+function stopTick(){if(tick){clearInterval(tick);tick=null;touch()}}
+function startTick(key,limit){stopTick();const m=ms(key);let last=Date.now();
+  tick=setInterval(()=>{if(document.hidden){last=Date.now();return}const now=Date.now();m.t=(m.t||0)+(now-last)/1000;last=now;
+    const el=$('#tm');if(el){el.textContent=fmt(m.t);$('#goal').style.width=Math.min(100,m.t/limit*100)+'%'}
+    },1000)}
+const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(x).padStart(2,'0')};
+
+/* ---------- misiune ---------- */
+function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(unlocked(i)||parentMode)){location.hash='harta';return}
+  curKey=key;const n=NODES[i],m=ms(key),d=nodeData(n),boss=n.type==='boss',limit=boss?10800:3600;
+  let h=`<div class="mhead"><button class="back" data-back>← Harta</button>
+   <small>${boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
+   <h2>${escT(boss?d.titlu:d.tema)}</h2>${boss?`<p class="note">${escT(d.sub)}</p>`:''}</div>
+   <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
+  if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
+     ${d.link?`<p><a href="${d.link}" target="_blank" rel="noopener">Deschide subiectul oficial (PDF)</a></p>`:''}</div>`}
+  else if(n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. Probleme în plus: ${escT(d.sursa)}.</p>`;
+  if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
+  h+=`<p class="sync" id="sync"></p>`;$('#app').innerHTML=h;math($('#app'));bindMission(n);if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
+
+function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aided(p),pk=n.key+':'+pi,showSol=p.sol||peek.has(pk);
+  let h=`<section class="card" id="pr${pi}"><h3><span>${boss?'Problema':'Proba'} ${pi+1}${ad?' <span class="tag">cu ajutor</span>':''}</span><span class="stars">${starsHTML(ad?0:stars,ad?stars:0,3)}</span></h3>`;
+  if(pr.html)h+=`<div class="stmt">${pr.html}</div>`;else h+=`<p class="note">Enunțul este în subiectul oficial (problema ${pi+1}).</p>`;
+  h+=`<div class="parts">${pr.parts.map((part,j)=>partHTML(pi,'o',part,j,pt(p,j),showSol)).join('')}</div>`;
+  h+=`<div class="hints">${pr.hints.slice(0,p.h).map((x,k)=>`<div class="hint"><b>Indiciul ${k+1}.</b> ${x}</div>`).join('')}</div>`;
+  const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
+  h+=`<div class="tools"><button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`;
+  if(sampleFn)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
+  h+=`<button class="ghost" data-sol="${pi}">${showSol?'Ascunde soluția':'Soluția'}</button></div><div class="robo-wrap" id="robo${pi}"></div>`;
+  if(showSol)h+=`<div class="sol">${pr.sol?pr.sol:`Verifică-te cu baremul oficial: <a href="${nodeData(n).link}" target="_blank" rel="noopener">subiect și barem</a>.`}</div>`;
+  if(pr.tw&&p.tw&&p.tw.on)h+=twinHTML(pr,pi,p);
+  return h+`</section>`}
+function twinHTML(pr,pi,p){const t=p.tw,ts=twinState(pr,p);
+  let h=`<div class="twin"><h4>Problemă geamănă</h4><p class="note">${ts==='won'?'Ai rezolvat-o singur, așa că ai recuperat stelele probei. Ele rămân argintii, pentru că ai folosit ajutor.':ts==='lost'?'Problema geamănă nu a ieșit, așa că stelele probei nu se mai recuperează. Notează ideea în caietul de greșeli.':'Aceeași idee, alte numere, fără indicii. Rezolv-o singur ca să recuperezi stelele probei. Misiunea se încheie abia după ce o termini.'}</p>
+   <div class="stmt">${pr.tw.html}</div><div class="parts">${pr.tw.parts.map((part,j)=>partHTML(pi,'t',part,j,tpt(p,j),t.sol)).join('')}</div>`;
+  if(ts==='open')h+=`<div class="tools"><button class="ghost" data-tgive="${pi}">Renunț la geamănă (fără stele)</button></div>`;
+  if(t.sol||ts!=='open')h+=`<div class="sol">${pr.tw.sol}</div>`;
+  return h+`</div>`}
+function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${pi}:${sc}:${j}`;
+  let h=`<div class="part ${st.ok||(st.self!=null&&st.self>0)?'done':''}" id="${id}"><div class="q">${part.q}</div>`;
+  const dis=(st.ok||st.gave)?'disabled':'';
+  if(['num','set','str','pairs'].includes(part.t)){const ph=part.t==='num'?'număr':part.t==='str'?'cifre':part.t==='pairs'?'ex: (2,5), (7,2)':'numere separate prin virgulă';
+    h+=`<div class="row"><input id="in_${id}" inputmode="${part.t==='pairs'?'text':part.t==='num'?'numeric':'decimal'}" autocomplete="off" placeholder="${ph}" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`}
+  else if(['yn','cmp','mc'].includes(part.t)){const opts=part.t==='yn'?['da','nu']:part.t==='cmp'?['<','=','>']:part.o;
+    h+=`<div class="row choice">${opts.map(o=>`<button data-pick="${key}" data-v="${escT(o)}" class="${st.val===o?'sel':''}" ${dis}>${part.t==='yn'?(o==='da'?'Da':'Nu'):escT(o)}</button>`).join('')}</div>`}
+  else if(part.t==='arr'){h+=`<div class="row"><input id="in_${id}" inputmode="decimal" autocomplete="off" placeholder="numere separate prin virgulă" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div><div class="prev" id="pv_${id}"></div>`}
+  else if(part.t==='proof'){if(st.self==null)h+=`<p class="note" style="margin:4px 0">Scrie demonstrația pe foaie. Când ai terminat, compar-o cu soluția și spune cât de bine a ieșit.</p>
+      ${solShown?selfBtns(key):`<button ${sc==='t'?'data-tsol':'data-sol'}="${pi}">Am terminat — arată soluția</button>`}`;
+    else h+=`<div class="fb ok">${['Nu am știut','Am avut ideea','Aproape complet','Complet și corect'][st.self]} · ${starStr(st.self,3)}</div>`}
+  else if(part.t==='self'){h+=st.self?`<div class="fb ok">Gata · ★★★</div>`:`<button data-selfdone="${key}">Am rezolvat</button>`}
+  if(AUTO(part.t)){if(st.ok)h+=`<div class="fb ok">Corect! ${st.tries>1?'(din '+st.tries+' încercări)':''}</div>`;else if(st.gave)h+=`<div class="fb no">Răspunsul corect: ${escT(answerText(part))}</div>`;else h+=`<div class="fb" id="fb_${id}"></div>`}
+  return h+`</div>`}
+const selfBtns=key=>`<div class="self">${[[3,'Complet și corect'],[2,'Aproape — mi-a lipsit ceva'],[1,'Am avut ideea, dar nu am terminat'],[0,'Nu am știut']].map(([v,t])=>`<button data-self="${key}:${v}">${starStr(v,3)} ${t}</button>`).join('')}</div>`;
+function answerText(part){if(part.t==='set')return part.v.join(', ');if(part.t==='pairs')return part.v.map(x=>'('+x.join(', ')+')').join(', ');if(part.t==='str')return part.v[0];if(part.t==='arr')return 'vezi soluția';return String(part.v)}
+
+/* ---------- verificare ---------- */
+const nums=s=>(String(s).match(/\d+/g)||[]).map(Number);
+function check(part,raw){
+  if(part.t==='num'){const v=nums(String(raw).replace(/[ .]/g,''));if(v.length!==1)return[false,'Scrie un singur număr.'];return v[0]===part.v?[true]:[false,'Nu încă. Mai verifică o dată calculul.']}
+  if(part.t==='str'){const v=String(raw).replace(/\s/g,'');return part.v.includes(v)?[true]:[false,'Nu încă.']}
+  if(part.t==='set'){const v=[...new Set(nums(raw))].sort((a,b)=>a-b);if(!v.length)return[false,'Scrie numerele, separate prin virgulă.'];
+    const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);if(same(v,part.v)||(part.alt&&same(v,part.alt)))return[true];
+    const bad=v.filter(x=>!part.v.includes(x)&&!(part.alt||[]).includes(x));if(bad.length)return[false,`${bad.length===1?'Un număr nu verifică':'Câteva numere nu verifică'} condițiile.`];
+    return[false,`Ai găsit ${v.length} din ${part.v.length}. Mai sunt — caută toate cazurile.`]}
+  if(part.t==='pairs'){const v=nums(raw);if(v.length%2)return[false,'Scrie perechile complet, ex: (2,5)'];const pr=[];for(let i=0;i<v.length;i+=2)pr.push(v[i]+','+v[i+1]);
+    const want=part.v.map(x=>x.join(','));const u=[...new Set(pr)];if(u.length===want.length&&u.every(x=>want.includes(x)))return[true];
+    return[false,u.some(x=>!want.includes(x))?'O pereche nu verifică.':'Mai sunt perechi.']}
+  if(['yn','cmp','mc'].includes(part.t))return raw===part.v?[true]:[false,'Nu e varianta corectă. Gândește-te din nou.'];
+  if(part.t==='arr')return checkArr(part,nums(raw));return[false,'']}
+function isPerm(a,n){if(a.length!==n)return false;const s=new Set(a);for(let i=1;i<=n;i++)if(!s.has(i))return false;return true}
+function checkArr(part,a){const P=part.p||{};
+  if(part.k==='sum2sq'){if(a.length!==2)return[false,'Scrie două numere.'];const s=a[0]*a[0]+a[1]*a[1];return s===P.n?[true]:[false,`${a[0]}² + ${a[1]}² = ${s}, nu ${P.n}.`]}
+  if(part.k==='circle'){if(!isPerm(a,P.n))return[false,`Folosește fiecare număr de la 1 la ${P.n} exact o dată.`];
+    for(let i=0;i<P.n;i++){const t=[a[i],a[(i+1)%P.n],a[(i+2)%P.n]];const s=t[0]+t[1]+t[2];if(s>P.k)return[false,`Vecinii ${t.join(', ')} au suma ${s} > ${P.k}.`]}return[true]}
+  if(part.k==='rows3'){if(!isPerm(a,9))return[false,'Folosește numerele 1–9 exact o dată.'];const r=[0,1,2].map(i=>a[3*i]+a[3*i+1]+a[3*i+2]).sort((x,y)=>x-y);
+    return r[1]===r[0]+1&&r[2]===r[1]+1?[true]:[false,`Sumele pe linii sunt ${r.join(', ')} — nu sunt consecutive.`]}
+  if(part.k==='rowsT'){if(!isPerm(a,9))return[false,'Folosește numerele 1–9 exact o dată.'];const r=[0,1,2].map(i=>a[3*i]+a[3*i+1]+a[3*i+2]).sort((x,y)=>x-y),t=[...P.t].sort((x,y)=>x-y);
+    return r.every((x,i)=>x===t[i])?[true]:[false,`Sumele pe linii sunt ${r.join(', ')}.`]}
+  if(part.k==='cols'){const R=P.r,Cc=P.c;if(!isPerm(a,R*Cc))return[false,`Folosește numerele 1–${R*Cc} exact o dată.`];
+    const cs=Array.from({length:Cc},(_,j)=>{let s=0;for(let i=0;i<R;i++)s+=a[i*Cc+j];return s});const so=[...cs].sort((x,y)=>x-y);
+    if(P.mode==='equal')return cs.every(x=>x===cs[0])?[true]:[false,`Sumele pe coloane: ${cs.join(', ')}.`];
+    return so.every((x,i)=>i===0||x===so[i-1]+1)?[true]:[false,`Sumele pe coloane: ${cs.join(', ')} — nu sunt consecutive.`]}
+  return[false,'']}
+function preview(part,a,el){const P=part.p||{};if(!el)return;
+  if(part.k==='circle'){const n=P.n,R=95;el.innerHTML=`<svg viewBox="0 0 240 240">${'<circle cx="120" cy="120" r="'+R+'" fill="none" stroke="#3b3888" stroke-width="3"/>'}${Array.from({length:n},(_,i)=>{const an=-Math.PI/2+i*2*Math.PI/n,x=120+R*Math.cos(an),y=120+R*Math.sin(an);
+    return `<circle cx="${x}" cy="${y}" r="17" fill="${a[i]?'#2b2870':'#15133e'}" stroke="#ff6b4a" stroke-width="2"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="17" font-weight="800" fill="#f3f1ff">${a[i]??''}</text>`}).join('')}</svg>`}
+  else if(['rows3','rowsT','cols'].includes(part.k)){const R=part.k!=='cols'?3:P.r,Cc=part.k!=='cols'?3:P.c;let t='<table>';
+    for(let i=0;i<R;i++){t+='<tr>';let s=0;for(let j=0;j<Cc;j++){const v=a[i*Cc+j];s+=v||0;t+=`<td>${v??''}</td>`}t+=part.k!=='cols'?`<td style="border:0;color:#b9b4e6">= ${s}</td>`:'';t+='</tr>'}
+    if(part.k==='cols'){t+='<tr class="sum">';for(let j=0;j<Cc;j++){let s=0;for(let i=0;i<R;i++)s+=a[i*Cc+j]||0;t+=`<td>${s}</td>`}t+='</tr>'}el.innerHTML=t+'</table>'}}
+
+function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
+  $('[data-back]').onclick=()=>location.hash='harta';
+  if(n.type==='grid'){bindGrid(n,m);return}
+  const get=key=>{const[a,sc,b]=key.split(':'),pi=+a,j=+b,p=ps(m,pi),pr=probs[pi];return sc==='t'?{pi,sc,j,p,pr,part:pr.tw.parts[j],st:tpt(p,j)}:{pi,sc,j,p,pr,part:pr.parts[j],st:pt(p,j)}};
+  const fbId=g=>'#fb_p'+g.pi+g.sc+'_'+g.j;
+  $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);g.st.val=inp.value;g.st.tries++;const[ok,msg]=check(g.part,inp.value);
+    if(ok){g.st.ok=true;afterChange(n,rr)}else{const f=$(fbId(g));f.className='fb no';f.textContent=msg;touch();if(g.sc==='o'&&g.st.tries===3&&g.p.h<3)toast('Ai încercat de 3 ori. Recitește enunțul și verifică fiecare pas înainte să ceri un indiciu.')}});
+  $$('input[id^=in_]').forEach(inp=>{inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.parentElement.querySelector('[data-chk]')?.click()}};
+    const mm=inp.id.match(/^in_p(\d+)([ot])_(\d+)$/);if(!mm)return;const g=get(mm[1]+':'+mm[2]+':'+mm[3]);if(g.part.t==='arr'){const pv=$('#pv_p'+mm[1]+mm[2]+'_'+mm[3]);const up=()=>preview(g.part,nums(inp.value),pv);inp.oninput=up;up()}});
+  $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick);g.st.val=b.dataset.v;g.st.tries++;const[ok,msg]=check(g.part,b.dataset.v);
+    if(ok){g.st.ok=true;afterChange(n,rr)}else{$$('[data-pick="'+b.dataset.pick+'"]').forEach(x=>x.classList.toggle('sel',x===b));const f=$(fbId(g));f.className='fb no';f.textContent=msg;touch()}});
+  $$('[data-hint]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.hint,p=ps(m,pi),pr=probs[pi];if(p.h>=3)return;
+    const go=()=>{p.h++;if(p.h===3&&pr.tw&&!parentMode)ensureTw(p).on=true;afterChange(n,rr)};
+    if(parentMode){go();return}
+    if(p.h===0)confirmBox('Folosești un indiciu?','Indiciul costă o stea, iar stelele acestei probe devin argintii. Ai încercat cel puțin 10 minute?','Da, vreau indiciul',go);
+    else if(p.h===2&&pr.tw)confirmBox('Ultimul indiciu?','Dacă îl deschizi, primești o problemă geamănă pe care trebuie s-o rezolvi singur ca să recuperezi stelele.','Deschide indiciul',go);
+    else go()});
+  $$('[data-sol]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.sol,p=ps(m,pi),pr=probs[pi],pk=n.key+':'+pi;if(parentMode){peek.has(pk)?peek.delete(pk):peek.add(pk);rr();return}
+    if(p.sol){p.sol=false;touch();rr();return}
+    const open=pr.parts.some((part,j)=>AUTO(part.t)&&!pt(p,j).ok&&!pt(p,j).gave);
+    const go=()=>{p.sol=true;if(open){p.solAid=true;if(pr.tw)ensureTw(p).on=true}pr.parts.forEach((part,j)=>{const st=pt(p,j);if(AUTO(part.t)&&!st.ok)st.gave=true});afterChange(n,rr)};
+    if(open)confirmBox('Vezi soluția înainte să termini?',`Părțile nerezolvate nu mai primesc stele, stelele probei devin argintii${pr.tw?' și primești o problemă geamănă de rezolvat singur':''}.`,'Vreau soluția',go);else go()});
+  $$('[data-tsol]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.tsol,p=ps(m,pi),pr=probs[pi],t=ensureTw(p);
+    const open=pr.tw.parts.some((part,j)=>AUTO(part.t)&&!tpt(p,j).ok&&!tpt(p,j).gave);
+    const go=()=>{t.sol=true;pr.tw.parts.forEach((part,j)=>{const st=tpt(p,j);if(AUTO(part.t)&&!st.ok)st.gave=true});afterChange(n,rr)};
+    if(open)confirmBox('Termină întâi răspunsurile','Dacă vezi acum soluția gemenei, părțile ei nerezolvate se pierd și stelele nu se mai recuperează.','Arată oricum',go);else go()});
+  $$('[data-tgive]').forEach(b=>b.onclick=()=>{const p=ps(m,+b.dataset.tgive);confirmBox('Renunți la geamănă?','Stelele probei nu se mai recuperează.','Renunț',()=>{ensureTw(p).gave=true;afterChange(n,rr)})});
+  $$('[data-self]').forEach(b=>b.onclick=()=>{const k=b.dataset.self.split(':'),g=get(k.slice(0,3).join(':'));g.st.self=+k[3];afterChange(n,rr)});
+  $$('[data-selfdone]').forEach(b=>b.onclick=()=>{get(b.dataset.selfdone).st.self=3;afterChange(n,rr)});
+  $$('[data-robo]').forEach(b=>b.onclick=()=>roboUI(n,+b.dataset.robo))}
+function afterChange(n,rr){const fin=recompute(n);touch();rr();if(fin)celebrate(n)}
+
+/* ---------- grilă ---------- */
+function gridHTML(n,m){const d=C.fise[n.nr],g=m.g||(m.g={ans:{},hint:{},sub:false,correct:0});
+  let h=`<p class="note">Alege câte un răspuns la fiecare întrebare, apoi apasă „Predă grila”. Lucrează pe ciornă. Indiciile se pot cere înainte de predare.</p>`;
+  d.grid.forEach((q,i)=>{const a=g.ans[i];h+=`<section class="card"><h3><span>Întrebarea ${i+1}</span>${g.sub?`<span class="stars">${a===q.a?'✓':'✗'}</span>`:''}</h3><div class="grid-q stmt">${q.q}</div><div class="opts">`+
+    q.o.map((o,k)=>`<button data-g="${i}:${k}" class="${a===k?'sel':''} ${g.sub?(k===q.a?'r':a===k?'w':''):''}" ${g.sub?'disabled':''}><b>${'ABCDE'[k]})</b> ${o}</button>`).join('')+`</div>`+
+    (g.sub?`<div class="sol">${q.why}</div>`:(g.hint[i]?`<div class="hint" style="margin-top:8px">${q.hint}</div>`:`<div class="tools"><button data-gh="${i}">Indiciu · stelele devin argintii</button></div>`))+`</section>`});
+  h+=g.sub?`<div class="card"><h3>Rezultat: ${g.correct} din 12</h3><p class="note">${g.correct>=10?'Excelent!':g.correct>=7?'Bine! Uită-te la explicațiile greșelilor.':'Recitește explicațiile și refă întrebările greșite.'}</p>${parentMode?'<button data-gr>Resetează grila</button>':''}</div>`
+    :`<button class="pri" style="width:100%" data-gsub>Predă grila</button>`;return h}
+function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
+  $$('[data-g]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.g.split(':').map(Number);g.ans[i]=k;touch();$$('[data-g^="'+i+':"]').forEach(x=>x.classList.toggle('sel',x===b))});
+  $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
+  const sb=$('[data-gsub]');if(sb)sb.onclick=()=>{const miss=d.grid.length-Object.keys(g.ans).length;const go=()=>{g.sub=true;g.correct=d.grid.filter((q,i)=>g.ans[i]===q.a).length;recompute(n);touch();rr();celebrate(n)};
+    if(miss)confirmBox('Predai grila?',`Mai ai ${miss} întrebări fără răspuns.`,'Predau',go);else go()};
+  const r=$('[data-gr]');if(r)r.onclick=()=>{m.g={ans:{},hint:{},sub:false,correct:0};recompute(n);touch();rr()}}
+
+/* ---------- Robo (Claude) ---------- */
+function plain(html){const d=document.createElement('div');d.innerHTML=html||'';return d.textContent.replace(/\s+/g,' ').trim()}
+function roboUI(n,pi){const box=$('#robo'+pi);if(box.innerHTML){box.innerHTML='';return}
+  box.innerHTML=`<div class="robo"><b>Robo, copilotul tău</b><p class="note" style="margin:4px 0 8px">Spune-i unde te-ai blocat. Robo nu îți dă răspunsul, te ajută să-l găsești. Dacă îl întrebi, stelele probei devin argintii.</p>
+   <textarea rows="2" id="rq${pi}" placeholder="Ex: nu știu cum să încep la punctul b)"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="rs${pi}">Trimite</button></div><div class="ans" id="ra${pi}" aria-live="polite"></div></div>`;
+  $('#rs'+pi).onclick=async()=>{const q=$('#rq'+pi).value.trim();if(!q)return;const out=$('#ra'+pi),btn=$('#rs'+pi);btn.disabled=true;out.textContent='Robo se gândește…';
+    const d=nodeData(n),pr=d.probs[pi],p=ps(ms(n.key),pi);p.ai=(p.ai||0)+1;touch();
+    const prompt=`Ești Robo, copilotul prietenos al unui elev de clasa a V-a (11 ani) care se pregătește pentru olimpiada de matematică din România. Răspunzi DOAR în limba română, cald și încurajator.
+REGULI: nu da niciodată rezultatul final și nici rezolvarea completă; dă cel mult un pas mic sau pune o întrebare care îl ghidează; maximum 4 propoziții scurte; scrie formulele simplu (2^10, 3·4), fără LaTeX și fără markdown. Dacă întrebarea nu e despre problemă, readu-l politicos la problemă.
+PROBLEMA: ${pr.html?plain(pr.html):'(enunțul este în subiectul oficial; problema '+(pi+1)+')'}
+CERINȚE: ${pr.parts.map(x=>plain(x.q)).join(' | ')}
+INDICII DEJA PRIMITE: ${pr.hints.slice(0,p.h).map(plain).join(' | ')||'niciunul'}
+INDICII PENTRU TINE (ca să știi direcția, nu le dezvălui pe toate deodată): ${pr.hints.map(plain).join(' | ')}
+${pr.sol?'SOLUȚIA (doar pentru tine, NU o dezvălui): '+plain(pr.sol):''}
+ÎNTREBAREA ELEVULUI: ${q}`;
+    try{const r=await sampleFn(prompt,{modelTier:'default',cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text}
+    catch(e){out.textContent=e&&e.code==='rate_limited'?'Robo are nevoie de o pauză. Încearcă peste un minut.':'Robo nu poate răspunde acum. Folosește indiciile.';if(e&&e.code==='not_granted'){sampleFn=null}}
+    btn.disabled=false}}
+
+/* ---------- dialoguri ---------- */
+function modal(html){const r=$('#modalRoot');r.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="box">${html}</div></div>`;return r.firstElementChild}
+function closeModal(){$('#modalRoot').innerHTML=''}
+function confirmBox(t,txt,ok,fn){const m=modal(`<h3>${escT(t)}</h3><p>${escT(txt)}</p><div class="row"><button class="pri" id="cOk">${escT(ok)}</button><button class="ghost" id="cNo">Înapoi</button></div>`);
+  $('#cOk',m).onclick=()=>{closeModal();fn()};$('#cNo',m).onclick=closeModal}
+function toast(t){const m=modal(`<p style="color:var(--ink);margin:0 0 12px">${escT(t)}</p><button class="pri" id="tOk">Bine</button>`);$('#tOk',m).onclick=closeModal}
+function celebrate(n){const m=S.m[n.key],boss=n.type==='boss',mx=boss?12:9;
+  const md=modal(`<h2 style="text-align:center">${boss?'Stație cucerită!':'Misiune îndeplinită!'}</h2><div class="big-stars">${starsHTML(m.gold||0,m.silver||0,mx)}</div>
+   ${m.solo?`<p style="text-align:center"><span class="solo big">MEDALIA SOLO</span><br>Ai făcut totul singur, ${escT(S.name||'explorator')}!</p>`:`<p style="text-align:center">${m.silver?'Stelele argintii sunt cele obținute cu ajutor. Data viitoare încearcă mai mult singur, pentru medalia SOLO.':'Bravo!'}</p>`}
+   <button class="pri" style="width:100%" id="cel">Înapoi pe hartă</button>`);
+  $('#cel',md).onclick=()=>{closeModal();location.hash='harta'}}
+function askName(){const m=modal(`<h2>Bun venit la bord!</h2><p>Cum se numește exploratorul care pleacă spre olimpiadă?</p><input id="nm" maxlength="24" placeholder="Numele tău"><div class="row" style="margin-top:12px"><button class="pri" id="nmOk">Pornim</button></div>`);
+  const go=()=>{const v=$('#nm',m).value.trim();if(!v)return;S.name=v;touch();closeModal();renderTop();route()};$('#nmOk',m).onclick=go;$('#nm',m).onkeydown=e=>{if(e.key==='Enter')go()}}
+
+/* ---------- zona părintelui ---------- */
+function parentGate(){if(parentMode){location.hash='parinte';return}
+  const first=!S.pin;const m=modal(`<h3>Zona părintelui</h3><p>${first?'Alege un cod din 4 cifre. Copilul nu ar trebui să-l știe.':'Introdu codul de părinte.'}</p><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off"><p class="fb no" id="pinE"></p><div class="row"><button class="pri" id="pinOk">${first?'Salvează codul':'Intră'}</button><button class="ghost" id="pinNo">Înapoi</button></div>`);
+  $('#pinNo',m).onclick=closeModal;$('#pinOk',m).onclick=()=>{const v=$('#pin',m).value.trim();if(!/^\d{4}$/.test(v)){$('#pinE',m).textContent='Codul are 4 cifre.';return}
+    if(first){S.pin=v;touch()}else if(v!==S.pin){$('#pinE',m).textContent='Cod greșit.';return}parentMode=true;closeModal();location.hash='parinte'}}
+function renderParent(){if(!parentMode){location.hash='harta';return}stopTick();curKey=null;
+  let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
+    if(n.type!=='grid')(partsOf(n)||[]).forEach((pr,i)=>{const p=(m.p||{})[i];if(!p)return;hints+=p.h||0;ai+=p.ai||0;if(p.solAid)sols++;Object.values(p.parts||{}).forEach(x=>tries+=x.tries||0);
+      if(p.tw&&p.tw.on){twT++;if(twinState(pr,p)==='won')twW++}});
+    if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
+    rows+=`<tr><td>${n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} încercări${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
+  $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Cât timp ești aici, poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
+   <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
+   <div class="card"><h3>Setări</h3><div class="parts"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="ua" style="width:24px;min-height:24px;flex:none" ${S.unlockAll?'checked':''}> Deblochează toate misiunile</label>
+   <label>Numele exploratorului<input id="pn" value="${escT(S.name||'')}" maxlength="24"></label><button id="pnS">Salvează numele</button>
+   <button class="ghost" id="rst">Resetează tot progresul</button><button class="ghost" id="out">Ieși din zona părintelui</button></div>
+   <p class="note">${db?'Progresul este salvat în contul Claude și apare la fel pe orice dispozitiv conectat la același cont.':'Progresul este salvat doar în acest browser.'}</p></div>`;
+  $('[data-back]').onclick=()=>location.hash='harta';$('#ua').onchange=e=>{S.unlockAll=e.target.checked;touch()};
+  $('#pnS').onclick=()=>{S.name=$('#pn').value.trim();touch();renderTop();toast('Numele a fost salvat.')};
+  $('#out').onclick=()=>{parentMode=false;location.hash='harta'};
+  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg. Numele și codul rămân.','Resetează',()=>{S.m={};touch();renderParent()})}
+
+/* ---------- rutare ---------- */
+function route(){const h=location.hash.slice(1);closeModal();if(!C)return;
+  if(h==='parinte')renderParent();else if(/^(f\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
+addEventListener('hashchange',route);
+$('#btnParent').onclick=parentGate;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveLocal();dirty=true;flush()}});
+
+/* ---------- pornire ---------- */
+(async()=>{S=loadLocal()||blank();
+  try{const r=await fetch('content.json');C=await r.json()}catch(e){$('#app').innerHTML='<p class="note">Harta nu s-a putut încărca. Reîncarcă pagina.</p>';return}
+  buildNodes();Object.keys(S.m).forEach(k=>{const n=NODES.find(x=>x.key===k);if(n)recompute(n)});route();if(!S.name)askName();
+  if(window.claude&&claude.use){
+    claude.use('sample').then(f=>{if(f){sampleFn=f;if(curKey&&!$('#modalRoot').innerHTML){const y=window.scrollY;route();window.scrollTo(0,y)}}}).catch(()=>{});
+    try{const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);if(d&&u){const id=await u.id();if(id){db=d;uid=id;
+      const to=setTimeout(()=>setSync('Contul nu răspunde încă; progresul se păstrează pe dispozitiv'),10000);
+      try{const snap=await db.doc('data/users/'+uid+'/progres').get();clearTimeout(to);
+        if(snap.exists){const R=snap.data();if((R.updatedAt||0)>(S.updatedAt||0)){S=JSON.parse(JSON.stringify(R));saveLocal();Object.keys(S.m).forEach(k=>{const n=NODES.find(x=>x.key===k);if(n)recompute(n)});route();if(!S.name)askName()}else{dirty=true;flush()}}
+        else{dirty=true;flush()}setSync('Progresul se salvează în contul tău')}catch(e){clearTimeout(to)}}}}catch(e){}}
+})();
+}
+</script>
+</body>
+</html>

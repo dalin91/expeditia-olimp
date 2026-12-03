@@ -1,0 +1,82 @@
+# Expediția Olimp — context pentru Claude Code
+
+## Ce este
+Pregătire la matematică pentru **Robert** (11 ani, clasa a V-a, București), pentru **olimpiadă** (etapa pe școală ~mijlocul lui februarie 2027, etapa pe sectoare ~începutul lui martie 2027) și pentru **Concursul „Nicolae Popescu”** (~mijlocul lui ianuarie 2027; ediția 2026 a fost pe 17 ianuarie). Datele 2027 sunt estimate după 2026 — de confirmat la școală/ISMB.
+Utilizatorul este părintele. **Toată interfața și toate textele sunt în limba română** (cu diacritice ș, ț cu virgulă).
+
+Proiectul are trei părți:
+1. **Fișe PDF** (`worksheets/pdf/`): 28 de fișe de câte 60 de minute (3 probleme × 7 puncte), cu soluții și barem separate în `worksheets/pdf/Solutii/`. Planul: 14 săptămâni, 30 nov 2026 – 6 mar 2027, 2 fișe/săptămână. Fișele 14 și 27 sunt simulări de 3 ore pe subiecte reale; 20 și 21 sunt grile.
+2. **Jocul „Expediția Olimp”** (`server/static/index.html`): aplicație web instalabilă pe iPhone (PWA, „Adaugă pe ecranul principal”). Hartă cu 14 planete, 26 de misiuni (fișele), 3 stații finale cu subiecte reale (NP 2026, olimpiada București 2026 etapa pe școală, etapa pe sectoare 2026).
+3. **Serverul** (`server/`): Python standard (fără dependențe), SQLite, rulează în Docker pe serverul de acasă (Raspberry Pi 5 / Linux), acces din LAN și prin Tailscale.
+
+## Reguli de joc (implementate, nu le schimba fără cerere)
+- 3 indicii pe problemă; fiecare indiciu scade o stea și face stelele probei **argintii** (aurii = fără ajutor).
+- După indiciul 3 sau dacă vede soluția înainte să termine → **problemă geamănă** (aceeași idee, alte numere, fără indicii). Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
+- Soluția văzută DUPĂ ce a rezolvat totul nu e penalizată; la demonstrații soluția e necesară pentru autoevaluare.
+- Medalia **SOLO** = misiune fără niciun ajutor. Robo (AI) folosit → stele argintii.
+- Demonstrațiile („arătați că…”) sunt autoevaluate: Complet (3★), Aproape (2★), Ideea (1★), Nu (0★).
+
+## Structura
+```
+server/            # ce intră în containerul Docker
+  server.py        # HTTP + API + SQLite + backup zilnic + Robo opțional
+  Dockerfile, docker-compose.yml, .env.example, INSTALL.md (instrucțiuni pentru părinte)
+  robo.json        # GENERAT: enunțuri/indicii/soluții în text, doar pentru promptul lui Robo
+  static/          # jocul: index.html (sursa principală a aplicației), content.json (GENERAT), manifest, sw.js, icons/, fonts/
+content/           # SURSA conținutului (probleme, indicii, răspunsuri)
+  data_a.py data_b.py data_c.py   # fișele 1–28: enunțuri + soluții (LaTeX)
+  meta.py          # indicii (3/problemă) + tipurile de răspuns verificabile + stațiile finale (BOSSES)
+  twins.py         # 70 de probleme gemene
+  build_content.py → content.latex.json → mathml.js (MathML pre-randat) → server/static/content.json
+  build_robo.py    → server/robo.json
+  verify_a.py verify_bc.py verify_tw.py   # verifică PRIN CALCUL toate răspunsurile
+worksheets/        # build.py (LaTeX → PDF) + pdf/ (fișele gata de printat)
+scripts/           # build_content.sh, verify_answers.sh
+tests/             # test_server_e2e.py (Playwright) — DOAR pe o instanță de test cu DATA_DIR gol
+tools/             # make_icons.py (regenerează iconițele)
+legacy/claude-artifact/index.html   # versiunea veche din Claude (salvare în contul Claude); nu se mai folosește
+```
+
+## Fluxuri de lucru
+- **Modifici o problemă/indiciu/răspuns**: editezi `content/*.py` → `scripts/build_content.sh` → `scripts/verify_answers.sh` (adaugă verificarea noului răspuns în scriptul potrivit) → rebuild container.
+- **Regenerezi PDF-urile**: `cd worksheets && python3 build.py pdf data_a data_b data_c` (cere `pdflatex`, pachetele `enumitem`, `tabularx`, `fancyhdr`, `lmodern`).
+- **Rulezi local fără Docker**: `cd server && DATA_DIR=/tmp/olimp-test PORT=8099 python3 server.py`, apoi `OLIMP_URL=http://localhost:8099/ python3 tests/test_server_e2e.py` (cere `pip install playwright && playwright install chromium`).
+- **Formulele** sunt MathML pre-randat (nu există bibliotecă de matematică în pagină). Notația cu bară $\overline{abc}$ este randată ca `<span class="ovl">` (MathML-ul nu o întindea corect). Formulele inline lungi sunt tăiate la = / + / · ca să încapă pe telefon.
+
+## API (server.py)
+| Metodă | Cale | Auth | Rol |
+| --- | --- | --- | --- |
+| GET | /api/state | — | setup?, settings {name, unlockAll}, progress {m}, robo activ? |
+| POST | /api/setup | — | doar la prima pornire: {password, name} → token |
+| POST | /api/login | — | {password} → token (5 greșeli → blocare 60 s) |
+| PUT | /api/progress | — | {progress:{m}} — salvează progresul copilului |
+| PUT | /api/settings | părinte | {name?, unlockAll?} |
+| DELETE | /api/progress | părinte | resetare (face backup înainte) |
+| POST | /api/password | părinte | {old, new} |
+| GET | /api/export | părinte | copie JSON |
+| POST | /api/robo | — | {key, pi, h, q}; promptul se construiește pe server din robo.json; limită/oră |
+Parola: PBKDF2-SHA256 200k. Sesiuni de părinte: 12 h. Date: volumul Docker `olimp-data` → `/data/olimp.db`, backup zilnic în `/data/backups` (30 de zile).
+CLI: `python server.py reset-password` | `python server.py backup`.
+
+## Stare la predare (3 dec 2026)
+Verificat în sesiunea cloud:
+- toate răspunsurile (fișe, joc, 70 de gemene) — prin calcul (`scripts/verify_answers.sh` → ALL OK);
+- toate cele 2162 de formule se randează; nicio pagină nu depășește lățimea de 360 px;
+- server rulat direct cu Python: prima pornire, salvare, redeschidere într-un browser nou (progresul vine de pe server), login greșit/corect, endpoint-urile de părinte refuză fără token (401), setup repetat refuzat (409), backup, reset-password, Robo cu răspuns simulat, limita pe oră.
+
+**NEVERIFICAT** (de făcut pe Pi 5):
+1. `docker compose build` — imaginea nu s-a putut construi în cloud (fără acces la Docker Hub). Baza `python:3.12-slim` are variantă arm64, deci ar trebui să meargă pe Pi 5.
+2. Containerul ajunge `healthy`; volumul `olimp-data` e scris de utilizatorul 10001.
+3. Prima pornire din browser (părintele alege numele „Robert” și parola).
+4. `sudo tailscale serve --bg 8080` → adresa https://…ts.net (MagicDNS + HTTPS activate în tailnet).
+5. Pe iPhone: Safari → Adaugă pe ecranul principal → iconița „Olimp” → jocul se deschide în ecran complet; progresul apare la fel pe laptop în zona Părinte.
+6. Robo cu o cheie reală (`server/.env`, `ANTHROPIC_API_KEY`), model implicit `claude-sonnet-5-5` (configurabil `ROBO_MODEL`).
+
+## Limitări cunoscute
+- Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
+- Progresul din versiunea veche (artifact Claude) nu se migrează.
+- Fără HTTPS (doar http://IP:8080) nu se înregistrează service worker-ul → fără copia offline; restul merge.
+
+## Linkuri
+- Planul de pregătire (document Claude): https://claude.ai/artifact/SJEfGkBycznoHMkhmADFYn
+- Versiunea veche a jocului (artifact Claude): https://claude.ai/artifact/4w5bg33MZq8PevGZ2UhXYH
