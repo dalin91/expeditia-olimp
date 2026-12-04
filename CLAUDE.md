@@ -47,7 +47,7 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
-  english_b1.py    # traseul de engleză B1→B2 (misiuni originale, format B1 Preliminary) → build_english.py → english.json + english_answers.json + audio_manifest.json → build_audio.py (Piper) → server/static/audio/
+  english_b1.py (+ _c2: 5–8, _c3: 9–12)  # traseul de engleză B1→B2 (misiuni originale, format B1 Preliminary) → build_english.py → english.json + english_answers.json + audio_manifest.json → build_audio.py (Piper) → server/static/audio/
   placement_en.py  # SURSA testului de engleză (50 de itemi originali, Movers→B2 First, scrieri, grile)
   build_placement.py → validează și scrie server/placement_en.json
   verify_a.py verify_bc.py verify_tw.py verify_controls.py   # verifică PRIN CALCUL toate răspunsurile și pașii de control
@@ -61,6 +61,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_etapa4_e2e.py    # etapa 4: cristale (sume exacte, reguli, recompense, obiectiv)
   test_week.py          # etapa 4: săptămâna și mementourile (fără browser)
   test_engleza_e2e.py   # etapa 7: traseul de engleză
+  test_engleza_misiuni.py # toate misiunile de engleză (răspunsuri, fișiere, mini-teste)
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
@@ -184,6 +185,14 @@ Decizii: Robert e B1, aproape de B2 (testul de plasare, `docs/engleza/plasare-20
 6. **Repere**: insigne la fiecare 25 de cristale **câștigate** (nu sold) până la obiectiv și la 4/8 săptămâni la rând (`evaluate_weeks` salvează rezultatul fiecărei săptămâni în kv `weeks`; pauza nu rupe seria); mesaje ale părintelui pe insignă (`settings.badgeMsgs`); notificări pentru amândoi.
 7. **Backup și supraveghere**: zilnic la 03:00 jocul exportă în `/opt/docker/expeditia-olimp-export` (montat ca `/export`): `olimp.db` (copie consistentă), `photos/`, `rec/`; Backrest îl ia la 03:15 în planul `pi-config` (QNAP). `/healthz/deps` arată Whisper și ntfy pentru Uptime Kuma (pe Wyse).
 Teste: `tests/test_imbunatatiri.py` (fără browser; cere Whisper pe 127.0.0.1:8178 pentru partea de pronunție).
+
+## Engleză: misiunile 5–12 (4 dec 2026)
+Decizia părintelui: scrise acum, puse direct pe jocul real. Teme: 5 past simple / continuous (călătorii), 6 used to + comparații (casa, orașul, cumpărături), 7 must / have to / should / might (sănătate, sport), **8 mini-test**, 9 condiționalul 1 și 2 (mediul, vremea), 10 pasivul (tehnologie, invenții), 11 who / which / where / whose + -ing / to (timp liber), **12 mini-test** + recapitulare (vorbirea indirectă, phrasal verbs).
+- Surse: `content/english_b1_c2.py` (5–8) și `content/english_b1_c3.py` (9–12), cu aceleași funcții ca `english_b1.py`; `build_english.py` le adună și verifică numerotarea. Rotația examenului se verifică pe ciclurile 1–4, 5–8, 9–12.
+- **Mini-testele** (`test=True` + `intro`): doar părți de examen (+ la 12 două lecții scurte de recapitulare); nu cer gramatică / pronunție / școală. În joc: eticheta „mini-test” pe hartă și instrucțiunile sus în misiune.
+- Pozele noi pentru vorbire (Wikimedia Commons): `speak-camper.jpg` (CC BY-SA 4.0), `speak-cycling.jpg` (CC BY-SA 2.0), `speak-cleanup.jpg` și `speak-boardgame.jpg` (domeniu public).
+- 140 de ascultări în total (90 noi, Piper, ~8 min pe Pi). Numele românești (Văcărești, Herăstrău) sună englezește în Piper; nu contează pentru răspunsuri.
+- Test: `tests/test_engleza_misiuni.py` (toate cele 12 misiuni: răspuns corect trece / greșit nu, fișierele servite, mini-testele, deschiderea pe 390 px), inclus în `run_e2e_pi.sh`.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

@@ -88,7 +88,7 @@ Planul strânge tot ce am discutat în apelul din 3 decembrie 2026. Îl detaliem
 4. Cristale, jurnal, recompense, obiectivul săptămânal. **Cristalele, jurnalul și recompensele: făcute pe 3 decembrie** (obiectiv: **150** de cristale = 100 RON credit jocuri PC, până pe 6 martie 2027; testul de engleză = 5 cristale). **Săptămâna luni–duminică + 3 mementouri pentru Robert (luni, joi, sâmbătă), făcute pe 3 decembrie**; seria în săptămâni rămâne de făcut.
 5. Recapitulare și încălzire.
 6. Refactorizarea în motor + pachetul de matematică.
-7. Piper și pachetul de engleză (clasa a V-a și A2 Key). **Început pe 3 decembrie, înaintea etapelor 5–6, la cererea părintelui:** traseul B1 → B2 cu primele 4 misiuni (vocea telefonului în loc de Piper deocamdată); examen țintă B1 Preliminary for Schools în mai–iunie 2027.
+7. Piper și pachetul de engleză (clasa a V-a și A2 Key). **Început pe 3 decembrie, înaintea etapelor 5–6, la cererea părintelui:** traseul B1 → B2 cu primele 4 misiuni (vocea telefonului în loc de Piper deocamdată); examen țintă B1 Preliminary for Schools în mai–iunie 2027. **Pe 4 decembrie: misiunile 5–12** (trecutul, used to și comparațiile, modalele, condiționalul, pasivul, propozițiile relative și -ing/to; mini-teste la 8 și 12, cu vorbirea indirectă și phrasal verbs ca recapitulare). Ajung până la jumătatea lui ianuarie la 2 pe săptămână; următoarele (13+, până la sfârșitul lui februarie, plus o simulare completă) se scriu după reevaluarea cu testul de plasare.
 8. Whisper pe Dell Wyse pentru vorbit; opțional Ollama și Haiku.
 
 ## Decizii din 3 decembrie (seara, pe Pi 5)

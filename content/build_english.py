@@ -1,4 +1,4 @@
-"""Traseul de engleză: validează english_b1.py și scrie
+"""Traseul de engleză: validează english_b1.py (+ _c2, _c3) și scrie
   server/static/english.json    — PUBLIC (telefonul): reguli, texte, întrebări, adresele ascultărilor; FĂRĂ răspunsuri
   server/english_answers.json    — doar pe server: răspunsuri, explicații, transcrieri, compuneri model, criterii
   server/audio_manifest.json     — ce ascultări trebuie generate (content/build_audio.py le face cu Piper)
@@ -6,7 +6,10 @@ Verifică: răspunsurile acceptate trec verificarea serverului, propozițiile gr
 în ciclul de 4 misiuni; lungimi; pozițiile răspunsurilor corecte nu se repetă prea des."""
 import hashlib, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'server'))
-from english_b1 import MISSIONS
+from english_b1 import MISSIONS as M1
+from english_b1_c2 import MISSIONS2
+from english_b1_c3 import MISSIONS3
+MISSIONS = M1 + MISSIONS2 + MISSIONS3
 import server as S   # check_part (aceeași verificare ca pe server)
 
 VOICES = {'D': 'en_GB-northern_english_male-medium', 'A': 'en_GB-cori-high', 'B': 'en_GB-jenny_dioco-medium',
@@ -33,7 +36,9 @@ pub, ans, seen = {'missions': []}, {}, set()
 for m in MISSIONS:
     key = 'e%d' % m['nr']; probs_pub, probs_ans = [], []
     kinds = [s['kind'] for s in m['sections']]
-    for need in ('grammar', 'vocab', 'accuracy', 'school', 'speaking', 'pron'):
+    if m['nr'] != len(pub['missions']) + 1: errs.append(f'{key}: misiunile trebuie numerotate în ordine')
+    if m.get('test') and not m.get('intro'): errs.append(f'{key}: mini-testul are nevoie de intro')
+    for need in (('speaking',) if m.get('test') else ('grammar', 'vocab', 'accuracy', 'school', 'speaking', 'pron')):   # mini-testele: doar părți de examen
         if need not in kinds: errs.append(f'{key}: lipsește secțiunea {need}')
     if sum(k.startswith('R') for k in kinds) < 2 or sum(k.startswith('L') for k in kinds) < 2 or sum(k.startswith('W') for k in kinds) != 1:
         errs.append(f'{key}: trebuie ≥2 părți de citire, ≥2 de ascultare și o scriere ({kinds})')
@@ -102,7 +107,7 @@ for m in MISSIONS:
         probs_pub.append(pp)
         probs_ans.append({'parts': parts_ans, 'sols': {'*': '<br>'.join(sol)}})
     if mc_pos and max(mc_pos.count(k) for k in set(mc_pos)) > 0.5 * len(mc_pos): errs.append(f'{key}: răspunsurile corecte sunt prea des pe aceeași poziție {mc_pos}')
-    pub['missions'].append({'nr': m['nr'], 'tema': m['tema'], 'probs': probs_pub})
+    pub['missions'].append({'nr': m['nr'], 'tema': m['tema'], 'probs': probs_pub, **({'test': True, 'intro': m['intro']} if m.get('test') else {})})
     ans[key] = {'probs': probs_ans}
 for i in range(0, len(MISSIONS), 4):   # fiecare ciclu de 4 misiuni acoperă toate părțile examenului
     cyc = set(s['kind'] for m in MISSIONS[i:i + 4] for s in m['sections'])
