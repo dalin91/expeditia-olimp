@@ -674,12 +674,14 @@ async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/ap
   if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar()}
 /* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
 async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=await api('GET','/api/robo',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
-  if(!R.active){el.innerHTML='<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia <code>ANTHROPIC_API_KEY</code>.</p>';return}
+  if(!R.active){el.innerHTML=`<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia ${R.provider==='openrouter'?'<code>OPENROUTER_API_KEY</code>':'<code>ANTHROPIC_API_KEY</code> sau <code>OPENROUTER_API_KEY</code>'}.</p>`;return}
+  const free=R.provider==='openrouter'&&/:free$/.test(R.model);
   const pct=Math.min(100,R.usd/R.budget*100),luna=new Date(R.month+'-01T12:00:00Z').toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
   el.innerHTML=`<p style="margin:0 0 6px">Luna ${escT(luna)}: <b>${R.n}</b> ${R.n===1?'întrebare':'întrebări'} · cost estimat <b>${R.usd.toFixed(R.usd<0.1?4:2).replace('.',',')} $</b> din plafonul de ${R.budget.toFixed(2).replace('.',',')} $</p>
    <div class="goal" style="display:block;margin:6px 0"><i style="width:${pct}%"></i></div>
-   ${R.blocked?`<p class="note" style="color:var(--bad)">${escT(R.blocked.reason)}</p>`:R.over?'<p class="note" style="color:var(--bad)">Plafonul lunii e atins: Robo nu mai apare în joc până pe 1 ale lunii viitoare.</p>':''}
-   <p class="note">Model: ${escT(R.model)}. Când costul ajunge la plafon, butonul lui Robo dispare din joc până pe 1 ale lunii (ora României 2–3 noaptea). Plafonul se schimbă cu <code>ROBO_MONTHLY_USD</code> în <code>server/.env</code>; pune și în Anthropic Console (Spend limits) o limită lunară de 1 $.</p>`}
+   ${R.blocked_day?`<p class="note" style="color:var(--bad)">${escT(R.blocked_day.reason)}</p>`:''}${R.blocked?`<p class="note" style="color:var(--bad)">${escT(R.blocked.reason)}</p>`:R.over&&!R.blocked_day?'<p class="note" style="color:var(--bad)">Plafonul lunii e atins: Robo nu mai apare în joc până pe 1 ale lunii viitoare.</p>':''}
+   ${free?`<p class="note">Furnizor: OpenRouter · model gratuit ${escT(R.model)}${(R.fallbacks||[]).length?' (rezervă: '+R.fallbacks.map(escT).join(', ')+')':''}. Nu costă nimic: contul OpenRouter fără credit nu poate plăti alte modele. Limita modelelor gratuite: cam 50 de întrebări pe zi; și răspunsurile pot fi mai slabe decât la Claude.</p>`
+   :`<p class="note">${R.provider==='openrouter'?'Furnizor: OpenRouter · ':''}Model: ${escT(R.model)}. Când costul ajunge la plafon, butonul lui Robo dispare din joc până pe 1 ale lunii (ora României 2–3 noaptea). Plafonul se schimbă cu <code>ROBO_MONTHLY_USD</code> în <code>server/.env</code>; pune și la furnizor (Anthropic Console → Spend limits sau limita cheii OpenRouter) o limită lunară de 1 $.</p>`}`}
 async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=await api('GET','/api/report',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   const pct=x=>Math.round(x*100)+'%';
   const row=(name,v)=>{const d=v.done||0,first=v.first||0,al=Math.max(0,(v.alone||0)-first);
@@ -693,6 +695,7 @@ async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=awai
    (M.length?`<h4 style="margin:10px 0 4px">Matematică</h4>${M.map(([k,v])=>row(k,v)).join('')}`:'<p class="note">Încă nu sunt exerciții rezolvate la matematică.</p>')}
 /* ---------- săptămâna în zona părintelui (etapa 4) ---------- */
 async function loadWeekPar(){const el=$('#weekPar');if(!el)return;let W;try{W=await api('GET','/api/week')}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+  if(!el.isConnected)return;   // părintele a ieșit din zonă cât timp se încărca
   const s=W.settings,t=s.times||{},day=[['0','Luni'],['3','Joi'],['5','Sâmbătă']];
   el.innerHTML=weekHTML(W)+(W.mate.missions.length?`<p class="note" style="margin:0">Misiuni terminate săptămâna asta: ${W.mate.missions.map(escT).join(', ')}</p>`:'')+
    `<p class="note">Robert primește un memento luni, joi și sâmbătă, adaptat la cât a lucrat, cât mai are și cât timp a rămas. Sâmbătă, dacă ținta nu e atinsă, primești și tu o alertă. O ședință de matematică = o misiune terminată; la engleză, până există traseul, contează testul de plasare.</p>

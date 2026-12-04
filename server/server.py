@@ -17,15 +17,21 @@ STATIC = APP / "static"
 DATA = Path(os.environ.get("DATA_DIR", "/data"))
 DB_PATH = DATA / "olimp.db"
 PORT = int(os.environ.get("PORT", "8080"))
-API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-ROBO_MODEL = os.environ.get("ROBO_MODEL", "claude-sonnet-5-5").strip()
+# Robo: furnizorul se alege din .env. „anthropic” (Claude direct, cheia ANTHROPIC_API_KEY) sau „openrouter” (cheia OPENROUTER_API_KEY;
+# implicit un model GRATUIT, decizia părintelui din 4 dec 2026). Fără ROBO_PROVIDER: openrouter dacă există doar cheia OpenRouter.
+_ANTH_KEY, _OR_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip(), os.environ.get("OPENROUTER_API_KEY", "").strip()
+ROBO_PROVIDER = (os.environ.get("ROBO_PROVIDER", "").strip().lower() or ("openrouter" if _OR_KEY and not _ANTH_KEY else "anthropic"))
+API_KEY = _OR_KEY if ROBO_PROVIDER == "openrouter" else _ANTH_KEY
+ROBO_MODEL = os.environ.get("ROBO_MODEL", "").strip() or ("nvidia/nemotron-3-ultra-550b-a55b:free" if ROBO_PROVIDER == "openrouter" else "claude-sonnet-5-5")
+# OpenRouter: modele de rezervă încercate în ordine când primul e ocupat sau indisponibil (doar gratuite, ca să nu coste nimic)
+ROBO_FALLBACK_MODELS = [m.strip() for m in (os.environ.get("ROBO_FALLBACK_MODELS", "").strip() or ("nvidia/nemotron-3.5-super-vl:free" if ROBO_PROVIDER == "openrouter" else "")).split(",") if m.strip()]
 ROBO_PER_HOUR = int(os.environ.get("ROBO_MAX_PER_HOUR", "30"))
 ROBO_BUDGET = float(os.environ.get("ROBO_MONTHLY_USD", "0.80"))          # plafonul lunar al jocului (în $), sub limita din Console
-ROBO_API_URL = os.environ.get("ROBO_API_URL", "https://api.anthropic.com").rstrip("/")
+ROBO_API_URL = os.environ.get("ROBO_API_URL", "https://openrouter.ai/api" if ROBO_PROVIDER == "openrouter" else "https://api.anthropic.com").rstrip("/")
 # $ pe milion de tokeni (intrare, ieșire), prețurile Anthropic din nov. 2026; un model necunoscut e socotit scump, ca plafonul să protejeze
 ROBO_PRICES = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0)}
 ROBO_PRICE = (float(os.environ["ROBO_PRICE_IN"]), float(os.environ["ROBO_PRICE_OUT"])) if os.environ.get("ROBO_PRICE_IN") and os.environ.get("ROBO_PRICE_OUT") \
-    else ROBO_PRICES.get(ROBO_MODEL, (10.0, 50.0))
+    else (0.0, 0.0) if ROBO_MODEL.endswith(":free") else ROBO_PRICES.get(ROBO_MODEL, (10.0, 50.0))
 BACKUP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "30"))
 SESSION_HOURS = int(os.environ.get("PARENT_SESSION_HOURS", "12"))
 MAX_BODY = 8_000_000      # o poză cu foaia (JPEG micșorat în telefon) are de obicei sub 1 MB
@@ -212,21 +218,35 @@ def robo_usage():
     u, _ = kv_get("robo_usage", {})
     m = u.get("months", {}).get(robo_month(), {})
     blk = u.get("blocked") if (u.get("blocked") or {}).get("month") == robo_month() else None
+    day = u.get("blocked_day") if (u.get("blocked_day") or {}).get("day") == time.strftime("%Y-%m-%d", time.gmtime()) else None
     return {"month": robo_month(), "usd": round(m.get("usd", 0.0), 6), "n": m.get("n", 0), "in": m.get("in", 0), "out": m.get("out", 0),
-            "budget": ROBO_BUDGET, "blocked": blk}
+            "budget": ROBO_BUDGET, "blocked": blk, "blocked_day": day}
+
+def robo_today():
+    return time.strftime("%Y-%m-%d", time.gmtime())
 
 def robo_over():
     u = robo_usage()
-    return u["usd"] >= ROBO_BUDGET or bool(u["blocked"])
+    return u["usd"] >= ROBO_BUDGET or bool(u["blocked"]) or bool(u["blocked_day"])
 
-def robo_record(usage):
+def robo_block_day(reason, notify=False):
+    """Oprește Robo până la miezul nopții UTC (limita zilnică a modelelor gratuite sau o setare de corectat la furnizor)."""
+    with ROBO_LOCK:
+        u, _ = kv_get("robo_usage", {})
+        u["blocked_day"] = {"day": robo_today(), "at": int(time.time()), "reason": reason}
+        kv_set("robo_usage", u)
+    if notify:
+        ntfy(NTFY_PARENT, "Robo s-a oprit azi", reason, click=(APP_URL + "#parinte") if APP_URL else None, tags=["robot"])
+
+def robo_record(usage, usd=None):
     """Adună costul unui răspuns (din tokenii raportați de API) la luna curentă. Dacă a răspuns modelul de rezervă,
     `usage.iterations` are câte o intrare pe încercare (cea refuzată + cea de rezervă): se adună toate."""
     parts = [x for x in (usage.get("iterations") or []) if isinstance(x, dict)] or [usage]
     tok = lambda x, k: int(x.get(k, 0) or 0)
-    tin = sum(tok(x, "input_tokens") + tok(x, "cache_creation_input_tokens") + tok(x, "cache_read_input_tokens") for x in parts)
-    tout = sum(tok(x, "output_tokens") for x in parts)
-    usd = (tin * ROBO_PRICE[0] + tout * ROBO_PRICE[1]) / 1e6
+    tin = sum(tok(x, "input_tokens") + tok(x, "cache_creation_input_tokens") + tok(x, "cache_read_input_tokens") + tok(x, "prompt_tokens") for x in parts)
+    tout = sum(tok(x, "output_tokens") + tok(x, "completion_tokens") for x in parts)
+    if usd is None:
+        usd = (tin * ROBO_PRICE[0] + tout * ROBO_PRICE[1]) / 1e6
     with ROBO_LOCK:   # LOCK îl ia kv_set; aici doar citire-modificare-scriere
         u, _ = kv_get("robo_usage", {})
         m = u.setdefault("months", {}).setdefault(robo_month(), {"usd": 0.0, "n": 0, "in": 0, "out": 0})
@@ -276,6 +296,8 @@ def robo_answer(key, pi, hints_seen, question):
             f"TOATE INDICIILE (pentru tine, nu le dezvălui deodată): {' | '.join(pr['hints'])}\n"
             + (f"SOLUȚIA (doar pentru tine, NU o dezvălui): {pr['sol']}\n" if pr.get("sol") else "")
             + f"ÎNTREBAREA ELEVULUI: {question[:600]}")
+    if ROBO_PROVIDER == "openrouter":
+        return robo_answer_openrouter(system, user)
     extra, max_tokens, betas = robo_request_extra(ROBO_MODEL)
     body = json.dumps({"model": ROBO_MODEL, "max_tokens": max_tokens, "system": system,
                        "messages": [{"role": "user", "content": user}], **extra}).encode()
@@ -289,6 +311,26 @@ def robo_answer(key, pi, hints_seen, question):
     text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip()
     if out.get("stop_reason") == "refusal" or not text:
         raise RoboRefused(out.get("stop_reason"))
+    return text
+
+def robo_answer_openrouter(system, user):
+    """OpenRouter: `models` = modelul ales + rezervele (încercate în ordine dacă primul e ocupat), gândire scurtă (efort mic, nearătată),
+    `data_collection: deny` = doar furnizori care NU păstrează / nu antrenează pe întrebările lui Robert. Fără antete de identificare."""
+    models = [ROBO_MODEL] + [m for m in ROBO_FALLBACK_MODELS if m != ROBO_MODEL]
+    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "max_tokens": 2000,
+            "reasoning": {"effort": "low", "exclude": True}, "provider": {"data_collection": "deny"}}
+    body.update({"models": models} if len(models) > 1 else {"model": ROBO_MODEL})
+    req = urllib.request.Request(ROBO_API_URL + "/v1/chat/completions", data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": "Bearer " + API_KEY, "content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        out = json.loads(r.read())
+    usage = out.get("usage") or {}
+    cost = usage.get("cost")
+    robo_record(usage, float(cost) if isinstance(cost, (int, float)) else None)
+    ch = (out.get("choices") or [{}])[0]
+    text = ((ch.get("message") or {}).get("content") or "").strip() if isinstance((ch.get("message") or {}).get("content"), str) else ""
+    if not text or ch.get("finish_reason") in ("content_filter",):
+        raise RoboRefused(ch.get("finish_reason"))
     return text
 
 # ---------------- verificarea răspunsurilor (etapa 2) ----------------
@@ -1389,7 +1431,8 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/robo":   # zona Părinte: cât a costat Robo luna aceasta
             if not self.need_parent():
                 return
-            return self.send(200, dict(robo_usage(), active=bool(API_KEY), model=ROBO_MODEL, over=robo_over()), extra={"Cache-Control": "no-store"})
+            return self.send(200, dict(robo_usage(), active=bool(API_KEY), provider=ROBO_PROVIDER, model=ROBO_MODEL, fallbacks=ROBO_FALLBACK_MODELS,
+                                       over=robo_over()), extra={"Cache-Control": "no-store"})
         if p == "/api/week":
             return self.send(200, week_status(), extra={"Cache-Control": "no-store"})
         if p == "/api/crystals":
@@ -1797,7 +1840,16 @@ class H(BaseHTTPRequestHandler):
                 raw = e.read()[:600]
                 print("robo http error", e.code, raw[:300], flush=True)
                 msg = raw.decode("utf-8", "replace")
-                if "usage limits" in msg or "enforced_spend_limit_reached" in msg:
+                if ROBO_PROVIDER == "openrouter":
+                    if e.code == 429 and "per-day" in msg:
+                        robo_block_day("OpenRouter: s-a atins limita zilnică a modelelor gratuite. Robo revine mâine (la 2–3 noaptea, ora României).")
+                    elif e.code == 402:
+                        robo_block("OpenRouter a cerut credit: modelul ales nu e gratuit. Verifică ROBO_MODEL în server/.env.")
+                    elif e.code == 404 and ("data policy" in msg or "privacy" in msg):
+                        robo_block_day("OpenRouter: niciun furnizor al modelului nu respectă regula „fără păstrarea datelor”. Alege alt model sau schimbă setările de confidențialitate.", notify=True)
+                    elif e.code in (401, 403):
+                        robo_block_day("OpenRouter a refuzat cheia (OPENROUTER_API_KEY). Verifică cheia din server/.env.", notify=True)
+                elif "usage limits" in msg or "enforced_spend_limit_reached" in msg:
                     robo_block("Anthropic a refuzat: s-a atins limita lunară de cheltuieli din Console. Robo revine pe 1 ale lunii.")
                 elif "credit balance" in msg:
                     robo_block("Anthropic a refuzat: creditul din contul API s-a terminat. Robo revine după ce adaugi credit (sau luna viitoare).")
@@ -1970,7 +2022,7 @@ def main():
     threading.Thread(target=backup_loop, daemon=True).start()
     if REMINDERS:
         threading.Thread(target=week_loop, daemon=True).start()
-    print(f"Expediția Olimp pornește pe portul {PORT} · Robo: {'activ (' + ROBO_MODEL + f', plafon {ROBO_BUDGET:.2f} $/lună)' if API_KEY else 'dezactivat'}"
+    print(f"Expediția Olimp pornește pe portul {PORT} · Robo: {'activ (' + ROBO_PROVIDER + ': ' + ROBO_MODEL + f', plafon {ROBO_BUDGET:.2f} $/lună)' if API_KEY else 'dezactivat'}"
           f" · ntfy: {'activ (' + NTFY_PARENT + ', ' + NTFY_CHILD + ')' if NTFY_URL and NTFY_TOKEN else 'dezactivat'}"
           f" · test engleză: {'da' if PLACEMENT else 'nu'}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

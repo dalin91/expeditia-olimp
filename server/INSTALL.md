@@ -43,6 +43,10 @@ Pe telefonul copilului **nu** bifa „Ține-mă minte”: fără bifă, accesul 
 
 ## 6. Robo (opțional)
 
+**Varianta gratuită (OpenRouter, aleasă pe 4 dec 2026):** în openrouter.ai → Settings → Keys creezi o cheie; în `.env` scrii `OPENROUTER_API_KEY=...`, apoi `docker compose up -d`. Nu cumpăra credit: fără credit, contul nu poate plăti nimic. Modelul implicit e `nvidia/nemotron-3-ultra-550b-a55b:free`, cu rezerva `nvidia/nemotron-3.5-super-vl:free`; cererile cer furnizori care nu păstrează și nu antrenează pe întrebări (`data_collection: deny`). Limita OpenRouter: ~50 de întrebări pe zi pe cont fără credit; la limită, Robo dispare până a doua zi. Zona Părinte → „Robo” arată furnizorul, modelul și întrebările lunii.
+
+**Varianta Claude (plătită), descrisă mai jos:**
+
 Robo răspunde la întrebări fără să dea rezultatul, doar la matematică. Are nevoie de o cheie API Anthropic (credit cumpărat în avans în Claude Console):
 
 ```bash

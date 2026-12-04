@@ -63,7 +63,8 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_engleza_e2e.py   # etapa 7: traseul de engleză
   test_engleza_misiuni.py # toate misiunile de engleză (răspunsuri, fișiere, mini-teste)
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
-  test_robo.py          # Robo: model ieftin, plafon lunar, limita din Console (API fals, fără browser)
+  test_robo.py          # Robo cu Claude: model, plafon lunar, limita din Console (API fals, fără browser)
+  test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -203,6 +204,8 @@ Cerut de părinte: sigur sub 1 $ pe lună; modelul ales de părinte: Sonnet 5.5 
 - un ajutor de la Robo (stele argintii, eveniment `robo`) se notează **doar când Robo chiar a răspuns**; Robo nu apare la engleză (n-are material; serverul refuză cheile `e…`) și nici la **stațiile de control** (simulări fără ajutor; `robo.json` nu are enunțul subiectelor oficiale de la s-buc / s-sect; serverul refuză cheile `s-…`);
 - `GET /api/robo` (părinte) → zona Părinte, cardul „🤖 Robo”: întrebări și cost estimat în luna curentă, plafon, motivul opririi. `ROBO_API_URL` doar pentru teste.
 Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltuie nimic).
+
+**OpenRouter, model gratuit (4 dec 2026, decizia părintelui după comparația Claude / OpenRouter):** `ROBO_PROVIDER=openrouter` (sau doar `OPENROUTER_API_KEY` în `.env`). Cerere în formatul OpenAI la `https://openrouter.ai/api/v1/chat/completions` (`robo_answer_openrouter`): `models` = `nvidia/nemotron-3-ultra-550b-a55b:free` + rezerva `nvidia/nemotron-3.5-super-vl:free` (`ROBO_FALLBACK_MODELS`), `reasoning: {effort: low, exclude: true}`, `max_tokens` 2000, `provider: {data_collection: "deny"}`, fără antete de identificare. Prețul modelelor `:free` = 0 (sau `usage.cost` dacă vine). Erori: 429 „per-day” → Robo oprit până la miezul nopții UTC (`robo_usage.blocked_day`; și încercările eșuate se numără la OpenRouter); 404 politica de date / 401 cheie → oprit azi + notificare; 402 (s-ar plăti) → oprit luna aceasta. Alternativele gratuite excluse: Gemma prin Google AI Studio (termenii Gemini interzic aplicațiile pentru sub 18 ani; datele folosite de Google), ERNIE (preview, date în China), modelele de programare (Flint, Particle), `openrouter/free` (model nepredictibil). Cont OpenRouter pe numele părintelui (18+), fără credit. Test: `tests/test_robo_openrouter.py` (OpenRouter fals).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
