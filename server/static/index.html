@@ -45,6 +45,7 @@ button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .cbar{height:14px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:8px 0}.cbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad3ff,#c79bff)}
 .jr{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.jr b{white-space:nowrap;flex:none}.jr .neg{color:var(--gold)}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.badge{background:var(--card2);border-radius:12px;padding:4px 8px;font-size:13.5px}.badge.off{opacity:.38;filter:grayscale(1)}
+.guide{display:block;text-align:center;text-decoration:none;color:var(--acc2);font-weight:700;padding:8px 0;margin:2px 0 4px}
 .why{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--card2);font-size:14.5px;line-height:1.45}
 .shelp{margin:6px 0}.shelp summary{cursor:pointer;color:var(--acc2)}.shelp ul{margin:6px 0 0;padding-left:20px}.partner{margin:8px 0;padding:10px;border-radius:12px;border:1px dashed var(--line);font-size:14.5px}
 .refp h3{margin:14px 0 6px}.tense{margin:10px 0}.tense .ex{margin:4px 0}.tl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;margin:6px 0 2px;font-size:11px;color:var(--mute);text-align:center}
@@ -306,7 +307,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
   if(EN)h+=`<div class="tabs" role="tablist"><button data-track="mate" class="${TRACK==='mate'?'on':''}" role="tab">Matematică</button><button data-track="en" class="${TRACK==='en'?'on':''}" role="tab">Engleză</button></div>`;
   if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.en?'Engleză '+n.nr+' · '+escT(n.em.tema):n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
   else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
-  h+=`<div id="dailyCard"></div><p class="sync" id="sync"></p><div class="path">`;
+  h+=`<div id="dailyCard"></div><a class="guide" href="ghid/">📖 Ghidul exploratorului: regulile jocului, pe scurt</a><p class="sync" id="sync"></p><div class="path">`;
   let lastPl=-1;
   if(TRACK==='en'){h+=`<div class="planet"><div class="ph"><span class="orb" style="background:#7ad3ff"></span><span><b>Insula Engleză</b><small>B1 Preliminary → B2 First · 2 misiuni pe săptămână</small></span></div>`+(EN.ref?`<button class="ghost" data-go="gramatica" style="width:100%;margin:4px 0 8px">📘 Gramatica pe scurt: timpuri, verbe neregulate, reguli</button>`:'');
     NODES.forEach((n,i)=>{if(!n.en)return;const m=S.m[n.key],ok=unlocked(i);

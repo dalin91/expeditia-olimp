@@ -68,6 +68,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_robo.py          # Robo cu Claude: model, plafon lunar, limita din Console (API fals, fără browser)
   test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
   test_caiet_zilnic.py  # caietul de greșeli și „10 pe zi” (fără browser, ceas mutat)
+  test_ghid_e2e.py      # ghidul exploratorului (/ghid/)
   test_zilnic_e2e.py    # „10 pe zi” în browser (+ seed_zilnic_e2e.py: date de ieri)
   test_engleza_a1_a3.py # explicația după răspuns, vorbirea cu partener, „Gramatica pe scurt”
   test_indicii_pe_punct.py # indiciile pe punct: butoane, stele aurii/argintii, cristale 1 / 0,5 / 0,25, geamăna pe punct
@@ -224,6 +225,9 @@ Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltui
 - **„10 pe zi”** (kv `daily`, câte o zi, ultimele 60): `daily_build()` — întâi caietul la termen, măcar o problemă de matematică, apoi recapitulări amestecate (întrebări rezolvate corect din prima în zilele trecute), completate din caiet înainte de termen; minimum 5 întrebări, altfel setul se reîncearcă la următoarea cerere. Două încercări (da/nu: una), apoi i se arată răspunsul. Terminat → eveniment `daily_done` → regula `daily` (0,25) în `crystals()` (materia „zilnic”), o dată pe zi. Seria (`daily_streak`, calculată înainte în timp) are 2 zile libere pe lună; insigne `d7`, `d14`, `d30`. Evenimentele `review` nu contează la cristale sau la raport.
 - API: `GET /api/daily`, `POST /api/daily/check` {i, val} (părintele primește 403), `GET /api/notebook`, `GET /api/daily/history` (părinte). În joc: cardul de pe hartă (`#dailyCard`), paginile `#zilnic` și `#caiet`, cardul din zona Părinte.
 - Teste: `tests/test_caiet_zilnic.py` (fără browser, cu ceasul mutat pe mai multe zile) și `tests/test_zilnic_e2e.py` (browser; baza pregătită de `tests/seed_zilnic_e2e.py`, pe care `run_e2e_pi.sh` îl rulează înainte de server).
+
+## Ghidul exploratorului (4 dec 2026)
+Pagina `server/static/ghid/index.html` (`/ghid/`, link „📖 Ghidul exploratorului” pe hartă): ghidul jocului pentru Robert, desenat (SVG) și interactiv — 8 opriri pe o hartă (harta jocului, misiunea de matematică, stele și ajutor, geamăna, demonstrațiile, Insula Engleză, „10 pe zi” și caietul, cristale și premiul) + „Cele 5 reguli de aur”; mini-jocuri: variantele (prima alegere 1, a doua 0,5), stelele pe punct (indiciu / Robo / soluție), borcanul cu cristale (~15,4 pe săptămână → 200). Progresul citirii: localStorage `olimp-ghid`. **Când se schimbă regulile, se actualizează și ghidul** (textele din `STOPS`). Test: `tests/test_ghid_e2e.py`.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
