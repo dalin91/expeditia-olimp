@@ -122,7 +122,7 @@ Analizat: grilepro.ro/engleza (B2 First pentru liceeni; teste luate parțial din
    - A1 explicația imediat după răspunsul corect la engleză (gratuită, nu dă răspunsul la o greșeală);
    - A2 vorbirea ca la examen: expresii utile pe fiecare parte, modul „cu partener” (părintele e examinatorul / celălalt candidat; partea 3 până la 3 minute), cronometrul cu ținta;
    - A3 „Gramatica pe scurt”: timpurile pe axa timpului, 70 de verbe neregulate cu căutare, regulile din misiuni, printare.
-2. **Decembrie:** B4 „Caietul de greșeli” (engleză + matematică; întrebările greșite revin după 1, 3, 7 zile), apoi B5 „10 pe zi” (5–7 minute, serie zilnică cu 1–2 zile libere pe lună).
+2. **Decembrie (făcute pe 4 dec):** B4 „Caietul de greșeli” (engleză + matematică; întrebările greșite revin după 1, 3, 7 zile) și B5 „10 pe zi” (5–7 minute, serie zilnică cu 2 zile libere pe lună).
 3. **Ianuarie:** B6 vocabular B1 pe teme, cu cartonașe, Piper și repetare pe cutii (listele după lista oficială Cambridge, exemplele originale), odată cu reevaluarea și misiunile 13+.
 4. **Februarie:** C7 simularea completă B1 cu timpii examenului; apoi C8 „Progresul meu” pentru Robert și, opțional, C9 mediere.
-**De decis înainte de B4–B5:** activitățile zilnice dau cristale puține (ex. 0,25 pe zi completă) sau doar serie, ca să rămână corect obiectivul de 200.
+**Decis de părinte (4 dec):** „10 pe zi” terminat = 0,25 cristale, o dată pe zi (regula `daily`, modificabilă); caietul nu dă cristale separat; seria zilnică dă insigne la 7, 14, 30 de zile. Obiectivul rămâne 200.

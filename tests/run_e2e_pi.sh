@@ -5,10 +5,12 @@
 #   bash tests/run_e2e_pi.sh test_etapa3_e2e.py
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TESTS="${*:-test_etapa3_e2e.py test_etapa2_e2e.py test_server_e2e.py test_placement_e2e.py test_etapa4_e2e.py test_engleza_e2e.py test_engleza_misiuni.py test_indicii_pe_punct.py test_engleza_a1_a3.py}"
+TESTS="${*:-test_etapa3_e2e.py test_etapa2_e2e.py test_server_e2e.py test_placement_e2e.py test_etapa4_e2e.py test_engleza_e2e.py test_engleza_misiuni.py test_indicii_pe_punct.py test_engleza_a1_a3.py test_zilnic_e2e.py}"
 fail=0
 for t in $TESTS; do
   data="$(mktemp -d /tmp/olimp-test.XXXXXX)"
+  seed="$ROOT/tests/seed_${t#test_}"   # unele teste au nevoie de date „din zilele trecute”
+  [ -f "$seed" ] && DATA_DIR="$data" python3 "$seed" >/dev/null
   ( cd "$ROOT/server" && DATA_DIR="$data" PORT=8099 NTFY_URL=http://127.0.0.1:8097 NTFY_TOKEN=test APP_URL=http://x/ REMINDERS=0 WHISPER_URL=http://127.0.0.1:8178 \
       exec python3 server.py > "$data/server.log" 2>&1 ) &
   srv=$!

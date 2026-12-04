@@ -154,7 +154,7 @@ ok(S.streak() == 4, f"seria: 4 săptămâni la rând, pauza nu o rupe ({S.streak
 S.award_badges()
 ok("s4" in S.kv_get("badges", {})[0] and "s8" not in S.kv_get("badges", {})[0], "insigna „4 săptămâni la rând”")
 bl = [b["id"] for b in S.badge_list()]
-ok(bl[:6] == ["c25", "c50", "c75", "c100", "c125", "c150"] and bl[-2:] == ["s4", "s8"], f"insignele: {bl}")
+ok(bl[:6] == ["c25", "c50", "c75", "c100", "c125", "c150"] and bl[-5:] == ["s4", "s8", "d7", "d14", "d30"], f"insignele (cristale până la obiectiv, săptămâni, „10 pe zi”): {bl}")
 
 # ---- 7. export pentru backup-ul de noapte + starea serviciilor
 import sqlite3 as _sq

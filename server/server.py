@@ -8,7 +8,7 @@ Comenzi utile (din directorul cu docker-compose.yml):
   docker compose exec olimp python server.py reset-password   # uiți parola de părinte
   docker compose exec olimp python server.py backup           # backup manual acum
 """
-import datetime, gzip, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.parse, urllib.request, urllib.error
+import datetime, gzip, hashlib, hmac, json, os, random, re, secrets, sqlite3, sys, threading, time, urllib.parse, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -67,6 +67,9 @@ def init_db():
     DATA.mkdir(parents=True, exist_ok=True)
     with db() as con:
         con.execute("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated INTEGER NOT NULL)")
+        # caietul de greșeli (planul B4): cutia 1–3, termenul următoarei repetări; done = învățată
+        con.execute("CREATE TABLE IF NOT EXISTS review (key TEXT NOT NULL, pi INTEGER NOT NULL, j INTEGER NOT NULL, box INTEGER NOT NULL DEFAULT 1, "
+                    "due TEXT NOT NULL, added INTEGER NOT NULL, last INTEGER, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (key, pi, j))")
         con.execute("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, expires INTEGER NOT NULL)")
         con.execute("CREATE TABLE IF NOT EXISTS robo_log (ts INTEGER NOT NULL)")
         # etapa 2: serverul ține evidența răspunsurilor verificate (sursa de adevăr pentru „corect”)
@@ -927,10 +930,10 @@ def pl_summary(att):
 # Cristalele CÂȘTIGATE nu se stochează: se calculează din jurnalul de pe server (verificări, indicii, soluții, gemene,
 # note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
 # Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
-DEFAULT_RULES = {"ok": 1.0, "ok_help1": 0.5, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
+DEFAULT_RULES = {"daily": 0.25, "ok": 1.0, "ok_help1": 0.5, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
                  "en_ok": 0.15, "en_write3": 1.0, "en_write2": 0.5, "en_speak3": 0.5, "en_speak2": 0.25,
                  "try2": 0.5, "try3": 0.0}
-RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help1": "răspuns corect cu un ajutor la acel punct (un indiciu sau Robo)",
+RULE_TXT = {"daily": "„10 pe zi” terminat (o dată pe zi)", "ok": "răspuns corect fără ajutor", "ok_help1": "răspuns corect cu un ajutor la acel punct (un indiciu sau Robo)",
             "ok_help": "răspuns corect cu două sau mai multe ajutoare la acel punct", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
             "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat",
@@ -987,8 +990,12 @@ def crystals():
     solved = set()     # (key, pi, u) — a deschis soluția punctului
     first_ok = {}      # (key, pi, sc, j) -> (ts, ajutat, după soluție, încercări greșite înainte)
     wrong = {}         # (key, pi, sc, j) -> încercări greșite înainte de primul răspuns corect
+    daily_days = set()
     for ts, kind, key, pi, sc, j, u, val, ok in ev:
-        if kind in ("hint", "robo"):
+        if kind == "daily_done" and val and val not in daily_days:
+            daily_days.add(val)
+            earned.append((ts, rules["daily"], "zilnic", f"{RULE_TXT['daily']} · {val}"))
+        elif kind in ("hint", "robo"):
             helped.add(kind, key, pi, sc, u)
         elif kind == "solution" and sc == "o":
             for x in (u or "").split(","):
@@ -1319,6 +1326,7 @@ def badge_list():
     elif out:
         out[-1].update(icon="🏆", label=out[-1]["label"] + " (obiectivul)")
     out += [{"id": f"s{n}", "label": f"{n} săptămâni la rând", "icon": "🔥"} for n in STREAK_BADGES]
+    out += [{"id": f"d{n}", "label": f"{n} zile la rând cu „10 pe zi”", "icon": "⚡"} for n in DAILY_BADGES]
     return out
 
 def evaluate_weeks(now=None):
@@ -1362,13 +1370,15 @@ def _award_badges():
         got, _ = kv_get("badges", {})
         earned = crystals()["earned"]
         s = streak()
+        ds = daily_streak()[0]
         st, _ = kv_get("settings", {})
         msgs = st.get("badgeMsgs") or {}
         new = []
         for b in badge_list():
             if b["id"] in got:
                 continue
-            if (b["id"][0] == "c" and earned >= int(b["id"][1:])) or (b["id"][0] == "s" and s >= int(b["id"][1:])):
+            if (b["id"][0] == "c" and earned >= int(b["id"][1:])) or (b["id"][0] == "s" and s >= int(b["id"][1:])) or \
+                    (b["id"][0] == "d" and ds >= int(b["id"][1:])):
                 got[b["id"]] = int(time.time()); new.append(b)
         if not new:
             return []
@@ -1383,6 +1393,220 @@ def _award_badges():
     except Exception as e:
         print("insigne:", e, flush=True)
         return []
+
+
+# ---------------- caietul de greșeli și „10 pe zi” (planul B4–B5, aprobat de părinte pe 4 dec 2026) ----------------
+# Caietul: o întrebare (matematică sau engleză, cu răspuns verificat automat) la care Robert a greșit măcar o dată, sau la care a
+# deschis soluția înainte s-o rezolve, revine după 1, 3 și 7 zile; dacă o nimerește din prima de 3 ori la rând, e învățată.
+# „10 pe zi”: un set zilnic de până la 10 întrebări — întâi cele din caiet ajunse la termen, apoi recapitulări din ce a rezolvat
+# (măcar una de matematică). Terminat = toate răspunse (corect, sau după 2 încercări i se arată răspunsul) → cristale (regula
+# `daily`, 0,25) o dată pe zi. Seria zilnică are 2 zile libere pe lună; insigne la 7, 14, 30 de zile.
+REVIEW_STEPS = (1, 3, 7)
+REVIEW_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "txt", "fix")
+DAILY_N, DAILY_MIN, DAILY_FREEZES, DAILY_BADGES = 10, 5, 2, (7, 14, 30)
+DAILY_LOCK = threading.Lock()
+
+def day_of(ts):
+    return datetime.date.fromtimestamp(ts).isoformat()
+
+def add_days(d, n):
+    return (datetime.date.fromisoformat(d) + datetime.timedelta(days=n)).isoformat()
+
+def review_ok_part(key, pi, j):
+    try:
+        return find_prob(key, pi)["parts"][j]["t"] in REVIEW_TYPES
+    except (ValueError, IndexError, KeyError, TypeError):
+        return False
+
+def review_sync():
+    """Pune în caiet întrebările noi greșite (sau cu soluția deschisă înainte de rezolvare), din jurnalul copilului."""
+    with db() as con:
+        ev = con.execute("SELECT ts, kind, key, pi, sc, j, u, ok FROM events WHERE parent=0 AND key IS NOT NULL AND kind IN ('check','solution') "
+                         "ORDER BY ts, rowid").fetchall()
+        have = {(k, p, j) for k, p, j in con.execute("SELECT key, pi, j FROM review")}
+    okd, bad = set(), {}
+    for ts, kind, key, pi, sc, j, u, ok in ev:
+        if sc != "o" or key.startswith("f20") or key.startswith("f21"):
+            continue
+        if kind == "check":
+            if ok:
+                okd.add((key, pi, j))
+            elif (key, pi, j) not in okd:
+                bad.setdefault((key, pi, j), ts)
+        elif kind == "solution":
+            try:
+                parts = find_prob(key, pi)["parts"]
+            except ValueError:
+                continue
+            for jj, part in enumerate(parts):
+                if part.get("u", "*") in (u or "").split(",") and (key, pi, jj) not in okd:
+                    bad.setdefault((key, pi, jj), ts)
+    new = [(k, p, j, ts) for (k, p, j), ts in bad.items() if (k, p, j) not in have and review_ok_part(k, p, j)]
+    if new:
+        with LOCK, db() as con:
+            for k, p, j, ts in new:
+                con.execute("INSERT OR IGNORE INTO review (key, pi, j, box, due, added) VALUES (?,?,?,1,?,?)", (k, p, j, add_days(day_of(ts), 1), ts))
+    return len(new)
+
+def review_item(key, pi, j):
+    """Ce vede Robert: întrebarea (fără răspuns), contextul (enunțul / textul secțiunii) și ascultarea, dacă e cazul."""
+    if key.startswith("e"):
+        m = next(m for m in PUBLIC_EN["missions"] if f"e{m['nr']}" == key)
+        sec = m["probs"][pi]; p = sec["parts"][j]
+        return {"key": key, "pi": pi, "j": j, "subj": "engleza", "mission": mission_label(key), "label": sec["title"], "t": p["t"],
+                "q": p["q"], "o": p.get("o"), "orig": p.get("orig"), "ctx": sec.get("html") or "", "audio": sec.get("audio"), "iaudio": p.get("audio")}
+    boss = key.startswith("s-")
+    pr = (next(b for b in PUBLIC["bosses"] if "s-" + b["id"] == key)["probs"] if boss else PUBLIC["fise"][key[1:]]["probs"])[pi]
+    p = pr["parts"][j]
+    return {"key": key, "pi": pi, "j": j, "subj": "mate", "mission": mission_label(key), "label": part_label(key, pi, "o", j)[0], "t": p["t"],
+            "q": p["q"], "o": p.get("o"), "ctx": pr.get("html") or "<i>Enunțul este în subiectul oficial al concursului.</i>", "audio": None, "iaudio": None}
+
+def practice_pool(today):
+    """Recapitulări: întrebări rezolvate corect din prima, în zilele de dinainte, care nu sunt în caiet."""
+    with db() as con:
+        ev = con.execute("SELECT ts, key, pi, j, ok FROM events WHERE parent=0 AND kind='check' AND sc='o' AND key IS NOT NULL ORDER BY ts, rowid").fetchall()
+        inrev = {(k, p, j) for k, p, j in con.execute("SELECT key, pi, j FROM review")}
+    first = {}
+    for ts, key, pi, j, ok in ev:
+        first.setdefault((key, pi, j), (ts, ok))
+    return sorted(k for k, (ts, ok) in first.items() if ok and day_of(ts) < today and k not in inrev and review_ok_part(*k) and not k[0] in ("f20", "f21"))
+
+def daily_build(today):
+    review_sync()
+    with db() as con:
+        due = con.execute("SELECT key, pi, j FROM review WHERE done=0 AND due<=? ORDER BY due, added", (today,)).fetchall()
+        ahead = con.execute("SELECT key, pi, j FROM review WHERE done=0 AND due>? ORDER BY due, added", (today,)).fetchall()
+    items = [["caiet", k, p, j] for k, p, j in due][:DAILY_N]
+    rnd = random.Random(today)
+    pool = practice_pool(today); rnd.shuffle(pool)
+    math_p = [x for x in pool if not x[0].startswith("e")]; en_p = [x for x in pool if x[0].startswith("e")]
+    if math_p and len(items) < DAILY_N and not any(not x[1].startswith("e") for x in items):
+        items.append(["recap", *math_p.pop(0)])   # măcar o problemă de matematică de încălzire
+    while len(items) < DAILY_N and (math_p or en_p):
+        src = en_p if (len(items) % 2 == 0 and en_p) or not math_p else math_p
+        items.append(["recap", *src.pop(0)])
+    for k, p, j in ahead:   # dacă tot nu sunt 10: din caiet, înainte de termen
+        if len(items) >= DAILY_N:
+            break
+        items.append(["caiet", k, p, j])
+    return {"items": items if len(items) >= DAILY_MIN else [], "st": {}, "completed": None}
+
+def daily_today(create=True):
+    today = datetime.date.today().isoformat()
+    d, _ = kv_get("daily", {})
+    if create and (today not in d or (not d[today].get("items") and not d[today].get("completed"))):   # gol = încă prea puține exerciții: se reîncearcă
+        d[today] = daily_build(today)
+        for k in sorted(d)[:-60]:
+            d.pop(k)
+        kv_set("daily", d)
+    return today, d, d.get(today)
+
+def daily_streak():
+    with db() as con:
+        days = {r[0] for r in con.execute("SELECT val FROM events WHERE parent=0 AND kind='daily_done'")}
+    if not days:
+        return 0, DAILY_FREEZES
+    t = datetime.date.today()
+    d = datetime.date.fromisoformat(min(days))
+    n, used = 0, {}
+    while d < t:   # în ordine, de la prima zi: o zi lipsă folosește o zi liberă a lunii (doar dacă există o serie), altfel seria o ia de la 0
+        if d.isoformat() in days:
+            n += 1
+        elif n:
+            mk = d.strftime("%Y-%m")
+            if used.get(mk, 0) < DAILY_FREEZES:
+                used[mk] = used.get(mk, 0) + 1
+            else:
+                n = 0
+        d += datetime.timedelta(days=1)
+    if t.isoformat() in days:   # azi, dacă e făcut; dacă nu, seria încă nu e pierdută
+        n += 1
+    return n, DAILY_FREEZES - used.get(t.strftime("%Y-%m"), 0)
+
+def notebook_counts(today=None):
+    today = today or datetime.date.today().isoformat()
+    with db() as con:
+        r = con.execute("SELECT SUM(done=0), SUM(done=0 AND due<=?), SUM(done=1) FROM review", (today,)).fetchone()
+    return {"open": r[0] or 0, "due": r[1] or 0, "learned": r[2] or 0}
+
+def daily_state(today, day):
+    items = []
+    for i, (src, k, p, j) in enumerate((day or {}).get("items") or []):
+        try:
+            it = review_item(k, p, j)
+        except Exception:
+            continue
+        it.update(i=i, src=src, st=(day.get("st") or {}).get(str(i)) or {})
+        items.append(it)
+    n, freezes = daily_streak()
+    done = sum(1 for x in items if x["st"].get("done"))
+    return {"date": today, "items": items, "done": done, "total": len(items), "completed": (day or {}).get("completed"),
+            "streak": n, "freezes": freezes, "notebook": notebook_counts(today), "min": DAILY_MIN}
+
+def review_move(con, key, pi, j, ok, today):
+    """Prima încercare de azi la o întrebare: corect → cutia următoare (3, apoi 7 zile; după a treia, învățată); greșit → de la capăt."""
+    r = con.execute("SELECT box FROM review WHERE key=? AND pi=? AND j=?", (key, pi, j)).fetchone()
+    if not r:
+        if not ok:
+            con.execute("INSERT OR IGNORE INTO review (key, pi, j, box, due, added) VALUES (?,?,?,1,?,?)", (key, pi, j, add_days(today, 1), int(time.time())))
+        return
+    box = r[0]
+    if ok and box >= len(REVIEW_STEPS):
+        con.execute("UPDATE review SET done=1, last=? WHERE key=? AND pi=? AND j=?", (int(time.time()), key, pi, j))
+    elif ok:
+        con.execute("UPDATE review SET box=?, due=?, last=? WHERE key=? AND pi=? AND j=?", (box + 1, add_days(today, REVIEW_STEPS[box]), int(time.time()), key, pi, j))
+    else:
+        con.execute("UPDATE review SET box=1, due=?, last=? WHERE key=? AND pi=? AND j=?", (add_days(today, 1), int(time.time()), key, pi, j))
+
+def daily_check(i, val):
+    with DAILY_LOCK:
+        today, d, day = daily_today()
+        if not day or not (0 <= i < len(day["items"])):
+            raise ValueError("întrebare necunoscută")
+        src, key, pi, j = day["items"][i]
+        st = day["st"].setdefault(str(i), {"tries": 0, "ok": False, "done": False})
+        if st["done"]:
+            return {"ok": st["ok"], "st": st}
+        part = find_prob(key, pi)["parts"][j]
+        ok, msg = check_part(part, str(val)[:500])
+        st["tries"] += 1; st["val"] = str(val)[:200]
+        with LOCK, db() as con:
+            if st["tries"] == 1:
+                review_move(con, key, pi, j, ok, today)
+            log_event(con, "review", key, pi, "o", j, val=val, ok=1 if ok else 0)
+        out = {"ok": ok, "msg": msg}
+        if ok:
+            st.update(ok=True, done=True)
+            if key.startswith("e") and part.get("why"):
+                st["why"] = part["why"]
+        elif st["tries"] >= (1 if part["t"] == "yn" else 2):
+            st.update(done=True, ans=answer_text(part))
+        finished = all(str(k) in day["st"] and day["st"][str(k)]["done"] for k in range(len(day["items"])))
+        newly = finished and not day.get("completed")
+        if newly:
+            day["completed"] = int(time.time())
+            with LOCK, db() as con:
+                log_event(con, "daily_done", val=today)
+        kv_set("daily", d)
+    if newly:
+        threading.Thread(target=award_badges, daemon=True).start()
+    out.update(st=st, completed=day.get("completed"), newly=newly)
+    return out
+
+def notebook_list():
+    review_sync()
+    today = datetime.date.today().isoformat()
+    with db() as con:
+        rows = con.execute("SELECT key, pi, j, box, due, done FROM review ORDER BY done, due, added").fetchall()
+    out = []
+    for key, pi, j, box, due, done in rows:
+        try:
+            it = review_item(key, pi, j)
+        except Exception:
+            continue
+        out.append({"subj": it["subj"], "mission": it["mission"], "label": it["label"], "q": it["q"],   # HTML din conținutul nostru (formulele rămân formule)
+                    "box": box, "due": due, "done": bool(done), "today": not done and due <= today})
+    return {"items": out, "counts": notebook_counts(today), "steps": REVIEW_STEPS}
 
 # ---------------- HTTP ----------------
 GZ_CACHE = {}
@@ -1473,6 +1697,20 @@ class H(BaseHTTPRequestHandler):
             if not self.need_parent():
                 return
             return self.send(200, progress_report(), extra={"Cache-Control": "no-store"})
+        if p == "/api/daily":     # „10 pe zi” de azi (se construiește la prima cerere a zilei)
+            with DAILY_LOCK:
+                today, _, day = daily_today()
+            return self.send(200, daily_state(today, day), extra={"Cache-Control": "no-store"})
+        if p == "/api/notebook":  # caietul de greșeli
+            return self.send(200, notebook_list(), extra={"Cache-Control": "no-store"})
+        if p == "/api/daily/history":   # zona Părinte: ultimele 14 zile
+            if not self.need_parent():
+                return
+            d, _ = kv_get("daily", {})
+            n, fr = daily_streak()
+            return self.send(200, {"days": {k: {"total": len(v.get("items") or []), "done": sum(1 for x in (v.get("st") or {}).values() if x.get("done")),
+                                                "completed": bool(v.get("completed"))} for k, v in sorted(d.items())[-14:]},
+                                   "streak": n, "freezes": fr, "notebook": notebook_counts()}, extra={"Cache-Control": "no-store"})
         if p == "/api/robo":   # zona Părinte: cât a costat Robo luna aceasta
             if not self.need_parent():
                 return
@@ -1690,6 +1928,13 @@ class H(BaseHTTPRequestHandler):
             good = score >= READ_PASS
             record_check(key, pi, sc, j, heard[:200], good, parent=valid_session(self.token()))
             return self.send(200, {"ok": good, "heard": heard, "words": words, "score": round(score, 2)})
+        if p == "/api/daily/check":
+            if valid_session(self.token()):
+                return self.send(403, {"error": "„10 pe zi” îl face Robert; părintele doar îl vede."})
+            try:
+                return self.send(200, daily_check(int(b.get("i")), b.get("val", "")))
+            except (ValueError, TypeError):
+                return self.send(400, {"error": "întrebare necunoscută"})
         if p == "/api/hint":
             try:
                 key, pi, grid = str(b.get("key", "")), int(b.get("pi")), bool(b.get("grid"))

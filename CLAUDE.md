@@ -67,6 +67,8 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
   test_robo.py          # Robo cu Claude: model, plafon lunar, limita din Console (API fals, fără browser)
   test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
+  test_caiet_zilnic.py  # caietul de greșeli și „10 pe zi” (fără browser, ceas mutat)
+  test_zilnic_e2e.py    # „10 pe zi” în browser (+ seed_zilnic_e2e.py: date de ieri)
   test_engleza_a1_a3.py # explicația după răspuns, vorbirea cu partener, „Gramatica pe scurt”
   test_indicii_pe_punct.py # indiciile pe punct: butoane, stele aurii/argintii, cristale 1 / 0,5 / 0,25, geamăna pe punct
   test_placement_e2e.py  # testul de engleză
@@ -216,6 +218,12 @@ Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltui
 - **A2:** la vorbire, „Expresii utile (Partea N)” și bifa „👥 Cu partener (părintele)” (`st.partner`) cu instrucțiuni pentru părinte; cu partener, partea 3 ține până la 3 minute (`speakSecs`). Cronometrul arată „timp / ~țintă”. Textele: `SPEAK_HELP` în `content/english_reference.py` → `english.json` `ref.speak`.
 - **A3:** pagina `#gramatica` (`renderGrammar`): `TENSES` (9, cu axa timpului), `IRREGULAR` (70) din `content/english_reference.py` + regulile secțiunilor gramatică / școală / atenție din misiuni (`ref.rules`); buton pe Insula Engleză și link în fiecare regulă de gramatică; printare cu `@media print`.
 - Test: `tests/test_engleza_a1_a3.py` (în `run_e2e_pi.sh`).
+
+## Caietul de greșeli și „10 pe zi” (B4–B5, 4 dec 2026)
+- **Caietul** (tabela `review`: key, pi, j, cutia 1–3, termenul, done): `review_sync()` pune în caiet orice întrebare cu răspuns verificat automat (`REVIEW_TYPES`, fără grile, așezări, citire) la care Robert a greșit măcar o dată sau a deschis soluția înainte s-o rezolve; termen a doua zi. Prima încercare din „10 pe zi”: corect → cutia următoare (peste 3, apoi 7 zile; după a treia, învățată), greșit → cutia 1, mâine (`review_move`).
+- **„10 pe zi”** (kv `daily`, câte o zi, ultimele 60): `daily_build()` — întâi caietul la termen, măcar o problemă de matematică, apoi recapitulări amestecate (întrebări rezolvate corect din prima în zilele trecute), completate din caiet înainte de termen; minimum 5 întrebări, altfel setul se reîncearcă la următoarea cerere. Două încercări (da/nu: una), apoi i se arată răspunsul. Terminat → eveniment `daily_done` → regula `daily` (0,25) în `crystals()` (materia „zilnic”), o dată pe zi. Seria (`daily_streak`, calculată înainte în timp) are 2 zile libere pe lună; insigne `d7`, `d14`, `d30`. Evenimentele `review` nu contează la cristale sau la raport.
+- API: `GET /api/daily`, `POST /api/daily/check` {i, val} (părintele primește 403), `GET /api/notebook`, `GET /api/daily/history` (părinte). În joc: cardul de pe hartă (`#dailyCard`), paginile `#zilnic` și `#caiet`, cardul din zona Părinte.
+- Teste: `tests/test_caiet_zilnic.py` (fără browser, cu ceasul mutat pe mai multe zile) și `tests/test_zilnic_e2e.py` (browser; baza pregătită de `tests/seed_zilnic_e2e.py`, pe care `run_e2e_pi.sh` îl rulează înainte de server).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

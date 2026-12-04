@@ -306,7 +306,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
   if(EN)h+=`<div class="tabs" role="tablist"><button data-track="mate" class="${TRACK==='mate'?'on':''}" role="tab">Matematică</button><button data-track="en" class="${TRACK==='en'?'on':''}" role="tab">Engleză</button></div>`;
   if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.en?'Engleză '+n.nr+' · '+escT(n.em.tema):n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
   else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
-  h+=`<p class="sync" id="sync"></p><div class="path">`;
+  h+=`<div id="dailyCard"></div><p class="sync" id="sync"></p><div class="path">`;
   let lastPl=-1;
   if(TRACK==='en'){h+=`<div class="planet"><div class="ph"><span class="orb" style="background:#7ad3ff"></span><span><b>Insula Engleză</b><small>B1 Preliminary → B2 First · 2 misiuni pe săptămână</small></span></div>`+(EN.ref?`<button class="ghost" data-go="gramatica" style="width:100%;margin:4px 0 8px">📘 Gramatica pe scurt: timpuri, verbe neregulate, reguli</button>`:'');
     NODES.forEach((n,i)=>{if(!n.en)return;const m=S.m[n.key],ok=unlocked(i);
@@ -320,7 +320,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
       <span class="t"><b>${escT(n.boss.titlu)}</b><small>${escT(n.boss.sub)}</small><br><span class="stars">${m&&m.done?starsHTML(m.gold||0,m.silver||0,12)+(m.solo?' <span class="solo">SOLO</span>':''):ok?'Deschisă':'Se deschide după misiunile de dinainte'}</span></span></button>`}
     else{const f=C.fise[n.nr];h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}">
       <span class="n">${n.nr}</span><span class="t"><b>${escT(f.tema)}</b><small>${n.type==='grid'?'Grilă · 12 întrebări':'3 probe'} · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${openTwins(n.key)?' · <span class="tag">geamănă de rezolvat</span>':''}${m&&m.done&&m.silver?' · <span class="tag">cu ajutor</span>':''}${proofWaiting(m)?' · <span class="tag">așteaptă confirmarea părintelui</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,9)}${m.solo?' <span class="solo">SOLO</span>':''}</span>`:''}</span></button>`}});
-  h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+  h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;loadDailyCard();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
   $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(!unlocked(i)&&!parentMode){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go});
   const cur=$('.mis.cur');if(cur&&window.scrollY<10)setTimeout(()=>{},0)}
@@ -666,6 +666,61 @@ function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY
   $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;if(!parentMode)logHint(n.key,+b.dataset.gh,true,1);touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
   const r=$('[data-gr]');if(r)r.onclick=async()=>{await parentCall(()=>api('POST','/api/reset-mission',{key:n.key},true));m.g={ans:{},hint:{},sub:false,correct:0,res:{}};recompute(n);touch();rr()}}
 
+
+/* ---------- „10 pe zi” și caietul de greșeli (planul B4–B5): pe server; telefonul doar le arată ---------- */
+let DAILY=null;
+async function loadDailyCard(){const el=$('#dailyCard');if(!el)return;let D;try{D=await api('GET','/api/daily')}catch(e){el.innerHTML='';return}DAILY=D;if(!$('#dailyCard'))return;
+  const nb=D.notebook||{},cb=nb.open?` · 📒 ${nb.open} în caiet`:'';
+  if(!D.total){el.innerHTML=`<p class="note" style="margin:6px 0">⚡ <b>10 pe zi</b> pornește după primele misiuni (are nevoie de cel puțin ${D.min} întrebări rezolvate în zilele trecute)${cb}.</p>`;return}
+  el.innerHTML=`<button class="${D.completed?'ghost':'pri'}" data-daily style="width:100%;margin:6px 0">${D.completed?'✅ 10 pe zi: gata azi':`⚡ 10 pe zi · azi ${D.done}/${D.total}`}${D.streak?` · 🔥 ${D.streak} ${D.streak===1?'zi':'zile'}`:''}${cb}</button>`;
+  $('[data-daily]').onclick=()=>location.hash='zilnic'}
+function dInput(it){const st=it.st||{},dis=st.done||parentMode?'disabled':'',id='d'+it.i;
+  if(['yn','cmp','mc'].includes(it.t)){const opts=it.t==='yn'?['da','nu']:it.t==='cmp'?['<','=','>']:it.o||[];
+    return `<div class="row choice">${opts.map(o=>`<button data-dpick="${it.i}" data-v="${escT(o)}" class="${st.val===o?'sel':''}" ${dis}>${it.t==='yn'?(o==='da'?'Da':'Nu'):escT(o)}</button>`).join('')}</div>`}
+  const ph=it.t==='num'?'număr':it.t==='str'?'cifre':it.t==='pairs'?'ex: (2,5), (7,2)':it.t==='set'?'numere separate prin virgulă':it.t==='fix'?'scrie propoziția corectată':'răspunsul tău';
+  const val=st.val!=null?st.val:(it.t==='fix'?it.orig||'':'');
+  return `<div class="row"><input id="${id}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="${it.t==='num'?'numeric':['set','str'].includes(it.t)?'decimal':'text'}" placeholder="${ph}" value="${escT(val)}" ${dis}><button class="pri" data-dchk="${it.i}" ${dis}>Verifică</button></div>`}
+function dCard(it){const st=it.st||{};
+  let fb=st.ok?`<div class="fb ok">Corect!${st.tries>1?' (din '+st.tries+' încercări)':''}</div>`+(st.why?`<div class="why">💡 ${escT(st.why)}</div>`:''):st.done?`<div class="fb no">Răspunsul corect: ${escT(st.ans||'')}</div>`:`<div class="fb" id="dfb${it.i}"></div>`;
+  return `<section class="card" id="dq${it.i}"><p class="note" style="margin:0 0 6px">${it.src==='caiet'?'📒 Din caietul de greșeli':'🔁 Recapitulare'} · ${escT(it.mission)} · ${escT(it.label)}</p>
+   <details ${it.subj==='mate'?'open':''}><summary class="note">${it.subj==='mate'?'Enunțul':'Textul și regula secțiunii'}</summary><div class="stmt">${it.ctx||''}</div></details>
+   ${it.audio?`<audio controls preload="none" src="${it.audio}" style="width:100%;margin:6px 0"></audio>`:''}${it.iaudio?`<audio controls preload="none" src="${it.iaudio}" style="width:100%;margin:6px 0"></audio>`:''}
+   <div class="q" style="margin:8px 0"><b>${it.q}</b></div>${dInput(it)}${fb}</section>`}
+async function renderDaily(){curKey=null;stopTick();$('#app').innerHTML='<p class="note">Se încarcă…</p>';let D;
+  try{D=await api('GET','/api/daily')}catch(e){$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>⚡ 10 pe zi</h2></div><p class="note">„10 pe zi” are nevoie de legătura cu serverul. Încearcă din nou puțin mai târziu.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
+  DAILY=D;drawDaily()}
+function drawDaily(){const D=DAILY,y=window.scrollY,nb=D.notebook||{};
+  let h=`<div class="mhead"><button class="back" data-back>← Harta</button><small>${new Date(D.date+'T12:00').toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'})}</small><h2>⚡ 10 pe zi</h2>
+   <p class="note">5–7 minute. Întâi întrebările din caietul de greșeli care trebuie repetate azi, apoi câteva recapitulări. Ai două încercări; după a doua vezi răspunsul. Când le termini pe toate: +0,25 💎 și seria crește.${parentMode?' <b>Ca părinte doar vezi setul; îl rezolvă Robert.</b>':''}</p></div>`;
+  h+=`<div class="card"><b>Azi: ${D.done} din ${D.total}</b>${D.completed?' · ✅ gata!':''}<div class="goal" style="display:block;margin:6px 0"><i style="width:${D.total?D.done/D.total*100:0}%"></i></div>
+   <p class="note" style="margin:0">🔥 Seria: ${D.streak} ${D.streak===1?'zi':'zile'} · zile libere rămase luna asta: ${D.freezes} · <a href="#caiet">📒 Caietul de greșeli (${nb.open||0})</a></p></div>`;
+  if(!D.total)h+=`<p class="note">Încă nu sunt destule întrebări rezolvate în zilele trecute (trebuie cel puțin ${D.min}). Fă o misiune, iar de mâine apare și setul zilnic.</p>`;
+  h+=D.items.map(dCard).join('');
+  if(D.completed)h+=`<p class="fb ok" style="text-align:center;margin:12px 0 24px">Gata pe azi! Bravo! Revino mâine pentru setul următor.</p>`;
+  $('#app').innerHTML=h;math($('#app'));$('[data-back]').onclick=()=>location.hash='harta';window.scrollTo(0,y);
+  const send=async(i,val,btns)=>{if(parentMode)return;btns.forEach(b=>b.disabled=true);let r;
+    try{r=await api('POST','/api/daily/check',{i,val})}catch(e){btns.forEach(b=>b.disabled=false);toast(e.status?e.message:'Nu e legătură cu serverul. Încearcă din nou.');return}
+    const it=DAILY.items.find(x=>x.i===i);it.st=r.st;DAILY.done=DAILY.items.filter(x=>x.st&&x.st.done).length;DAILY.completed=r.completed;
+    if(r.newly){toast('Gata pe azi! +0,25 💎');loadCry();try{const D=await api('GET','/api/daily');DAILY=D}catch(e){}}
+    drawDaily();if(!r.ok&&!r.st.done){const f=$('#dfb'+i);if(f){f.className='fb no';f.textContent=r.msg||'Mai încearcă.'}}};
+  $$('[data-dchk]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dchk,inp=$('#d'+i);if(!inp.value.trim())return;send(i,inp.value,[b])});
+  $$('[data-dpick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dpick;send(i,b.dataset.v,$$(`[data-dpick="${i}"]`))})}
+async function renderNotebook(){curKey=null;stopTick();let N;
+  try{N=await api('GET','/api/notebook')}catch(e){$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>📒 Caietul de greșeli</h2></div><p class="note">Caietul are nevoie de legătura cu serverul.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
+  const c=N.counts,row=x=>`<div class="card" style="padding:10px 12px;margin:6px 0"><p class="note" style="margin:0">${x.subj==='mate'?'🧮':'🇬🇧'} ${escT(x.mission)} · ${escT(x.label)}</p><div style="margin:4px 0">${x.q}</div>
+    <p class="note" style="margin:0">${x.done?'✅ învățată':x.today?'De repetat azi, în „10 pe zi”':'Revine pe '+new Date(x.due+'T12:00').toLocaleDateString('ro-RO',{day:'numeric',month:'long'})} · repetarea ${Math.min(x.box,3)} din 3</p></div>`;
+  const open=N.items.filter(x=>!x.done),done=N.items.filter(x=>x.done);
+  $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>📒 Caietul de greșeli</h2>
+   <p class="note">Aici ajung întrebările la care ai greșit sau la care ai deschis soluția înainte să le rezolvi. Revin în „10 pe zi” după 1, 3 și 7 zile. Dacă le nimerești din prima de trei ori la rând, le-ai învățat și ies din caiet.</p></div>
+   <div class="card"><b>${c.open} de recuperat</b> · ${c.due} azi · ${c.learned} învățate <div class="row" style="margin-top:8px"><button class="pri" data-daily>⚡ Deschide „10 pe zi”</button></div></div>
+   ${open.map(row).join('')||'<p class="note">Caietul e gol. Bravo!</p>'}${done.length?`<details style="margin:10px 0 24px"><summary class="note">Învățate (${done.length})</summary>${done.map(row).join('')}</details>`:''}`;
+  math($('#app'));$('[data-back]').onclick=()=>location.hash='harta';$('[data-daily]').onclick=()=>location.hash='zilnic';window.scrollTo(0,0)}
+async function loadDailyPar(){const el=$('#dailyPar');if(!el)return;let H;try{H=await api('GET','/api/daily/history',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+  const days=Object.entries(H.days),nb=H.notebook;
+  el.innerHTML=`<p style="margin:0 0 6px">🔥 Seria: <b>${H.streak}</b> ${H.streak===1?'zi':'zile'} · zile libere rămase luna asta: ${H.freezes} · 📒 caiet: ${nb.open} de recuperat (${nb.due} azi), ${nb.learned} învățate</p>
+   <div class="row" style="gap:4px;flex-wrap:wrap">${days.length?days.map(([d,x])=>`<span class="tag" title="${d}: ${x.done}/${x.total}">${new Date(d+'T12:00').toLocaleDateString('ro-RO',{day:'numeric',month:'short'})} ${x.completed?'✅':x.done?'◐ '+x.done+'/'+x.total:x.total?'·':'–'}</span>`).join(''):'<span class="note">Încă nicio zi.</span>'}</div>
+   <p class="note">Robert primește 0,25 💎 pentru fiecare zi terminată (o dată pe zi; regula „10 pe zi” din Cristale). Are 2 zile libere pe lună care nu-i rup seria; insigne la 7, 14 și 30 de zile.</p>`}
+
 /* ---------- Robo (Claude) ---------- */
 function plain(html){const d=document.createElement('div');d.innerHTML=html||'';return d.textContent.replace(/\s+/g,' ').trim()}
 function roboUI(n,pi,u){const k=pi+'_'+uid(u),box=$('#robo'+k),pr=partsOf(n)[pi],L=unitsOf(pr).length>1?uLbl(u):'';if(!box)return;if(box.innerHTML){box.innerHTML='';return}
@@ -704,7 +759,7 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar()}
+  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar();loadDailyPar()}
 /* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
 async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=await api('GET','/api/robo',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   if(!R.active){el.innerHTML=`<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia ${R.provider==='openrouter'?'<code>OPENROUTER_API_KEY</code>':'<code>ANTHROPIC_API_KEY</code> sau <code>OPENROUTER_API_KEY</code>'}.</p>`;return}
@@ -743,7 +798,7 @@ async function loadWeekPar(){const el=$('#weekPar');if(!el)return;let W;try{W=aw
   $$('[data-wtest]').forEach(b=>b.onclick=async()=>{const r=await parentCall(()=>api('POST','/api/week/test',{slot:b.dataset.wtest==='raport'?'raport':+b.dataset.wtest},true));toast(`Probă trimisă ție pe ntfy: „${r.title}” — ${r.body}`)})}
 /* ---------- cristale în zona părintelui (etapa 4) ---------- */
 function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…</p>';const g=c.goal;
-  return `<p style="font-size:22px;margin:0 0 4px"><b>${fmtC(c.balance)}</b> cristale <span class="note" style="font-size:14px">(câștigate ${fmtC(c.earned)}${c.bySubject.mate?' · mate '+fmtC(c.bySubject.mate):''}${c.bySubject.engleza?' · engleză '+fmtC(c.bySubject.engleza):''} · folosite ${fmtC(c.spent)})</span></p>${cryGoalHTML(c)}
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${fmtC(c.balance)}</b> cristale <span class="note" style="font-size:14px">(câștigate ${fmtC(c.earned)}${c.bySubject.mate?' · mate '+fmtC(c.bySubject.mate):''}${c.bySubject.engleza?' · engleză '+fmtC(c.bySubject.engleza):''}${c.bySubject.zilnic?' · 10 pe zi '+fmtC(c.bySubject.zilnic):''} · folosite ${fmtC(c.spent)})</span></p>${cryGoalHTML(c)}
    <h4 style="margin:14px 0 6px">Acordă o recompensă</h4><div class="row"><input id="spA" inputmode="decimal" placeholder="cristale" style="width:110px;flex:none"><input id="spR" placeholder="pentru ce (ex: 100 RON credit jocuri PC)"></div>
    <div class="row" style="margin-top:6px"><button class="pri" id="spGo">Scade cristalele</button><button class="ghost" id="spFix">Corecție (+/−)</button></div>
    <details style="margin-top:12px"><summary class="note">Obiectiv și reguli (toate se recalculează)</summary>
@@ -824,6 +879,7 @@ function drawParent(){
    <div class="card"><h3>Progres pe teme</h3><div id="repPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>💎 Cristale</h3><div id="cryPar">${cryParHTML()}</div></div>
+   <div class="card"><h3>⚡ 10 pe zi și caietul de greșeli</h3><div id="dailyPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>🤖 Robo</h3><div id="roboPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Demonstrații de validat</h3><div id="proofsList">${proofsHTML()}</div></div>
    <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
@@ -864,7 +920,7 @@ function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibi
 /* ---------- rutare ---------- */
 function route(){const h=location.hash.slice(1);closeModal();if(!C)return;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
-  if(h==='parinte')renderParent();else if(h==='gramatica'&&EN&&EN.ref)renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
+  if(h==='parinte')renderParent();else if(h==='zilnic')renderDaily();else if(h==='caiet')renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
 /* ---------- „Gramatica pe scurt” (planul A3): timpurile pe axa timpului, verbele neregulate, regulile din misiuni; se poate printa ---------- */
 const TL={habit:['dots','dots','dots'],now:['','dot',''],past:['dot','',''],past_span:['on','',''],past_now:['on','on',''],before_past:['dot','',''],future:['','','dot'],past_habit:['dots','','']};
 function renderGrammar(){curKey=null;if(tick){clearInterval(tick);tick=null}const R=EN.ref;
