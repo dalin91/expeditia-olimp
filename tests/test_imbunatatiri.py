@@ -97,5 +97,31 @@ except SystemExit: pass
 S.datetime.datetime = real
 ok(len([x for x in SENT if x[1] == "Raportul săptămânii"]) == 1, "vineri la 19:00: raportul pleacă o singură dată către părinte")
 
+# ---- 5. notarea direct din notificare
+SENT.clear()
+S.record_check("f1", 0, "oc", 2, "400", True)
+import base64
+S.H.__init__ = lambda *a, **k: None
+with S.LOCK, S.db() as con:
+    con.execute("INSERT INTO proofs (key, pi, sc, j, photo, self, grade, miss, submitted) VALUES ('f1',0,'o',2,NULL,3,NULL,0,?)", (int(datetime.datetime.now().timestamp()),))
+acts = S.grade_actions("f1", 0, "o", 2)
+ok(acts and len(acts) == 3 and [a["label"] for a in acts][0].startswith("Complet") and acts[0]["url"] == "https://joc.test/api/grade-link", "3 butoane în notificare, către adresa jocului")
+tok = json.loads(acts[1]["body"])["t"]
+class Req:   # apel direct al rutei, fără server HTTP
+    def __init__(self, body): self.body_ = body; self.out = None
+def call(path, body):
+    h = S.H.__new__(S.H); h.path = path; h.headers = {"Content-Length": "0"}; h.command = "POST"
+    h.body = lambda: body; h.token = lambda: ""; res = {}
+    h.send = lambda code, obj=None, **k: res.update(code=code, obj=obj)
+    h.do_POST(); return res
+r1 = call("/api/grade-link", {"t": tok, "g": 2})
+with S.db() as con: g = con.execute("SELECT grade FROM proofs WHERE key='f1' AND pi=0 AND sc='o' AND j=2").fetchone()[0]
+ok(r1["code"] == 200 and g == 2, "butonul „Jumătate” notează demonstrația fără parolă")
+ok(any(x[0] == S.NTFY_CHILD and "jumătate" in x[2] for x in SENT), "Robert primește nota, ca la notarea din aplicație")
+ok(call("/api/grade-link", {"t": tok, "g": 3})["code"] == 409, "al doilea buton apăsat → „Deja notat” (codul e de unică folosință)")
+ok(call("/api/grade-link", {"t": "inventat", "g": 3})["code"] == 403, "cod inventat → refuzat")
+acts2 = S.grade_actions("f1", 0, "o", 2); S.do_grade("f1", 0, "o", 2, 3)
+ok(call("/api/grade-link", {"t": json.loads(acts2[0]["body"])["t"], "g": 0})["code"] == 409, "după notarea din aplicație, butoanele vechi nu mai schimbă nota")
+
 if "--" in sys.argv: pass
 print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)

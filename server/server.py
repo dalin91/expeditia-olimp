@@ -61,6 +61,7 @@ def init_db():
         con.execute("CREATE TABLE IF NOT EXISTS proofs (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
                     "PRIMARY KEY (key, pi, sc, j))")
+        con.execute("CREATE TABLE IF NOT EXISTS grade_links (token TEXT PRIMARY KEY, key TEXT, pi INTEGER, sc TEXT, j INTEGER, expires INTEGER, used INTEGER)")
         for col in ("text TEXT", "audio TEXT", "transcript TEXT", "asr TEXT", "note TEXT", "lint TEXT"):   # etapa 7: compuneri, vorbire, comentariul părintelui
             try:
                 con.execute("ALTER TABLE proofs ADD COLUMN " + col)
@@ -517,6 +518,52 @@ def load_public():
     pe = STATIC / "english.json"
     PUBLIC_EN = json.loads(pe.read_text(encoding="utf-8")) if pe.exists() else {}
 
+def award_badges():   # (insignele: îmbunătățirea 6)
+    pass
+
+def do_grade(key, pi, sc, j, grade, miss=False, note=None):
+    """Nota părintelui pentru o demonstrație / compunere / înregistrare + notificarea pentru copil. False dacă nu a fost trimisă."""
+    with LOCK, db() as con:
+        cur = con.execute("UPDATE proofs SET grade=?, miss=?, graded=?, note=? WHERE key=? AND pi=? AND sc=? AND j=?",
+                          (grade, int(miss), int(time.time()), note, key, pi, sc, j))
+        kind = con.execute("SELECT audio IS NOT NULL FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc, j)).fetchone()
+        if not cur.rowcount:
+            return False
+        log_event(con, "proof_grade", key, pi, sc, j, val=grade, ok=int(miss), parent=True)
+        ctl_ok = con.execute("SELECT ok FROM checks WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc + "c", j)).fetchone()
+        con.execute("UPDATE grade_links SET used=? WHERE key=? AND pi=? AND sc=? AND j=? AND used IS NULL", (int(time.time()), key, pi, sc, j))
+    stars = grade if grade else (1 if ctl_ok and ctl_ok[0] else 0)
+    lbl, q = part_label(key, pi, sc, j)
+    verdict = {3: "complet", 2: "jumătate", 0: "nu e încă bună"}[grade]
+    if key.startswith("e"):
+        verdict = {3: "foarte bună", 2: "bună, cu de lucru", 0: "de refăcut"}[grade]
+    msg = f"{mission_label(key)} · {lbl}: {verdict} · {'★' * stars or 'fără stele'}"
+    if miss and key.startswith("e") and kind and kind[0]:
+        msg += "\nMai lucrează la pronunție și la gramatică: ascultă-te din nou și repetă propozițiile mai rar."
+    elif miss and key.startswith("e"):
+        msg += "\nIdeile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți."
+    elif miss:
+        msg += "\nRezultatul e bun, dar pe foaie lipsesc pași. La concurs ai fi pierdut puncte, așa că data viitoare scrie fiecare pas."
+    if note:
+        msg += "\nMesaj: " + note
+    ntfy(NTFY_CHILD, "Părintele a verificat " + ("înregistrarea" if kind and kind[0] else "compunerea" if key.startswith("e") else "demonstrația"), msg, click=APP_URL or None, tags=["star"])
+    prog, _ = kv_get("progress", {"m": {}})
+    kv_set("progress", sanitize_progress(prog))
+    award_badges()
+    return True
+
+def grade_actions(key, pi, sc, j):
+    """Trei butoane în notificarea părintelui (ntfy „http” actions), cu un cod de unică folosință, valabil 14 zile."""
+    if not APP_URL:
+        return None
+    t = secrets.token_urlsafe(24)
+    with LOCK, db() as con:
+        con.execute("DELETE FROM grade_links WHERE expires < ?", (int(time.time()),))
+        con.execute("INSERT INTO grade_links (token, key, pi, sc, j, expires, used) VALUES (?,?,?,?,?,?,NULL)", (t, key, pi, sc, j, int(time.time()) + 14 * 86400))
+    labels = [("Foarte bun ★★★", 3), ("Bun ★★", 2), ("De refăcut", 0)] if key.startswith("e") else [("Complet ★★★", 3), ("Jumătate ★★", 2), ("Nimic", 0)]
+    return [{"action": "http", "label": lb, "url": APP_URL + "api/grade-link", "method": "POST", "clear": True,
+             "headers": {"Content-Type": "application/json"}, "body": json.dumps({"t": t, "g": g})} for lb, g in labels]
+
 def mission_label(key):
     if key.startswith("e"):
         for m in PUBLIC_EN.get("missions") or []:
@@ -552,7 +599,7 @@ def part_label(key, pi, sc, j):
     lbl = f"{'Problema' if boss else 'Proba'} {pi + 1}" + ("" if u == "*" else f", punctul {u})") + (" · geamăna" if sc == "t" else "")
     return lbl, re.sub(r"<[^>]+>", "", pub_q)
 
-def ntfy(topic, title, msg, click=None, tags=None, priority=None):
+def ntfy(topic, title, msg, click=None, tags=None, priority=None, actions=None):
     if not (NTFY_URL and NTFY_TOKEN and topic):
         return
     def go():
@@ -561,6 +608,7 @@ def ntfy(topic, title, msg, click=None, tags=None, priority=None):
             if click: body["click"] = click
             if tags: body["tags"] = tags
             if priority: body["priority"] = priority
+            if actions: body["actions"] = actions
             req = urllib.request.Request(NTFY_URL, data=json.dumps(body).encode(), method="POST",
                                          headers={"Authorization": "Bearer " + NTFY_TOKEN, "Content-Type": "application/json"})
             urllib.request.urlopen(req, timeout=10).read()
@@ -1487,7 +1535,9 @@ class H(BaseHTTPRequestHandler):
             if rec:
                 transcribe(key, pi, sc, j, DATA / "rec" / rec)
             ntfy(NTFY_PARENT, {"write": "Compunere de notat", "speak": "Înregistrare de ascultat"}.get(part["t"], "Demonstrație de validat") + (" (refăcută)" if redo else ""),
-                 f"{mission_label(key)} · {lbl}" + ("" if name or part["t"] != "proof" else " (fără poză)"),
+                 f"{mission_label(key)} · {lbl}" + ("" if name or part["t"] != "proof" else " (fără poză)")
+                 + ("\nPoți nota direct de aici sau deschide aplicația ca să vezi / asculți." if APP_URL else ""),
+                 actions=grade_actions(key, pi, sc, j),
                  click=(APP_URL + "#parinte") if APP_URL else None, tags=["pencil"])
             return self.send(200, {"ok": True, "photo": bool(name)})
         if p == "/api/grade":
@@ -1502,31 +1552,19 @@ class H(BaseHTTPRequestHandler):
                 note = str(b.get("note") or "").strip()[:300] or None
             except (ValueError, KeyError, TypeError):
                 return self.send(400, {"error": "notă invalidă"})
+            if not do_grade(key, pi, sc, j, grade, miss, note):
+                return self.send(404, {"error": "demonstrația nu a fost trimisă"})
+            return self.send(200, {"ok": True})
+        if p == "/api/grade-link":   # butoanele din notificarea ntfy: cod de unică folosință, fără parolă
+            t, g = str(b.get("t", "")), b.get("g")
             with LOCK, db() as con:
-                cur = con.execute("UPDATE proofs SET grade=?, miss=?, graded=?, note=? WHERE key=? AND pi=? AND sc=? AND j=?",
-                                  (grade, int(miss), int(time.time()), note, key, pi, sc, j))
-                kind = con.execute("SELECT audio IS NOT NULL FROM proofs WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc, j)).fetchone()
-                if not cur.rowcount:
-                    return self.send(404, {"error": "demonstrația nu a fost trimisă"})
-                log_event(con, "proof_grade", key, pi, sc, j, val=grade, ok=int(miss), parent=True)
-                ctl_ok = con.execute("SELECT ok FROM checks WHERE key=? AND pi=? AND sc=? AND j=?", (key, pi, sc + "c", j)).fetchone()
-            stars = grade if grade else (1 if ctl_ok and ctl_ok[0] else 0)
-            lbl, q = part_label(key, pi, sc, j)
-            verdict = {3: "complet", 2: "jumătate", 0: "nu e încă bună"}[grade]
-            if key.startswith("e"):
-                verdict = {3: "foarte bună", 2: "bună, cu de lucru", 0: "de refăcut"}[grade]
-            msg = f"{mission_label(key)} · {lbl}: {verdict} · {'★' * stars or 'fără stele'}"
-            if miss and key.startswith("e") and kind and kind[0]:
-                msg += "\nMai lucrează la pronunție și la gramatică: ascultă-te din nou și repetă propozițiile mai rar."
-            elif miss and key.startswith("e"):
-                msg += "\nIdeile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți."
-            elif miss:
-                msg += "\nRezultatul e bun, dar pe foaie lipsesc pași. La concurs ai fi pierdut puncte, așa că data viitoare scrie fiecare pas."
-            if note:
-                msg += "\nMesaj: " + note
-            ntfy(NTFY_CHILD, "Părintele a verificat " + ("înregistrarea" if kind and kind[0] else "compunerea" if key.startswith("e") else "demonstrația"), msg, click=APP_URL or None, tags=["star"])
-            prog, _ = kv_get("progress", {"m": {}})
-            kv_set("progress", sanitize_progress(prog))
+                r = con.execute("SELECT key, pi, sc, j, expires, used FROM grade_links WHERE token=?", (t,)).fetchone()
+                if not r or r[4] < time.time() or g not in (0, 2, 3):
+                    return self.send(403, {"error": "Linkul nu mai e valabil. Notează din zona Părinte."})
+                if r[5]:
+                    return self.send(409, {"error": "Deja notat. Poți schimba nota din zona Părinte."})
+                con.execute("UPDATE grade_links SET used=? WHERE token=?", (int(time.time()), t))
+            do_grade(r[0], r[1], r[2], r[3], g, False, None)
             return self.send(200, {"ok": True})
         if p == "/api/reset-mission":
             if not self.need_parent():
