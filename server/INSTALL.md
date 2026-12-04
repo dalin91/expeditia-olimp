@@ -43,7 +43,7 @@ Pe telefonul copilului **nu** bifa „Ține-mă minte”: fără bifă, accesul 
 
 ## 6. Robo (opțional)
 
-**Varianta gratuită (OpenRouter, aleasă pe 4 dec 2026):** în openrouter.ai → Settings → Keys creezi o cheie; în `.env` scrii `OPENROUTER_API_KEY=...`, apoi `docker compose up -d`. Nu cumpăra credit: fără credit, contul nu poate plăti nimic. Modelul implicit e `nvidia/nemotron-3-ultra-550b-a55b:free`, cu rezerva `nvidia/nemotron-3.5-super-vl:free`; cererile cer furnizori care nu păstrează și nu antrenează pe întrebări (`data_collection: deny`). Limita OpenRouter: ~50 de întrebări pe zi pe cont fără credit; la limită, Robo dispare până a doua zi. Zona Părinte → „Robo” arată furnizorul, modelul și întrebările lunii.
+**Varianta gratuită (OpenRouter, aleasă pe 4 dec 2026):** în openrouter.ai → Settings → Keys creezi o cheie; în `.env` scrii `OPENROUTER_API_KEY=...`, apoi `docker compose up -d`. Nu cumpăra credit: fără credit, contul nu poate plăti nimic. Modelul implicit e `baidu/ernie-5.5-flash-preview:free`, cu rezerva `nvidia/nemotron-3-ultra-550b-a55b:free` (cele mai bune la testul din 4 dec 2026). Părintele a acceptat ca furnizorii gratuiți să poată păstra întrebările (`ROBO_DATA_COLLECTION=allow`, implicit); cu `deny` rămân doar furnizorii care nu păstrează nimic (NVIDIA nu mai merge atunci). Răspunsurile trec prin `robo_plain` (formulele `$…$` devin text simplu). Limita OpenRouter: ~50 de întrebări pe zi pe cont fără credit; la limită, Robo dispare până a doua zi. Zona Părinte → „Robo” arată furnizorul, modelul și întrebările lunii.
 
 **Varianta Claude (plătită), descrisă mai jos:**
 

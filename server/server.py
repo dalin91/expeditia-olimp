@@ -22,9 +22,15 @@ PORT = int(os.environ.get("PORT", "8080"))
 _ANTH_KEY, _OR_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip(), os.environ.get("OPENROUTER_API_KEY", "").strip()
 ROBO_PROVIDER = (os.environ.get("ROBO_PROVIDER", "").strip().lower() or ("openrouter" if _OR_KEY and not _ANTH_KEY else "anthropic"))
 API_KEY = _OR_KEY if ROBO_PROVIDER == "openrouter" else _ANTH_KEY
-ROBO_MODEL = os.environ.get("ROBO_MODEL", "").strip() or ("nvidia/nemotron-3-ultra-550b-a55b:free" if ROBO_PROVIDER == "openrouter" else "claude-sonnet-5-5")
+# OpenRouter, implicit (testat pe 4 dec 2026 cu 5 întrebări reale): ERNIE 5.5 Flash — cel mai bun (1–2 s, un pas, fără să dea răspunsul,
+# română firească); rezervă Nemotron 3 Ultra (bun, 2–7 s). Excluse: Nemotron 3.5 Super (lent, a dat demonstrația), Flint (răspunsuri goale),
+# Gemma prin Google AI Studio (termenii interzic aplicațiile pentru sub 18 ani).
+ROBO_MODEL = os.environ.get("ROBO_MODEL", "").strip() or ("baidu/ernie-5.5-flash-preview:free" if ROBO_PROVIDER == "openrouter" else "claude-sonnet-5-5")
 # OpenRouter: modele de rezervă încercate în ordine când primul e ocupat sau indisponibil (doar gratuite, ca să nu coste nimic)
-ROBO_FALLBACK_MODELS = [m.strip() for m in (os.environ.get("ROBO_FALLBACK_MODELS", "").strip() or ("nvidia/nemotron-3.5-super-vl:free" if ROBO_PROVIDER == "openrouter" else "")).split(",") if m.strip()]
+ROBO_FALLBACK_MODELS = [m.strip() for m in (os.environ.get("ROBO_FALLBACK_MODELS", "").strip() or ("nvidia/nemotron-3-ultra-550b-a55b:free" if ROBO_PROVIDER == "openrouter" else "")).split(",") if m.strip()]
+# OpenRouter: „allow” = acceptă și furnizori care păstrează / antrenează pe întrebări (decizia părintelui, 4 dec 2026: cele mai bune modele
+# gratuite, NVIDIA, cer asta); „deny” = doar furnizori care nu păstrează nimic
+ROBO_DATA_COLLECTION = "deny" if os.environ.get("ROBO_DATA_COLLECTION", "").strip().lower() == "deny" else "allow"
 ROBO_PER_HOUR = int(os.environ.get("ROBO_MAX_PER_HOUR", "30"))
 ROBO_BUDGET = float(os.environ.get("ROBO_MONTHLY_USD", "0.80"))          # plafonul lunar al jocului (în $), sub limita din Console
 ROBO_API_URL = os.environ.get("ROBO_API_URL", "https://openrouter.ai/api" if ROBO_PROVIDER == "openrouter" else "https://api.anthropic.com").rstrip("/")
@@ -311,14 +317,14 @@ def robo_answer(key, pi, hints_seen, question):
     text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text").strip()
     if out.get("stop_reason") == "refusal" or not text:
         raise RoboRefused(out.get("stop_reason"))
-    return text
+    return robo_plain(text)
 
 def robo_answer_openrouter(system, user):
     """OpenRouter: `models` = modelul ales + rezervele (încercate în ordine dacă primul e ocupat), gândire scurtă (efort mic, nearătată),
     `data_collection: deny` = doar furnizori care NU păstrează / nu antrenează pe întrebările lui Robert. Fără antete de identificare."""
     models = [ROBO_MODEL] + [m for m in ROBO_FALLBACK_MODELS if m != ROBO_MODEL]
     body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "max_tokens": 2000,
-            "reasoning": {"effort": "low", "exclude": True}, "provider": {"data_collection": "deny"}}
+            "reasoning": {"effort": "low", "exclude": True}, "provider": {"data_collection": ROBO_DATA_COLLECTION}}
     body.update({"models": models} if len(models) > 1 else {"model": ROBO_MODEL})
     req = urllib.request.Request(ROBO_API_URL + "/v1/chat/completions", data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": "Bearer " + API_KEY, "content-type": "application/json"})
@@ -331,7 +337,18 @@ def robo_answer_openrouter(system, user):
     text = ((ch.get("message") or {}).get("content") or "").strip() if isinstance((ch.get("message") or {}).get("content"), str) else ""
     if not text or ch.get("finish_reason") in ("content_filter",):
         raise RoboRefused(ch.get("finish_reason"))
-    return text
+    return robo_plain(text)
+
+ROBO_TEX = [(r"\\cdot", "·"), (r"\\times", "×"), (r"\\ldots|\\dots|\\cdots", "…"), (r"\\le(?![a-z])|\\leq", "≤"), (r"\\ge(?![a-z])|\\geq", "≥"),
+            (r"\\ne(?![a-z])|\\neq", "≠"), (r"\\overline\{([^{}]*)\}", r"\1"), (r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"(\1)/(\2)"),
+            (r"\^\{([^{}]*)\}", r"^\1"), (r"\\(left|right)", ""), (r"\\text\{([^{}]*)\}", r"\1"), (r"\\quad", " ")]
+
+def robo_plain(text):
+    """Robert vede text simplu: unele modele scriu formule LaTeX ($2^{29}$, \\cdot) sau markdown (**…**) deși li se cere să nu o facă."""
+    t = text.replace("$", "").replace("**", "").replace("__", "")
+    for a, b in ROBO_TEX:
+        t = re.sub(a, b, t)
+    return re.sub(r"[ \t]+\n", "\n", t).strip()
 
 # ---------------- verificarea răspunsurilor (etapa 2) ----------------
 # Răspunsurile stau doar aici, în answers.json; telefonul primește doar corect/greșit și mesajul de ajutor.

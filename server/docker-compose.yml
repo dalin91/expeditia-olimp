@@ -13,7 +13,8 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       ROBO_PROVIDER: ${ROBO_PROVIDER:-}                 # anthropic | openrouter (gol = după cheia existentă)
       ROBO_FALLBACK_MODELS: ${ROBO_FALLBACK_MODELS:-}   # doar la OpenRouter; gol = rezerva implicită
-      ROBO_MODEL: ${ROBO_MODEL:-}                       # gol = implicitul furnizorului (Claude Sonnet 5.5 / Nemotron 3 Ultra gratuit)
+      ROBO_DATA_COLLECTION: ${ROBO_DATA_COLLECTION:-}   # OpenRouter: gol/allow = și furnizori care păstrează datele (decizia părintelui); deny = doar cei care nu păstrează
+      ROBO_MODEL: ${ROBO_MODEL:-}                       # gol = implicitul furnizorului (Claude Sonnet 5.5 / ERNIE 5.5 Flash gratuit)
       ROBO_MAX_PER_HOUR: ${ROBO_MAX_PER_HOUR:-30}
       ROBO_MONTHLY_USD: ${ROBO_MONTHLY_USD:-0.80}   # plafonul lunar al lui Robo, în $ (pune și în Console o limită lunară)
       BACKUP_KEEP_DAYS: "30"

@@ -46,13 +46,13 @@ def err(code, message):
 def unblock_day():
     u, _ = S.kv_get("robo_usage", {}); u.pop("blocked_day", None); u.pop("blocked", None); S.kv_set("robo_usage", u)
 ask = lambda key="f1": api("POST", "/api/robo", {"key": key, "pi": 0, "h": 1, "q": "nu stiu de unde sa incep la a)"})
-GOOD = (200, {"model": "nvidia/nemotron-3-ultra-550b-a55b:free", "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "Uită-te la puterile lui 2: care e cea mai mică?"}}],
+GOOD = (200, {"model": "baidu/ernie-5.5-flash-preview:free", "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "Uită-te la puterile lui 2: care e cea mai mică?"}}],
               "usage": {"prompt_tokens": 700, "completion_tokens": 300, "cost": 0}})
 
 _, r = api("POST", "/api/setup", {"password": "luna2027", "name": "Robert"}); tok = r["token"]
 ok(S.ROBO_PROVIDER == "openrouter" and S.API_KEY == "cheie-or-test", "doar cu OPENROUTER_API_KEY: furnizorul e OpenRouter")
-ok(S.ROBO_MODEL == "nvidia/nemotron-3-ultra-550b-a55b:free" and S.ROBO_FALLBACK_MODELS == ["nvidia/nemotron-3.5-super-vl:free"] and S.ROBO_PRICE == (0.0, 0.0),
-   f"implicit: Nemotron 3 Ultra gratuit, rezervă Nemotron 3.5 Super gratuit, preț 0 ({S.ROBO_MODEL}, {S.ROBO_FALLBACK_MODELS})")
+ok(S.ROBO_MODEL == "baidu/ernie-5.5-flash-preview:free" and S.ROBO_FALLBACK_MODELS == ["nvidia/nemotron-3-ultra-550b-a55b:free"] and S.ROBO_PRICE == (0.0, 0.0),
+   f"implicit: ERNIE 5.5 Flash gratuit, rezervă Nemotron 3 Ultra gratuit, preț 0 ({S.ROBO_MODEL}, {S.ROBO_FALLBACK_MODELS})")
 ok(api("GET", "/api/state")[1]["robo"] is True, "Robo apare în joc")
 
 REPLY["v"] = GOOD
@@ -60,11 +60,20 @@ st, r = ask(); c = CALLS[-1] if CALLS else {"body": {}, "hdr": {}}
 b = c["body"]
 ok(st == 200 and r.get("text", "").startswith("Uită-te la puterile lui 2"), "Robo răspunde (format OpenRouter)")
 ok(c.get("path") == "/v1/chat/completions" and c.get("auth") == "Bearer cheie-or-test", f"cererea merge la /v1/chat/completions cu cheia OpenRouter ({c.get('path')})")
-ok(b.get("models") == ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"] and "model" not in b, f"modelul + rezerva, în ordine ({b.get('models')})")
-ok(b.get("provider") == {"data_collection": "deny"}, "doar furnizori care nu păstrează / nu antrenează pe întrebări (data_collection: deny)")
+ok(b.get("models") == ["baidu/ernie-5.5-flash-preview:free", "nvidia/nemotron-3-ultra-550b-a55b:free"] and "model" not in b, f"modelul + rezerva, în ordine ({b.get('models')})")
+ok(b.get("provider") == {"data_collection": "allow"}, "implicit: și furnizori care păstrează datele (decizia părintelui; altfel NVIDIA nu merge)")
 ok(b.get("reasoning") == {"effort": "low", "exclude": True} and b.get("max_tokens") == 2000, f"gândire scurtă, nearătată; loc pentru răspuns ({b.get('reasoning')}, {b.get('max_tokens')})")
 ok([m["role"] for m in b.get("messages", [])] == ["system", "user"] and "SOLUȚIA" in b["messages"][1]["content"], "instrucțiunile lui Robo + problema cu soluția (pentru model)")
 ok(not any(h.lower() in ("http-referer", "x-title") for h in c["hdr"]), "fără antete care identifică aplicația")
+S.ROBO_DATA_COLLECTION = "deny"; ask(); ok(CALLS[-1]["body"].get("provider") == {"data_collection": "deny"}, "cu ROBO_DATA_COLLECTION=deny: doar furnizori care nu păstrează nimic")
+S.ROBO_DATA_COLLECTION = "allow"
+with S.db() as con: con.execute("DELETE FROM events WHERE kind='robo' AND rowid=(SELECT MAX(rowid) FROM events WHERE kind='robo')")
+u, _ = S.kv_get("robo_usage", {}); m = u["months"][S.robo_month()]; m["n"] -= 1; m["in"] -= 700; m["out"] -= 300; S.kv_set("robo_usage", u)
+REPLY["v"] = (200, {"choices": [{"finish_reason": "stop", "message": {"content": "Bine! Ai $7 \\cdot 2^{29}$ sus și **$1+3+\\dots+99$** jos."}}], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+st, r = ask(); ok(r.get("text") == "Bine! Ai 7 · 2^29 sus și 1+3+…+99 jos.", f"formulele LaTeX și markdown devin text simplu ({r.get('text')!r})")
+with S.db() as con: con.execute("DELETE FROM events WHERE kind='robo' AND rowid=(SELECT MAX(rowid) FROM events WHERE kind='robo')")
+u, _ = S.kv_get("robo_usage", {}); m = u["months"][S.robo_month()]; m["n"] -= 1; m["in"] -= 1; m["out"] -= 1; S.kv_set("robo_usage", u)
+REPLY["v"] = GOOD
 u = S.robo_usage()
 ok(u["n"] == 1 and u["usd"] == 0 and u["in"] == 700 and u["out"] == 300, f"contorul: 1 întrebare, 0 $, tokenii numărați ({u['n']}, {u['usd']}, {u['in']}, {u['out']})")
 ok(robo_events() == 1, "răspuns primit = ajutor notat")
@@ -92,7 +101,7 @@ ok("nu e gratuit" in (S.robo_usage()["blocked"] or {}).get("reason", ""), "s-ar 
 unblock_day()
 
 st, r = api("GET", "/api/robo", tok=tok)
-ok(st == 200 and r["provider"] == "openrouter" and r["model"].endswith(":free") and r["fallbacks"] == ["nvidia/nemotron-3.5-super-vl:free"], "zona Părinte: furnizor, model gratuit, rezervă")
+ok(st == 200 and r["provider"] == "openrouter" and r["model"].endswith(":free") and r["fallbacks"] == ["nvidia/nemotron-3-ultra-550b-a55b:free"], "zona Părinte: furnizor, model gratuit, rezervă")
 html = open(os.path.join(ROOT, "server", "static", "index.html"), encoding="utf-8").read()
 ok("model gratuit" in html and "OPENROUTER_API_KEY" in html, "cardul „Robo” știe de OpenRouter")
 print("REZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)
