@@ -44,6 +44,7 @@ a{color:var(--acc2)}
 button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .cbar{height:14px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:8px 0}.cbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad3ff,#c79bff)}
 .jr{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.jr b{white-space:nowrap;flex:none}.jr .neg{color:var(--gold)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.badge{background:var(--card2);border-radius:12px;padding:4px 8px;font-size:13.5px}.badge.off{opacity:.38;filter:grayscale(1)}
 .pbar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--bg2);margin:3px 0 8px}.pbar i{display:block;height:100%}.pbar .a{background:#7cf0a8}.pbar .h{background:#ffd166}.pbar .s{background:#ff7a7a}
 .prow{font-size:15px}.prow small{color:var(--mute)}
 .rules{display:grid;grid-template-columns:1fr 84px;gap:6px 10px;align-items:center;font-size:15px}.rules input{min-height:36px;padding:4px 8px}
@@ -248,6 +249,9 @@ function weekHTML(W){const row=(t,x)=>x.target?`<span>${t}: <b>${x.done} din ${x
   return `<div class="card" style="margin:10px 0;padding:10px 12px"><b>Săptămâna asta</b>${W.pause?' <span class="tag">pauză</span>':''}<div class="row" style="gap:14px;margin-top:4px;font-size:15px">${row('Matematică',W.mate)}${eTxt}<span>💎 +${fmtC(W.crystalsWeek)}</span></div>`+
    (W.pace&&W.need>0?`<p class="note" style="margin:4px 0 0">Ca să ajungi la obiectiv la timp: cam ${fmtC(W.pace)} cristale pe săptămână, mai sunt ${W.weeksLeft} săptămâni.</p>`:'')+`</div>`}
 let EN=null,TRACK=(()=>{try{return localStorage.getItem('olimp-track')||'mate'}catch(e){return 'mate'}})();
+function badgesHTML(c){if(!c.badges)return '';const nx=c.badges.find(b=>!b.at&&b.id[0]==='c');
+  return `<div class="badges">${c.badges.map(b=>`<span class="badge ${b.at?'':'off'}" title="${escT(b.label)}">${b.icon} ${escT(b.label)}</span>`).join('')}</div>`+
+   `<p class="note" style="margin:0 0 8px">${c.streak?`🔥 ${c.streak} ${c.streak===1?'săptămână':'săptămâni'} la rând cu ținta atinsă. `:''}${nx?`Următoarea insignă: ${escT(nx.label)}.`:''}</p>`}
 let CRY=null;const fmtC=x=>(Math.round((x||0)*100)/100).toLocaleString('ro-RO');
 async function loadCry(){try{CRY=await api('GET','/api/crystals',null,parentMode);$('#cryTot').textContent=fmtC(CRY.balance)}catch(e){}}
 function cryGoalHTML(c){const g=c.goal,p=Math.min(100,c.balance/g.crystals*100),left=Math.max(0,g.crystals-c.balance);
@@ -256,7 +260,7 @@ function cryGoalHTML(c){const g=c.goal,p=Math.min(100,c.balance/g.crystals*100),
 const jrHTML=(j,n)=>j.slice(0,n).map(x=>`<div class="jr"><span>${escT(x.reason)}<br><small class="note">${new Date(x.ts*1000).toLocaleDateString('ro-RO',{day:'numeric',month:'short'})}</small></span><b class="${x.delta<0?'neg':''}">${x.delta>0?'+':''}${fmtC(x.delta)} 💎</b></div>`).join('')||'<p class="note">Încă nimic. Primul răspuns corect îți aduce primul cristal.</p>';
 async function showCry(){await loadCry();if(!CRY){toast('Cristalele se văd când telefonul are legătură cu serverul.');return}
   let W=null;try{W=await api('GET','/api/week')}catch(e){}
-  const m=modal(`<h2>💎 Cristalele tale: ${fmtC(CRY.balance)}</h2>${cryGoalHTML(CRY)}${W?weekHTML(W):''}
+  const m=modal(`<h2>💎 Cristalele tale: ${fmtC(CRY.balance)}</h2>${cryGoalHTML(CRY)}${W?weekHTML(W):''}${badgesHTML(CRY)}
    <p class="note">Cristalele vin doar din muncă: ${fmtC(CRY.rules.ok)} pentru un răspuns corect fără ajutor, ${fmtC(CRY.rules.ok_help)} cu indicii, ${fmtC(CRY.rules.twin)} pentru un punct din geamănă, ${fmtC(CRY.rules.proof3)} pentru o demonstrație validată complet. Fără cristale după ce ai văzut soluția.</p>
    <div style="max-height:28vh;overflow:auto">${jrHTML(CRY.journal,30)}</div><button class="pri" style="width:100%;margin-top:10px" id="cOkc">Înapoi</button>`);$('#cOkc',m).onclick=closeModal}
 const starStr=(n,max)=>'★'.repeat(n)+'☆'.repeat(Math.max(0,max-n));
@@ -704,6 +708,10 @@ function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…<
     <div class="rules" style="margin-top:6px"><span>Cristale necesare</span><input id="gC" inputmode="numeric" value="${g.crystals}"><span>Până pe (AAAA-LL-ZZ)</span><input id="gU" value="${escT(g.until||'')}"></div>
     <div class="rules" style="margin-top:10px">${Object.keys(c.rules).map(k=>`<span>${escT(c.ruleText[k])}</span><input data-rule="${k}" inputmode="decimal" value="${c.rules[k]}">`).join('')}</div>
     <button id="rSave" style="margin-top:8px">Salvează obiectivul și regulile</button></details>
+   <details style="margin-top:8px"><summary class="note">Insigne și mesajele tale (${(c.badges||[]).filter(b=>b.at).length} primite${c.streak?`, 🔥 ${c.streak} săptămâni la rând`:''})</summary>
+    <p class="note">Robert primește mesajul tău pe telefon când ajunge la insigna respectivă. Lasă gol dacă nu vrei mesaj.</p>
+    <div class="rules">${(c.badges||[]).map(b=>`<span>${b.icon} ${escT(b.label)}${b.at?' ✓':''}</span><span></span>`+`<input data-bmsg="${b.id}" value="${escT((c.badgeMsgs||{})[b.id]||'')}" placeholder="mesaj (opțional)" style="grid-column:1/3">`).join('')}</div>
+    <button id="bSave" style="margin-top:8px">Salvează mesajele</button></details>
    <details style="margin-top:8px"><summary class="note">Jurnal (${c.journal.length})</summary>${c.journal.map(x=>`<div class="jr"><span>${escT(x.reason)}<br><small class="note">${new Date(x.ts*1000).toLocaleString('ro-RO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${escT(x.subject)}</small></span><b class="${x.delta<0?'neg':''}">${x.delta>0?'+':''}${fmtC(x.delta)}${x.id?` <button class="link" data-undo="${x.id}">anulează</button>`:''}</b></div>`).join('')}</details>`}
 function bindCryPar(){const el=$('#cryPar');if(!el)return;el.innerHTML=cryParHTML();if(!CRY)return;
   const num=v=>parseFloat(String(v).replace(',','.'));
@@ -713,6 +721,8 @@ function bindCryPar(){const el=$('#cryPar');if(!el)return;el.innerHTML=cryParHTM
     const r=$('#spR').value.trim()||'corecție';parentCall(()=>api('POST','/api/crystals/spend',{amount:-a,reason:r},true)).then(c=>{CRY=c;bindCryPar();renderTop();toast('Corecția a fost salvată.')})};
   $('#rSave').onclick=async()=>{const rules={};$$('[data-rule]').forEach(i=>rules[i.dataset.rule]=num(i.value));
     CRY=await parentCall(()=>api('POST','/api/crystals/settings',{rules,goal:{label:$('#gL').value,crystals:num($('#gC').value),until:$('#gU').value.trim()}},true));bindCryPar();renderTop();toast('Am recalculat cristalele cu noile reguli.')};
+  $('#bSave').onclick=async()=>{const badgeMsgs={};$$('[data-bmsg]').forEach(i=>badgeMsgs[i.dataset.bmsg]=i.value);
+    CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));toast('Mesajele au fost salvate.');loadCry().then(bindCryPar)};
   $$('[data-undo]').forEach(b=>b.onclick=()=>confirmBox('Anulezi această intrare?','Cristalele se recalculează.','Anulează',async()=>{CRY=await parentCall(()=>api('POST','/api/crystals/undo',{id:+b.dataset.undo},true));bindCryPar();renderTop()}))}
 /* ---------- validarea demonstrațiilor (etapa 3) ---------- */
 let PROOFS=null;const PHURL={};

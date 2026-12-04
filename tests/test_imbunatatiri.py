@@ -91,10 +91,10 @@ n = {"k": 0}
 def fake_sleep(_):
     n["k"] += 1
     if n["k"] >= 2: raise SystemExit
-S.time.sleep = fake_sleep
+real_sleep = S.time.sleep; S.time.sleep = fake_sleep
 try: S.week_loop()
 except SystemExit: pass
-S.datetime.datetime = real
+S.datetime.datetime = real; S.time.sleep = real_sleep
 ok(len([x for x in SENT if x[1] == "Raportul săptămânii"]) == 1, "vineri la 19:00: raportul pleacă o singură dată către părinte")
 
 # ---- 5. notarea direct din notificare
@@ -122,6 +122,39 @@ ok(call("/api/grade-link", {"t": tok, "g": 3})["code"] == 409, "al doilea buton 
 ok(call("/api/grade-link", {"t": "inventat", "g": 3})["code"] == 403, "cod inventat → refuzat")
 acts2 = S.grade_actions("f1", 0, "o", 2); S.do_grade("f1", 0, "o", 2, 3)
 ok(call("/api/grade-link", {"t": json.loads(acts2[0]["body"])["t"], "g": 0})["code"] == 409, "după notarea din aplicație, butoanele vechi nu mai schimbă nota")
+
+# ---- 6. insigne și seria de săptămâni
+import time as _t; _t.sleep(0.5)
+SENT.clear()
+st_, _ = S.kv_get("settings", {}); st_["badgeMsgs"] = {"c25": "Sunt mândru de tine! Sâmbătă mergem la film."}; S.kv_set("settings", st_)
+S.kv_set("badges", {})
+earned = S.crystals()["earned"]
+ok(S.award_badges() == [] and earned < 25, f"sub 25 de cristale ({earned}) → nicio insignă")
+with S.LOCK, S.db() as con:
+    con.execute("INSERT INTO crystal_spend (ts, amount, reason) VALUES (?,?,?)", (int(_t.time()), -30, "corecție de test"))
+new = S.award_badges()
+ok([b["id"] for b in new] == [] , "corecțiile părintelui nu dau insigne (contează doar cristalele câștigate)")
+# 25 de răspunsuri corecte la matematică → 25 de cristale câștigate
+done = 0
+for key in sorted(k for k in A if k.startswith("f") and "probs" in A[k]):
+    for pi, pr in enumerate(A[key]["probs"]):
+        for j, p in enumerate(pr["parts"]):
+            if p["t"] == "num" and done < 30:
+                S.record_check(key, pi, "o", j, str(p["v"]), True); done += 1
+_t.sleep(1.5)
+got, _ = S.kv_get("badges", {})
+ok("c25" in got and "c50" not in got, f"insigna de 25 de cristale ({S.crystals()['earned']} câștigate): {sorted(got)}")
+m = [x for x in SENT if x[0] == S.NTFY_CHILD and "Insignă nouă" in x[1]]
+ok(len(m) == 1 and "mândru de tine" in m[0][2], "Robert primește insigna o singură dată, cu mesajul părintelui")
+ok(any(x[0] == S.NTFY_PARENT and "insigna" in x[1] for x in SENT), "părintele află de insignă")
+# seria: 4 săptămâni la rând (una în pauză nu o rupe)
+S.kv_set("weeks", {"2026-11-09": {"met": True}, "2026-11-16": {"met": True}, "2026-11-23": {"pause": True, "met": False},
+                   "2026-11-30": {"met": True}, "2026-12-07": {"met": True}, "2026-11-02": {"met": False}})
+ok(S.streak() == 4, f"seria: 4 săptămâni la rând, pauza nu o rupe ({S.streak()})")
+S.award_badges()
+ok("s4" in S.kv_get("badges", {})[0] and "s8" not in S.kv_get("badges", {})[0], "insigna „4 săptămâni la rând”")
+bl = [b["id"] for b in S.badge_list()]
+ok(bl[:6] == ["c25", "c50", "c75", "c100", "c125", "c150"] and bl[-2:] == ["s4", "s8"], f"insignele: {bl}")
 
 if "--" in sys.argv: pass
 print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)

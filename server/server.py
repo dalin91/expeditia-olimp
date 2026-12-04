@@ -337,6 +337,8 @@ def log_event(con, kind, key=None, pi=None, sc=None, j=None, u=None, val=None, o
 
 def record_check(key, pi, sc, j, val, ok, parent=False):
     """Răspunsurile părintelui (cu parola) se notează doar în jurnal: nu devin progresul copilului."""
+    if ok and not parent:
+        threading.Thread(target=award_badges, daemon=True).start()   # poate a ajuns la o insignă nouă
     now = int(time.time())
     with LOCK, db() as con:
         if parent:
@@ -517,9 +519,6 @@ def load_public():
     PUBLIC = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     pe = STATIC / "english.json"
     PUBLIC_EN = json.loads(pe.read_text(encoding="utf-8")) if pe.exists() else {}
-
-def award_badges():   # (insignele: îmbunătățirea 6)
-    pass
 
 def do_grade(key, pi, sc, j, grade, miss=False, note=None):
     """Nota părintelui pentru o demonstrație / compunere / înregistrare + notificarea pentru copil. False dacă nu a fost trimisă."""
@@ -1082,6 +1081,8 @@ def week_loop():
         try:
             now = datetime.datetime.now()
             w = week_settings()
+            if evaluate_weeks(now) and now.minute % 10 == 0:
+                award_badges()
             slot = str(now.weekday())
             if slot == "4" and w.get("report") and w["report"] <= now.strftime("%H:%M") < "22:00":
                 start, _ = week_bounds(now)
@@ -1112,6 +1113,84 @@ def week_loop():
         except Exception as e:
             print("mementouri:", e, flush=True)
         time.sleep(60)
+
+# ---------------- repere: insigne și seria de săptămâni (îmbunătățirea 6) ----------------
+STREAK_BADGES = (4, 8)
+
+def badge_list():
+    """Insignele posibile: la fiecare 25 de cristale câștigate (până la obiectiv) + 4 și 8 săptămâni la rând."""
+    _, goal = crystal_settings()
+    top = int(goal["crystals"])
+    out = [{"id": f"c{n}", "label": f"{n} de cristale", "icon": "💎"} for n in range(25, top + 1, 25)]
+    if top % 25:
+        out.append({"id": f"c{top}", "label": f"{top} de cristale (obiectivul)", "icon": "🏆"})
+    elif out:
+        out[-1].update(icon="🏆", label=out[-1]["label"] + " (obiectivul)")
+    out += [{"id": f"s{n}", "label": f"{n} săptămâni la rând", "icon": "🔥"} for n in STREAK_BADGES]
+    return out
+
+def evaluate_weeks(now=None):
+    """Rezultatul fiecărei săptămâni încheiate (ținta atinsă sau nu, pauză), salvat o singură dată, la începutul săptămânii următoare."""
+    now = now or datetime.datetime.now()
+    weeks, _ = kv_get("weeks", {})
+    start, _ = week_bounds(now)
+    prev = start - datetime.timedelta(days=7)
+    with db() as con:
+        first = con.execute("SELECT MIN(ts) FROM events WHERE parent=0 AND kind IN ('check','mission_done')").fetchone()[0]
+    if not first:
+        return weeks
+    k = prev.strftime("%Y-%m-%d")
+    if k not in weeks and datetime.datetime.fromtimestamp(first) < start:
+        st = week_status(prev + datetime.timedelta(days=6, hours=23))
+        met = st["mate"]["done"] >= st["mate"]["target"] and st["engleza"]["done"] >= st["engleza"]["target"]
+        weeks[k] = {"met": met, "pause": bool(st["pause"]), "mate": [st["mate"]["done"], st["mate"]["target"]], "en": [st["engleza"]["done"], st["engleza"]["target"]]}
+        kv_set("weeks", weeks)
+    return weeks
+
+def streak(weeks=None):
+    weeks = weeks if weeks is not None else kv_get("weeks", {})[0]
+    n = 0
+    for k in sorted(weeks, reverse=True):
+        w = weeks[k]
+        if w.get("pause"):
+            continue
+        if not w.get("met"):
+            break
+        n += 1
+    return n
+
+BADGE_LOCK = threading.Lock()
+def award_badges():
+    """Acordă insignele noi și anunță: Robert (cu mesajul părintelui, dacă există) și părintele."""
+    with BADGE_LOCK:
+        return _award_badges()
+
+def _award_badges():
+    try:
+        got, _ = kv_get("badges", {})
+        earned = crystals()["earned"]
+        s = streak()
+        st, _ = kv_get("settings", {})
+        msgs = st.get("badgeMsgs") or {}
+        new = []
+        for b in badge_list():
+            if b["id"] in got:
+                continue
+            if (b["id"][0] == "c" and earned >= int(b["id"][1:])) or (b["id"][0] == "s" and s >= int(b["id"][1:])):
+                got[b["id"]] = int(time.time()); new.append(b)
+        if not new:
+            return []
+        kv_set("badges", got)
+        for b in new:
+            extra = msgs.get(b["id"])
+            ntfy(NTFY_CHILD, f"{b['icon']} Insignă nouă: {b['label']}!", (f"Mesaj de la părinte: {extra}" if extra else "Bravo! Continuă tot așa."), click=APP_URL or None, tags=["medal"])
+            ntfy(NTFY_PARENT, f"Robert a primit insigna: {b['label']}", "Poți să-i scrii un mesaj pentru următoarea insignă din zona Părinte → Cristale.", click=(APP_URL + "#parinte") if APP_URL else None, tags=["medal"])
+            with LOCK, db() as con:
+                log_event(con, "badge", val=b["id"])
+        return new
+    except Exception as e:
+        print("insigne:", e, flush=True)
+        return []
 
 # ---------------- HTTP ----------------
 GZ_CACHE = {}
@@ -1206,6 +1285,11 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, week_status(), extra={"Cache-Control": "no-store"})
         if p == "/api/crystals":
             c = crystals()
+            got, _ = kv_get("badges", {})
+            c["badges"] = [dict(b, at=got.get(b["id"])) for b in badge_list()]
+            c["streak"] = streak()
+            if valid_session(self.token()):
+                c["badgeMsgs"] = (kv_get("settings", {})[0].get("badgeMsgs") or {})
             if not valid_session(self.token()):
                 c["journal"] = c["journal"][:60]
             return self.send(200, c, extra={"Cache-Control": "no-store"})
@@ -1466,6 +1550,8 @@ class H(BaseHTTPRequestHandler):
             try:
                 if isinstance(b.get("rules"), dict):
                     st["rules"] = {k: max(0.0, min(100.0, float(v))) for k, v in b["rules"].items() if k in DEFAULT_RULES}
+                if isinstance(b.get("badgeMsgs"), dict):
+                    st["badgeMsgs"] = {str(k)[:8]: str(v).strip()[:200] for k, v in b["badgeMsgs"].items() if str(v).strip()}
                 if isinstance(b.get("goal"), dict):
                     g = b["goal"]
                     st["goal"] = {"label": str(g.get("label", DEFAULT_GOAL["label"]))[:80], "crystals": max(1, int(float(g.get("crystals", 200)))),
