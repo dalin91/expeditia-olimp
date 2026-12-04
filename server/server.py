@@ -8,7 +8,7 @@ Comenzi utile (din directorul cu docker-compose.yml):
   docker compose exec olimp python server.py reset-password   # uiți parola de părinte
   docker compose exec olimp python server.py backup           # backup manual acum
 """
-import gzip, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.parse, urllib.request, urllib.error
+import datetime, gzip, hashlib, hmac, json, os, re, secrets, sqlite3, sys, threading, time, urllib.parse, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -136,13 +136,48 @@ def backup_now():
             f.unlink()
     return dest
 
+EXPORT_DIR = os.environ.get("EXPORT_DIR", "").strip()   # copie pentru backup-ul de noapte al serverului (Backrest → QNAP)
+
+def export_now():
+    """Copiază în EXPORT_DIR: baza de date (copie consistentă), pozele și înregistrările. Fișierele șterse aici se șterg și acolo."""
+    if not EXPORT_DIR:
+        return None
+    import shutil
+    dst = Path(EXPORT_DIR); dst.mkdir(parents=True, exist_ok=True)
+    tmp = dst / "olimp.db.tmp"
+    with db() as src, sqlite3.connect(tmp) as out:
+        src.backup(out)
+    tmp.replace(dst / "olimp.db")
+    n = 0
+    for sub in ("photos", "rec"):
+        s, d = DATA / sub, dst / sub
+        d.mkdir(exist_ok=True)
+        have = {f.name for f in s.glob("*")} if s.is_dir() else set()
+        for f in d.glob("*"):
+            if f.name not in have:
+                f.unlink()
+        for name in have:
+            if not (d / name).exists():
+                shutil.copy2(s / name, d / name); n += 1
+    (dst / "LEGĂ-MĂ.txt").write_text("Copia de siguranță a jocului Expediția Olimp (făcută zilnic la 03:00, apoi preluată de Backrest pe QNAP).\n"
+                                     "Restaurare: oprești containerul, pui olimp.db, photos/ și rec/ înapoi în volumul /data, pornești containerul.\n", encoding="utf-8")
+    return n
+
 def backup_loop():
+    """Backup local la pornire și apoi în fiecare zi la 03:00, cu export pentru backup-ul de pe QNAP (03:15)."""
     while True:
         try:
             backup_now()
+            n = export_now()
+            if n is not None:
+                print(f"export pentru backup: baza de date + {n} fișiere noi", flush=True)
         except Exception as e:
             print("backup failed:", e, flush=True)
-        time.sleep(24 * 3600)
+        now = time.time()
+        nxt = datetime.datetime.now().replace(hour=3, minute=0, second=0, microsecond=0)
+        if nxt.timestamp() <= now + 60:
+            nxt += datetime.timedelta(days=1)
+        time.sleep(max(60, nxt.timestamp() - now))
 
 # ---------------- Robo ----------------
 ROBO_DATA = {}
@@ -1349,6 +1384,15 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"attempts": atts, "bank": PLACEMENT}, extra={"Cache-Control": "no-store"})
         if p == "/healthz":
             return self.send(200, {"ok": True})
+        if p == "/healthz/deps":   # pentru Uptime Kuma: transcrierea (Whisper) și notificările (ntfy)
+            def up(url):
+                try:
+                    return urllib.request.urlopen(url, timeout=4).status < 500
+                except Exception:
+                    return False
+            w = up(WHISPER_URL + "/") if WHISPER_URL else None
+            n = up(NTFY_URL + "/v1/health") if NTFY_URL else None
+            return self.send(200, {"whisper": w, "ntfy": n, "ok": w is not False and n is not False}, extra={"Cache-Control": "no-store"})
         if p.startswith("/api/"):
             return self.send(404, {"error": "nu există"})
         return self.static(p)
@@ -1824,6 +1868,8 @@ def main():
             print("Parola de părinte a fost ștearsă. La următoarea deschidere a jocului alegi una nouă. Progresul a rămas neatins.")
         elif cmd == "backup":
             print("Backup salvat în", backup_now())
+            if EXPORT_DIR:
+                print("Export pentru backup-ul de noapte în", EXPORT_DIR, "·", export_now(), "fișiere noi")
         else:
             print("Comenzi: reset-password, backup")
         return

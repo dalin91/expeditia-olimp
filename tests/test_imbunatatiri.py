@@ -156,5 +156,20 @@ ok("s4" in S.kv_get("badges", {})[0] and "s8" not in S.kv_get("badges", {})[0], 
 bl = [b["id"] for b in S.badge_list()]
 ok(bl[:6] == ["c25", "c50", "c75", "c100", "c125", "c150"] and bl[-2:] == ["s4", "s8"], f"insignele: {bl}")
 
+# ---- 7. export pentru backup-ul de noapte + starea serviciilor
+import sqlite3 as _sq
+S.EXPORT_DIR = tempfile.mkdtemp(prefix="olimp-export-")
+(S.DATA / "photos").mkdir(exist_ok=True); (S.DATA / "rec").mkdir(exist_ok=True)
+(S.DATA / "photos" / "a.jpg").write_bytes(b"\xff\xd8foto"); (S.DATA / "rec" / "b.m4a").write_bytes(b"audio")
+n = S.export_now(); E = Path(S.EXPORT_DIR)
+c = _sq.connect(E / "olimp.db").execute("SELECT COUNT(*) FROM events").fetchone()[0]
+ok(n == 2 and (E / "photos" / "a.jpg").exists() and (E / "rec" / "b.m4a").exists() and c > 10, f"exportul: baza de date ({c} evenimente), pozele și înregistrările")
+(S.DATA / "photos" / "a.jpg").unlink(); n = S.export_now()
+ok(n == 0 and not (E / "photos" / "a.jpg").exists() and (E / "rec" / "b.m4a").exists(), "ce s-a șters în joc (după 60 de zile) dispare și din copie; restul rămâne")
+res = {}
+h = S.H.__new__(S.H); h.path = "/healthz/deps"; h.headers = {}; h.command = "GET"; h.token = lambda: ""
+h.send = lambda code, obj=None, **k: res.update(code=code, obj=obj); h.do_GET()
+ok(res["obj"]["whisper"] is True and res["obj"]["ntfy"] is False and res["obj"]["ok"] is False, f"/healthz/deps arată ce merge și ce nu: {res['obj']}")
+
 if "--" in sys.argv: pass
 print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)

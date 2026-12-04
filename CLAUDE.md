@@ -61,6 +61,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_etapa4_e2e.py    # etapa 4: cristale (sume exacte, reguli, recompense, obiectiv)
   test_week.py          # etapa 4: săptămâna și mementourile (fără browser)
   test_engleza_e2e.py   # etapa 7: traseul de engleză
+  test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -173,6 +174,16 @@ Decizii: Robert e B1, aproape de B2 (testul de plasare, `docs/engleza/plasare-20
 - **Vorbire înregistrată** (`speak`): MediaRecorder în telefon (doar pe HTTPS: `…ts.net:8443`, nu pe olimp.lab), Robert se ascultă, poate reînregistra, trimite. Înregistrarea stă în `/data/rec` (60 de zile), **whisper.cpp** (serviciul `olimp-whisper` din `docker-compose.yml`, compilat pe Pi 5, model `small.en-q5_1` în `server/whisper/models/`, gitignored) o transcrie în fundal (~0,9× durata). Părintele o ascultă în zona Părinte, vede transcrierea, durata și cuvintele pe minut, notează (Foarte bun / Bun / De refăcut + „de lucrat la pronunție/gramatică”) și poate scrie un **mesaj** pentru Robert (și la compuneri). „De refăcut” la engleză = Robert poate trimite din nou.
 - Cristale engleză: răspuns corect 0,15 · compunere 1 / 0,5 · răspuns vorbit 0,5 / 0,25 (≈ 7–8 pe misiune).
 - Wyse nu e folosit pentru Whisper: procesorul (Celeron J4105) nu are AVX; Pi 5 e mai rapid.
+
+## Îmbunătățiri (4 dec 2026, cerute de părinte, în ordine)
+1. **Variante fără ghicit**: la întrebările cu variante (`mc`, `yn`, `cmp`) contează a câta încercare a fost cea bună — prima = tot, a doua = jumătate (regula `try2`), de la a treia = nimic (`try3`); la da/nu doar prima. Se aplică la cristale (server, după ordinea evenimentelor) și la stele (telefon). Răspunsurile numerice nu sunt afectate.
+2. **Verificarea textului în engleză** înainte de trimitere (`lintEN` în index.html): `i`, limbi/zile cu literă mică, apostroful (dont, im, its + adjectiv), ortografie (tho, tottaly, lnow…), quite/quiet, fell/feel, `what` în loc de which/who, `I'll prefer`, spațiu înainte de punctuație. Doar semnalări; Robert corectează sau trimite așa. Părintele vede câte a găsit, câte a corectat singur și ce a rămas (coloana `proofs.lint`).
+3. **Pronunție**: secțiune `pron` în fiecare misiune, 5 propoziții (`READ`) cu model audio (vocea D, `demo`); `/api/read` → Whisper cu `audio_ctx` micșorat (~3 s/propoziție) → `compare_read` (cuvinte, prag `READ_PASS` 0,85; cifrele = cuvinte). Încercări nelimitate, cristal `en_ok` la prima reușită.
+4. **Progres pe teme** (`/api/report`, zona Părinte → „Progres pe teme”): matematică pe planete, engleză pe abilități (Citire, Ascultare, Scriere, Vorbire, Pronunție, Gramatică și vocabular, Atenție la scris); estimare **orientativă** pe scala Cambridge din cele 4 probe (70% → 140 Pass, 85% → 153 Merit, 90% → 160 Distinction); **raportul de vineri** (19:00, `week.report`) pe `olimp-parinte`.
+5. **Notare din notificare**: notificarea „de notat” are 3 butoane ntfy (`http` actions) către `/api/grade-link` cu un cod de unică folosință (tabela `grade_links`, 14 zile). Notarea din aplicație și cea din notificare trec prin `do_grade`.
+6. **Repere**: insigne la fiecare 25 de cristale **câștigate** (nu sold) până la obiectiv și la 4/8 săptămâni la rând (`evaluate_weeks` salvează rezultatul fiecărei săptămâni în kv `weeks`; pauza nu rupe seria); mesaje ale părintelui pe insignă (`settings.badgeMsgs`); notificări pentru amândoi.
+7. **Backup și supraveghere**: zilnic la 03:00 jocul exportă în `/opt/docker/expeditia-olimp-export` (montat ca `/export`): `olimp.db` (copie consistentă), `photos/`, `rec/`; Backrest îl ia la 03:15 în planul `pi-config` (QNAP). `/healthz/deps` arată Whisper și ntfy pentru Uptime Kuma (pe Wyse).
+Teste: `tests/test_imbunatatiri.py` (fără browser; cere Whisper pe 127.0.0.1:8178 pentru partea de pronunție).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
