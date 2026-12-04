@@ -1,0 +1,10 @@
+# HTTPS în LAN (8443 = Expediția Olimp, 8444 = ntfy) cu certificatul Tailscale; vezi nginx.conf și renew-cert.sh
+services:
+  lan-https:
+    image: nginx:1.31-alpine
+    container_name: lan-https
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - /opt/docker/tailscale/state/lan-certs:/certs:ro

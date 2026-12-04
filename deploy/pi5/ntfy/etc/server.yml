@@ -1,0 +1,13 @@
+# ntfy pe Pi 5 — vezi docker-compose.yml
+base-url: "https://pi5-1.tail813aa2.ts.net:8444"
+listen-http: ":80"
+behind-proxy: true
+cache-file: "/var/cache/ntfy/cache.db"
+cache-duration: "72h"
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"      # nimic fără cont: subiectele nu se pot citi/scrie anonim
+attachment-cache-dir: "/var/cache/ntfy/attachments"
+# notificări instant pe iPhone: ntfy.sh primește doar un semnal „mesaj nou” (fără conținut)
+upstream-base-url: "https://ntfy.sh"
+enable-signup: false
+enable-login: true

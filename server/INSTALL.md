@@ -1,13 +1,13 @@
 # Expediția Olimp — instalare pe serverul de acasă
 
-Jocul rulează într-un singur container Docker. Progresul lui Robert se salvează pe server (într-o bază SQLite din volumul `olimp-data`), deci îl vezi la fel de pe orice telefon, tabletă sau laptop din rețea ori din Tailscale.
+Jocul rulează în Docker: containerul `expeditia-olimp` și serviciul `olimp-whisper` (transcrierea vorbirii, local). Progresul lui Robert se salvează pe server (într-o bază SQLite din volumul `olimp-data`), deci îl vezi la fel de pe orice telefon, tabletă sau laptop din rețea ori din Tailscale. Infrastructura din jur (HTTPS în LAN, ntfy, backup, supraveghere) e descrisă în [`../deploy/pi5/README.md`](../deploy/pi5/README.md).
 
 ## 1. Pornește containerul
 
-Copiază folderul `olimp-server` pe unul dintre serverele Linux (de exemplu cu `scp -r olimp-server user@server:~/`), apoi:
-
 ```bash
-cd ~/olimp-server
+git clone https://github.com/dalin91/expeditia-olimp.git
+cd expeditia-olimp/server
+sh whisper/download-model.sh      # o singură dată: modelul Whisper (~182 MB)
 docker compose up -d --build
 ```
 

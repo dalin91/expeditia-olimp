@@ -1,0 +1,22 @@
+# ntfy propriu (notificări): Expediția Olimp (părinte + Robert) și alertele Uptime Kuma.
+# LAN: http://ntfy.lab (Nginx Proxy Manager, doar LAN + Tailscale)
+# iPhone (aplicația ntfy): https://pi5-1.tail813aa2.ts.net:8444 (tailscale serve) — iOS are nevoie de HTTPS
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.3
+    container_name: ntfy
+    command: serve
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Bucharest
+    ports:
+      - "2586:80"
+    volumes:
+      - ./etc:/etc/ntfy
+      - ./lib:/var/lib/ntfy
+      - ./cache:/var/cache/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
