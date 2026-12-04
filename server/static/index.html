@@ -335,7 +335,7 @@ function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aide
   h+=`<div class="hints">${pr.hints.slice(0,p.h).map((x,k)=>`<div class="hint"><b>Indiciul ${k+1}.</b> ${x}</div>`).join('')}</div>`;
   const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
   h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
-  if(ROBO)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
+  if(ROBO&&!n.en)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
   const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak'||x.t==='read');
   h+=wrOpen||spk?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
   us.filter(shown).forEach(u=>{let body;
@@ -639,8 +639,8 @@ function roboUI(n,pi){const box=$('#robo'+pi);if(box.innerHTML){box.innerHTML=''
   box.innerHTML=`<div class="robo"><b>Robo, copilotul tău</b><p class="note" style="margin:4px 0 8px">Spune-i unde te-ai blocat. Robo nu îți dă răspunsul, te ajută să-l găsești. Dacă îl întrebi, stelele probei devin argintii.</p>
    <textarea rows="2" id="rq${pi}" placeholder="Ex: nu știu cum să încep la punctul b)"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="rs${pi}">Trimite</button></div><div class="ans" id="ra${pi}" aria-live="polite"></div></div>`;
   $('#rs'+pi).onclick=async()=>{const q=$('#rq'+pi).value.trim();if(!q)return;const out=$('#ra'+pi),btn=$('#rs'+pi);btn.disabled=true;out.textContent='Robo se gândește…';
-    const p=ps(ms(n.key),pi);p.ai=(p.ai||0)+1;recompute(n);touch();
-    try{const r=await api('POST','/api/robo',{key:n.key,pi,h:p.h,q});out.textContent=r.text||'Robo nu are un răspuns acum.'}
+    const p=ps(ms(n.key),pi);
+    try{const r=await api('POST','/api/robo',{key:n.key,pi,h:p.h,q});out.textContent=r.text||'Robo nu are un răspuns acum.';if(r.text){p.ai=(p.ai||0)+1;recompute(n);touch()}}
     catch(e){out.textContent=e.message||'Robo nu poate răspunde acum. Folosește indiciile.'}
     btn.disabled=false}}
 
@@ -671,8 +671,15 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar()}
+  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar()}
 /* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
+async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=await api('GET','/api/robo',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+  if(!R.active){el.innerHTML='<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia <code>ANTHROPIC_API_KEY</code>.</p>';return}
+  const pct=Math.min(100,R.usd/R.budget*100),luna=new Date(R.month+'-01T12:00:00Z').toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
+  el.innerHTML=`<p style="margin:0 0 6px">Luna ${escT(luna)}: <b>${R.n}</b> ${R.n===1?'întrebare':'întrebări'} · cost estimat <b>${R.usd.toFixed(R.usd<0.1?4:2).replace('.',',')} $</b> din plafonul de ${R.budget.toFixed(2).replace('.',',')} $</p>
+   <div class="goal" style="display:block;margin:6px 0"><i style="width:${pct}%"></i></div>
+   ${R.blocked?`<p class="note" style="color:var(--bad)">${escT(R.blocked.reason)}</p>`:R.over?'<p class="note" style="color:var(--bad)">Plafonul lunii e atins: Robo nu mai apare în joc până pe 1 ale lunii viitoare.</p>':''}
+   <p class="note">Model: ${escT(R.model)}. Când costul ajunge la plafon, butonul lui Robo dispare din joc până pe 1 ale lunii (ora României 2–3 noaptea). Plafonul se schimbă cu <code>ROBO_MONTHLY_USD</code> în <code>server/.env</code>; pune și în Anthropic Console (Spend limits) o limită lunară de 1 $.</p>`}
 async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=await api('GET','/api/report',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   const pct=x=>Math.round(x*100)+'%';
   const row=(name,v)=>{const d=v.done||0,first=v.first||0,al=Math.max(0,(v.alone||0)-first);
@@ -781,6 +788,7 @@ function drawParent(){
    <div class="card"><h3>Progres pe teme</h3><div id="repPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>💎 Cristale</h3><div id="cryPar">${cryParHTML()}</div></div>
+   <div class="card"><h3>🤖 Robo</h3><div id="roboPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Demonstrații de validat</h3><div id="proofsList">${proofsHTML()}</div></div>
    <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
    <div class="card"><h3>Engleză: test de plasare</h3><p class="note">Test adaptiv de 20–30 de minute, de la A1 Movers până la B2 First: citire, gramatică, vocabular, ascultare (citită de telefon) și o scriere scurtă pe care o evaluezi tu. Adresa pentru copil: <b>${escT(location.origin)}/placement/</b></p>

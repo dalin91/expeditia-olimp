@@ -10,8 +10,9 @@ services:
       TZ: Europe/Bucharest
       # Robo (opțional): pune cheia în fișierul .env, lângă acest fișier. Fără cheie, Robo nu apare în joc.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ROBO_MODEL: ${ROBO_MODEL:-claude-sonnet-5-5}
+      ROBO_MODEL: ${ROBO_MODEL:-claude-haiku-5-5}
       ROBO_MAX_PER_HOUR: ${ROBO_MAX_PER_HOUR:-30}
+      ROBO_MONTHLY_USD: ${ROBO_MONTHLY_USD:-0.80}   # plafonul lunar al lui Robo, în $ (pune și în Console o limită lunară)
       BACKUP_KEEP_DAYS: "30"
       # Notificări ntfy (etapa 3): demonstrații de validat, misiuni terminate (părinte), note primite (copil).
       NTFY_URL: ${NTFY_URL:-}

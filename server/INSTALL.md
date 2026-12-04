@@ -43,7 +43,7 @@ Pe telefonul copilului **nu** bifa „Ține-mă minte”: fără bifă, accesul 
 
 ## 6. Robo (opțional)
 
-Robo răspunde la întrebări fără să dea rezultatul. Are nevoie de o cheie API Anthropic (se plătește după folosire):
+Robo răspunde la întrebări fără să dea rezultatul, doar la matematică. Are nevoie de o cheie API Anthropic (credit cumpărat în avans în Claude Console):
 
 ```bash
 cp .env.example .env      # apoi scrie cheia după ANTHROPIC_API_KEY=
@@ -51,6 +51,12 @@ docker compose up -d      # repornește cu cheia
 ```
 
 Fără cheie, butonul lui Robo nu apare. Implicit, Robo poate răspunde de cel mult 30 de ori pe oră (`ROBO_MAX_PER_HOUR`).
+
+**Ca să nu plătești mai mult de 1 $ pe lună:**
+1. În Claude Console → Spending → **Spend limits**: „Monthly spend limit” = 1 $. Peste limită, Anthropic refuză cererile până pe 1 ale lunii (00:00 UTC).
+2. În Console → Billing: **auto-reload oprit**. Atunci nu poți pierde mai mult decât creditul cumpărat.
+3. Jocul are propriul plafon: `ROBO_MONTHLY_USD` (implicit 0,80 $). Adună costul fiecărui răspuns după tokenii raportați de API și, la plafon, ascunde butonul lui Robo până luna viitoare. Zona Părinte → „Robo” arată întrebările și costul lunii.
+4. Modelul implicit e **Claude Haiku 5.5** (`ROBO_MODEL`), cam 0,05 cenți pe întrebare (~2 000 de întrebări la 1 $); fără „gândire”, ca răspunsurile să fie scurte și ieftine.
 
 ## 6½. Testul de engleză
 - Actualizare: `git pull`, apoi în `server/`: `docker compose up -d --build`.

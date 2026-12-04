@@ -63,6 +63,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_engleza_e2e.py   # etapa 7: traseul de engleză
   test_engleza_misiuni.py # toate misiunile de engleză (răspunsuri, fișiere, mini-teste)
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
+  test_robo.py          # Robo: model ieftin, plafon lunar, limita din Console (API fals, fără browser)
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -193,6 +194,15 @@ Decizia părintelui: scrise acum, puse direct pe jocul real. Teme: 5 past simple
 - Pozele noi pentru vorbire (Wikimedia Commons): `speak-camper.jpg` (CC BY-SA 4.0), `speak-cycling.jpg` (CC BY-SA 2.0), `speak-cleanup.jpg` și `speak-boardgame.jpg` (domeniu public).
 - 140 de ascultări în total (90 noi, Piper, ~8 min pe Pi). Numele românești (Văcărești, Herăstrău) sună englezește în Piper; nu contează pentru răspunsuri.
 - Test: `tests/test_engleza_misiuni.py` (toate cele 12 misiuni: răspuns corect trece / greșit nu, fișierele servite, mini-testele, deschiderea pe 390 px), inclus în `run_e2e_pi.sh`.
+
+## Robo: cost plafonat (4 dec 2026)
+Cerut de părinte: sigur sub 1 $ pe lună. Trei niveluri: (1) în Claude Console → Spend limits, limita lunară a organizației = 1 $ (o pune părintele); (2) Billing cu auto-reload oprit; (3) în joc:
+- model implicit **`claude-haiku-5-5`** (0,10 / 0,50 $ pe milion de tokeni; ~0,05 cenți pe întrebare), **fără „gândire”** (`thinking: disabled`; Sonnet 5.5 → `between_tools`; alte modele → efort `low`, `max_tokens` 2000) — `robo_request_extra`;
+- **plafon lunar** `ROBO_MONTHLY_USD` (implicit 0,80 $), luna în UTC ca în Console: costul fiecărui răspuns se calculează din `usage` (`ROBO_PRICES`, model necunoscut = preț mare) și se adună în kv `robo_usage`; la plafon `GET /api/state` dă `robo: false` (butonul dispare) și `/api/robo` refuză fără să mai trimită cererea;
+- dacă Anthropic refuză din cauza limitei din Console sau a creditului, Robo se oprește până luna viitoare (`robo_usage.blocked`) și părintele primește o notificare;
+- un ajutor de la Robo (stele argintii, eveniment `robo`) se notează **doar când Robo chiar a răspuns**; Robo nu apare la engleză (n-are material; serverul refuză cheile `e…`);
+- `GET /api/robo` (părinte) → zona Părinte, cardul „🤖 Robo”: întrebări și cost estimat în luna curentă, plafon, motivul opririi. `ROBO_API_URL` doar pentru teste.
+Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltuie nimic).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
