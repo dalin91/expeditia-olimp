@@ -44,6 +44,8 @@ a{color:var(--acc2)}
 button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .cbar{height:14px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:8px 0}.cbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad3ff,#c79bff)}
 .jr{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.jr b{white-space:nowrap;flex:none}.jr .neg{color:var(--gold)}
+.pbar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--bg2);margin:3px 0 8px}.pbar i{display:block;height:100%}.pbar .a{background:#7cf0a8}.pbar .h{background:#ffd166}.pbar .s{background:#ff7a7a}
+.prow{font-size:15px}.prow small{color:var(--mute)}
 .rules{display:grid;grid-template-columns:1fr 84px;gap:6px 10px;align-items:center;font-size:15px}.rules input{min-height:36px;padding:4px 8px}
 .xpbar{height:6px;background:#0d0b26;border-radius:6px;overflow:hidden;margin-top:4px}.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--gold))}
 .hero{position:relative;margin:14px 0 6px;border-radius:24px;overflow:hidden;background:radial-gradient(120% 90% at 80% 10%,#3b2f9a 0,#1b1850 55%,#120f33 100%);min-height:210px}
@@ -665,20 +667,33 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar()}
+  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar()}
+/* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
+async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=await api('GET','/api/report',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+  const pct=x=>Math.round(x*100)+'%';
+  const row=(name,v)=>{const d=v.done||0,first=v.first||0,al=Math.max(0,(v.alone||0)-first);
+    return `<div class="prow"><b>${escT(name)}</b> <small>${v.score!=null?pct(v.score)+' · ':''}${d} rezolvate${first?`, ${first} singur din prima`:''}${al?`, ${al} singur după greșeli`:''}${v.help?`, ${v.help} cu ajutor`:''}${v.sol?`, ${v.sol} după soluție`:''}${v.grades&&v.grades.length?` · ${v.grades.length} notate de tine`:''}</small></div>
+     ${d?`<div class="pbar"><i class="a" style="width:${(v.alone||0)/d*100}%"></i><i class="h" style="width:${(v.help||0)/d*100}%"></i><i class="s" style="width:${(v.sol||0)/d*100}%"></i></div>`:'<div style="height:8px"></div>'}`};
+  const M=Object.entries(R.math),E=Object.entries(R.english);
+  el.innerHTML=(R.weak.length?`<div class="steps"><b>De lucrat:</b> ${R.weak.map(w=>`${escT(w.name)} (${pct(w.score)})`).join(', ')}${R.strong?`<br><b>Cel mai bine:</b> ${escT(R.strong.name)} (${pct(R.strong.score)})`:''}</div>`:'')+
+   (R.cambridge?`<p style="margin:8px 0"><b>Engleză, estimare orientativă:</b> ${R.cambridge.scale} pe scala Cambridge — ${escT(R.cambridge.band)}<br><span class="note">Din exercițiile din aplicație, nu dintr-un test oficial. B1 Preliminary: 140 = Pass, 153 = Merit, 160 = Distinction (B2).</span></p>`:'<p class="note">Estimarea Cambridge apare după ce sunt destule exerciții la citire, ascultare, scriere și vorbire.</p>')+
+   `<p class="note" style="margin:4px 0">Verde = singur, galben = cu indicii sau Robo, roșu = după soluție. Procentul = rezolvate singur din prima (și notele tale, unde e cazul).</p>`+
+   (E.length?`<h4 style="margin:10px 0 4px">Engleză</h4>${E.map(([k,v])=>row(k,v)).join('')}`:'')+
+   (M.length?`<h4 style="margin:10px 0 4px">Matematică</h4>${M.map(([k,v])=>row(k,v)).join('')}`:'<p class="note">Încă nu sunt exerciții rezolvate la matematică.</p>')}
 /* ---------- săptămâna în zona părintelui (etapa 4) ---------- */
 async function loadWeekPar(){const el=$('#weekPar');if(!el)return;let W;try{W=await api('GET','/api/week')}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   const s=W.settings,t=s.times||{},day=[['0','Luni'],['3','Joi'],['5','Sâmbătă']];
   el.innerHTML=weekHTML(W)+(W.mate.missions.length?`<p class="note" style="margin:0">Misiuni terminate săptămâna asta: ${W.mate.missions.map(escT).join(', ')}</p>`:'')+
    `<p class="note">Robert primește un memento luni, joi și sâmbătă, adaptat la cât a lucrat, cât mai are și cât timp a rămas. Sâmbătă, dacă ținta nu e atinsă, primești și tu o alertă. O ședință de matematică = o misiune terminată; la engleză, până există traseul, contează testul de plasare.</p>
    <div class="rules">${day.map(([d,n])=>`<span>${n}, ora</span><input data-wt="${d}" value="${escT(t[d]||'')}" placeholder="HH:MM">`).join('')}
+    <span>Raportul de vineri pentru tine, ora</span><input id="wR" value="${escT(s.report||'')}" placeholder="HH:MM">
     <span>Misiuni de matematică pe săptămână</span><input id="wM" inputmode="numeric" value="${s.mate}"><span>Ședințe de engleză pe săptămână</span><input id="wE" inputmode="numeric" value="${s.engleza}"></div>
    <label class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="checkbox" id="wP" ${s.pause?'checked':''} style="width:22px;min-height:22px;flex:none"> Pauză (teze, concurs, vacanță): fără mementouri</label>
    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="wA" ${s.parentAlert?'checked':''} style="width:22px;min-height:22px;flex:none"> Alertă pentru mine sâmbătă, dacă ținta nu e atinsă</label>
-   <div class="row" style="margin-top:8px"><button id="wSave">Salvează</button>${day.map(([d,n])=>`<button class="ghost" data-wtest="${d}">Probă ${n.toLowerCase()}</button>`).join('')}</div>`;
+   <div class="row" style="margin-top:8px"><button id="wSave">Salvează</button>${day.map(([d,n])=>`<button class="ghost" data-wtest="${d}">Probă ${n.toLowerCase()}</button>`).join('')}<button class="ghost" data-wtest="raport">Probă raport</button></div>`;
   $('#wSave').onclick=async()=>{const times={};$$('[data-wt]').forEach(i=>{if(i.value.trim())times[i.dataset.wt]=i.value.trim()});
-    await parentCall(()=>api('POST','/api/week/settings',{times,mate:+$('#wM').value,engleza:+$('#wE').value,pause:$('#wP').checked,parentAlert:$('#wA').checked},true));toast('Salvat.');loadWeekPar()};
-  $$('[data-wtest]').forEach(b=>b.onclick=async()=>{const r=await parentCall(()=>api('POST','/api/week/test',{slot:+b.dataset.wtest},true));toast(`Probă trimisă ție pe ntfy: „${r.title}” — ${r.body}`)})}
+    await parentCall(()=>api('POST','/api/week/settings',{times,report:$('#wR').value.trim(),mate:+$('#wM').value,engleza:+$('#wE').value,pause:$('#wP').checked,parentAlert:$('#wA').checked},true));toast('Salvat.');loadWeekPar()};
+  $$('[data-wtest]').forEach(b=>b.onclick=async()=>{const r=await parentCall(()=>api('POST','/api/week/test',{slot:b.dataset.wtest==='raport'?'raport':+b.dataset.wtest},true));toast(`Probă trimisă ție pe ntfy: „${r.title}” — ${r.body}`)})}
 /* ---------- cristale în zona părintelui (etapa 4) ---------- */
 function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…</p>';const g=c.goal;
   return `<p style="font-size:22px;margin:0 0 4px"><b>${fmtC(c.balance)}</b> cristale <span class="note" style="font-size:14px">(câștigate ${fmtC(c.earned)}${c.bySubject.mate?' · mate '+fmtC(c.bySubject.mate):''}${c.bySubject.engleza?' · engleză '+fmtC(c.bySubject.engleza):''} · folosite ${fmtC(c.spent)})</span></p>${cryGoalHTML(c)}
@@ -753,6 +768,7 @@ function drawParent(){
     if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
     rows+=`<tr><td>${n.en?'Engleză '+n.nr+'. '+escT(d.tema):n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
   $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Raportul se actualizează singur la 20 de secunde. Cât timp ești aici poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
+   <div class="card"><h3>Progres pe teme</h3><div id="repPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>💎 Cristale</h3><div id="cryPar">${cryParHTML()}</div></div>
    <div class="card"><h3>Demonstrații de validat</h3><div id="proofsList">${proofsHTML()}</div></div>
@@ -774,7 +790,7 @@ function drawParent(){
   $('#plRes').onclick=()=>{location.href='placement/#parinte'};
   $('#plOpen').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.href='placement/'};
   $('#out').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.hash='harta'};
-  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar()}
+  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar();loadRepPar()}
 
 /* ---------- prima pornire ---------- */
 function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibility='hidden';

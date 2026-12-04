@@ -815,13 +815,142 @@ def crystals():
             "goal": goal, "rules": rules, "ruleText": RULE_TXT, "journal": journal}
 
 
+
+# ---------------- progresul pe teme și abilități (îmbunătățirea 4) ----------------
+EN_SKILL = {"R": "Citire", "L": "Ascultare", "W": "Scriere", "speaking": "Vorbire", "pron": "Pronunție",
+            "grammar": "Gramatică și vocabular", "vocab": "Gramatică și vocabular", "school": "Gramatică și vocabular", "accuracy": "Atenție la scris"}
+CAMBRIDGE = [(0.0, 100), (0.45, 120), (0.70, 140), (0.85, 153), (0.90, 160), (1.0, 170)]   # orientativ: procent → scala Cambridge (B1 Preliminary)
+
+def cambridge_scale(p):
+    for (a, x), (b, y) in zip(CAMBRIDGE, CAMBRIDGE[1:]):
+        if p <= b:
+            return round(x + (y - x) * (p - a) / (b - a))
+    return 170
+
+def cambridge_band(s):
+    return ("Pass with Distinction (nivel B2)" if s >= 160 else "Pass with Merit" if s >= 153 else "Pass (nivel B1)" if s >= 140
+            else "nivel A2 (sub pragul B1)" if s >= 120 else "sub A2")
+
+def en_skill(kind):
+    return EN_SKILL.get(kind) or EN_SKILL.get(kind[:1], "Altele")
+
+def progress_report():
+    """Pe fiecare punct: rezolvat singur din prima / după greșeli / cu ajutor / după soluție. Grupat pe planete (matematică)
+    și pe abilități (engleză). Doar din evenimentele copilului (parent=0)."""
+    with db() as con:
+        ev = con.execute("SELECT kind, key, pi, sc, j, u, ok FROM events WHERE parent=0 AND key IS NOT NULL ORDER BY ts, rowid").fetchall()
+        proofs = con.execute("SELECT key, pi, sc, j, grade FROM proofs WHERE grade IS NOT NULL").fetchall()
+    st = {}          # (key, pi, sc, j) -> dict
+    helped, solved = set(), set()
+    for kind, key, pi, sc, j, u, ok in ev:
+        if kind in ("hint", "robo"):
+            helped.add((key, pi))
+        elif kind == "solution" and sc == "o":
+            for x in (u or "").split(","):
+                solved.add((key, pi, x))
+        elif kind == "check" and sc in ("o", "g"):
+            d = st.setdefault((key, pi, sc, j), {"wrong": 0, "ok": False, "help": False, "sol": False})
+            if d["ok"]:
+                continue
+            if ok:
+                d["ok"] = True; d["help"] = (key, pi) in helped
+                try:
+                    d["sol"] = sc == "o" and (key, pi, find_part(key, pi, "o", j).get("u", "*")) in solved
+                except ValueError:
+                    pass
+            else:
+                d["wrong"] += 1
+    def bucket():
+        return {"done": 0, "first": 0, "alone": 0, "help": 0, "sol": 0, "wrong": 0, "grades": []}
+    math, eng = {}, {}
+    planet_of = {}
+    for pl in PUBLIC.get("planets") or []:
+        for nr in pl["fise"]:
+            planet_of["f" + str(nr)] = pl["name"] + " · " + pl["sub"]
+    for b in PUBLIC.get("bosses") or []:
+        planet_of["s-" + b["id"]] = "Stații de control"
+    def add(bk, d):
+        bk["done"] += 1; bk["wrong"] += d["wrong"]
+        if d["sol"]: bk["sol"] += 1
+        elif d["help"]: bk["help"] += 1
+        else:
+            bk["alone"] += 1
+            if d["wrong"] == 0: bk["first"] += 1
+    for (key, pi, sc, j), d in st.items():
+        if not d["ok"] and not d["wrong"]:
+            continue
+        if key.startswith("e"):
+            try:
+                kind = next(m for m in PUBLIC_EN["missions"] if f"e{m['nr']}" == key)["probs"][pi]["kind"]
+            except Exception:
+                continue
+            bk = eng.setdefault(en_skill(kind), bucket())
+            if d["ok"]:
+                add(bk, d)
+            else:
+                bk["wrong"] += d["wrong"]
+        elif key in planet_of:
+            if d["ok"]:
+                add(math.setdefault(planet_of[key], bucket()), d)
+            else:
+                math.setdefault(planet_of[key], bucket())["wrong"] += d["wrong"]
+    for key, pi, sc, j, grade in proofs:
+        g = {3: 1.0, 2: 0.67, 0: 0.0}.get(grade, 0)
+        if key.startswith("e"):
+            try:
+                kind = next(m for m in PUBLIC_EN["missions"] if f"e{m['nr']}" == key)["probs"][pi]["kind"]
+            except Exception:
+                continue
+            eng.setdefault(en_skill(kind), bucket())["grades"].append(g)
+        elif key in planet_of:
+            math.setdefault(planet_of[key], bucket())["grades"].append(g)
+    def finish(bk):
+        n = bk["done"] + len(bk["grades"])
+        auto = bk["first"] / bk["done"] if bk["done"] else None
+        grade = sum(bk["grades"]) / len(bk["grades"]) if bk["grades"] else None
+        parts = [x for x in (auto, grade) if x is not None]
+        bk["score"] = round(sum(parts) / len(parts), 2) if parts else None
+        bk["n"] = n
+        return bk
+    math = {k: finish(v) for k, v in math.items()}
+    eng = {k: finish(v) for k, v in eng.items()}
+    cam = None
+    papers = [eng.get(k) for k in ("Citire", "Ascultare", "Scriere", "Vorbire")]
+    if all(x and x["score"] is not None and x["n"] >= 3 for x in papers):
+        avg = sum(x["score"] for x in papers) / 4
+        s = cambridge_scale(avg)
+        cam = {"scale": s, "band": cambridge_band(s), "pct": round(avg, 2)}
+    weak = sorted([(v["score"], k, "mate") for k, v in math.items() if v["score"] is not None and v["n"] >= 4] +
+                  [(v["score"], k, "engleza") for k, v in eng.items() if v["score"] is not None and v["n"] >= 4])[:3]
+    strong = max([(v["score"], k) for k, v in list(math.items()) + list(eng.items()) if v["score"] is not None and v["n"] >= 4], default=None)
+    return {"math": math, "english": eng, "cambridge": cam, "weak": [{"name": k, "subject": s, "score": sc} for sc, k, s in weak],
+            "strong": {"name": strong[1], "score": strong[0]} if strong else None}
+
+def weekly_report_text():
+    st = week_status()
+    r = progress_report()
+    with db() as con:
+        waiting = con.execute("SELECT COUNT(*) FROM proofs WHERE grade IS NULL").fetchone()[0]
+    lines = [f"Matematică: {st['mate']['done']}/{st['mate']['target']} misiuni" + (f", engleză: {st['engleza']['done']}/{st['engleza']['target']}" if st["engleza"]["target"] else ""),
+             f"💎 +{ro(st['crystalsWeek'])} săptămâna asta, {ro(st['balance'])} din {ro(st['goal']['crystals'])} în total"]
+    if r["strong"]:
+        lines.append(f"Cel mai bine: {r['strong']['name']} ({round(r['strong']['score'] * 100)}%)")
+    if r["weak"]:
+        lines.append("De lucrat: " + ", ".join(f"{w['name']} ({round(w['score'] * 100)}%)" for w in r["weak"]))
+    if r["cambridge"]:
+        lines.append(f"Engleză, estimare orientativă: {r['cambridge']['scale']} pe scala Cambridge — {r['cambridge']['band']}")
+    if waiting:
+        lines.append(f"{waiting} de notat în zona Părinte")
+    return "Raportul săptămânii", "\n".join(lines)
+
 # ---------------- săptămâna: obiectiv + mementouri (etapa 4) ----------------
 # Săptămâna = luni–duminică (ora României, TZ din container). Ședință de matematică = o misiune terminată;
 # ședință de engleză = (până există traseul de engleză) testul de plasare terminat.
 # Mementouri către Robert: luni, joi, sâmbătă, adaptate la cât a lucrat, cât mai are și cât timp a rămas.
 # Sâmbătă, dacă nu a atins ținta, primește și părintele o alertă. Mod pauză (teze, concursuri, vacanță) = fără mementouri.
 import datetime
-DEFAULT_WEEK = {"mate": 2, "engleza": 2, "times": {"0": "18:30", "3": "18:30", "5": "10:00"}, "pause": False, "parentAlert": True}
+DEFAULT_WEEK = {"mate": 2, "engleza": 2, "times": {"0": "18:30", "3": "18:30", "5": "10:00"}, "pause": False, "parentAlert": True,
+                "report": "19:00"}   # raportul de vineri pentru părinte
 DAY_RO = {0: "luni", 3: "joi", 5: "sâmbătă"}
 
 def week_settings():
@@ -906,6 +1035,14 @@ def week_loop():
             now = datetime.datetime.now()
             w = week_settings()
             slot = str(now.weekday())
+            if slot == "4" and w.get("report") and w["report"] <= now.strftime("%H:%M") < "22:00":
+                start, _ = week_bounds(now)
+                tag = f"{start.strftime('%Y-%m-%d')}:raport"
+                sent, _ = kv_get("reminders_sent", {})
+                if tag not in sent:
+                    title, body = weekly_report_text()
+                    ntfy(NTFY_PARENT, title, body, click=(APP_URL + "#parinte") if APP_URL else None, tags=["bar_chart"])
+                    sent[tag] = int(time.time()); kv_set("reminders_sent", sent)
             hhmm = w["times"].get(slot)
             if hhmm and not w["pause"] and now.strftime("%H:%M") >= hhmm:
                 start, _ = week_bounds(now)
@@ -1013,6 +1150,10 @@ class H(BaseHTTPRequestHandler):
             settings, _ = kv_get("settings", {}); progress, upd = kv_get("progress", {"m": {}})
             return self.send(200, {"exported": time.strftime("%Y-%m-%d %H:%M"), "settings": settings, "progress": progress},
                              extra={"Content-Disposition": 'attachment; filename="expeditia-olimp-backup.json"'})
+        if p == "/api/report":
+            if not self.need_parent():
+                return
+            return self.send(200, progress_report(), extra={"Cache-Control": "no-store"})
         if p == "/api/week":
             return self.send(200, week_status(), extra={"Cache-Control": "no-store"})
         if p == "/api/crystals":
@@ -1244,6 +1385,8 @@ class H(BaseHTTPRequestHandler):
                     if k in b: w[k] = max(0, min(14, int(b[k])))
                 for k in ("pause", "parentAlert"):
                     if k in b: w[k] = bool(b[k])
+                if "report" in b:
+                    w["report"] = str(b["report"]) if re.match(r"^([01]\d|2[0-3]):[0-5]\d$", str(b["report"])) else ""
                 if isinstance(b.get("times"), dict):
                     w["times"] = {d: t for d, t in b["times"].items() if d in ("0", "1", "2", "3", "4", "5", "6") and re.match(r"^([01]\d|2[0-3]):[0-5]\d$", str(t))}
             except (ValueError, TypeError):
@@ -1254,6 +1397,10 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/week/test":
             if not self.need_parent():
                 return
+            if b.get("slot") == "raport":
+                title, body = weekly_report_text()
+                ntfy(NTFY_PARENT, "[probă] " + title, body, click=(APP_URL + "#parinte") if APP_URL else None, tags=["bar_chart"])
+                return self.send(200, {"title": title, "body": body})
             slot = int(b.get("slot", 0))
             title, body = reminder_text(slot if slot in (0, 3, 5) else 0, week_status())
             ntfy(NTFY_PARENT, "[probă] " + title, body, click=APP_URL or None, tags=["rocket"])

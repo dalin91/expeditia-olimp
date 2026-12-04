@@ -69,5 +69,33 @@ ok(s3 == 1.0, "comparația ignoră majusculele, apostroful și cifrele (6 = six)
 w4, s4 = S.compare_read("I thought the library would be quiet.", "I taught the library would be quite")
 ok([w["w"] for w in w4 if not w["ok"]] == ["thought", "quiet."], f"cuvintele pronunțate greșit sunt marcate: {[w['w'] for w in w4 if not w['ok']]}")
 
+# ---- 4. progresul pe teme, estimarea Cambridge, raportul de vineri
+S.record_check("e1", PR, "o", 0, heard, True)   # o citire reușită, ca prin /api/read
+r = S.progress_report()
+pl = next((k for k in r["math"] if k.startswith("Puteris")), None)
+ok(pl and r["math"][pl]["done"] >= 1, f"matematică pe planete: {pl} → {pl and r['math'][pl]}")
+c2 = next((k for k in r["math"] if k.startswith("Cifronia") or k.startswith("Puteris")), None)
+ok("Citire" in r["english"] and r["english"]["Citire"]["done"] >= 2 and r["english"]["Citire"]["wrong"] >= 3, f"engleză pe abilități: Citire → {r['english'].get('Citire')}")
+ok("Pronunție" in r["english"], "pronunția apare ca abilitate separată")
+ok([S.cambridge_scale(x) for x in (0.45, 0.70, 0.85, 0.90, 1.0)] == [120, 140, 153, 160, 170] and S.cambridge_band(141) == "Pass (nivel B1)", "scala Cambridge: 70% → 140 (Pass), 85% → 153 (Merit), 90% → 160 (Distinction)")
+ok(r["cambridge"] is None, "fără destule date la toate cele 4 probe → nicio estimare Cambridge")
+title, body = S.weekly_report_text()
+ok(title == "Raportul săptămânii" and "Matematică:" in body and "💎" in body, "raportul de vineri: " + body.replace(chr(10), " | "))
+SENT.clear()
+class FakeDT(datetime.datetime):
+    NOW = datetime.datetime(2026, 12, 11, 19, 5)   # vineri
+    @classmethod
+    def now(cls, tz=None): return cls.NOW
+real = S.datetime.datetime; S.datetime.datetime = FakeDT
+n = {"k": 0}
+def fake_sleep(_):
+    n["k"] += 1
+    if n["k"] >= 2: raise SystemExit
+S.time.sleep = fake_sleep
+try: S.week_loop()
+except SystemExit: pass
+S.datetime.datetime = real
+ok(len([x for x in SENT if x[1] == "Raportul săptămânii"]) == 1, "vineri la 19:00: raportul pleacă o singură dată către părinte")
+
 if "--" in sys.argv: pass
 print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)
