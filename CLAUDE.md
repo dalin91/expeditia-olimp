@@ -49,6 +49,7 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
   build_robo.py    → server/robo.json
   english_b1.py (+ _c2: 5–8, _c3: 9–12)  # traseul de engleză B1→B2 (misiuni originale, format B1 Preliminary) → build_english.py → english.json + english_answers.json + audio_manifest.json → build_audio.py (Piper) → server/static/audio/
+  english_reference.py # „Gramatica pe scurt” (timpuri, verbe neregulate) + ajutorul la vorbire (expresii, partener)
   placement_en.py  # SURSA testului de engleză (50 de itemi originali, Movers→B2 First, scrieri, grile)
   build_placement.py → validează și scrie server/placement_en.json
   verify_a.py verify_bc.py verify_tw.py verify_controls.py   # verifică PRIN CALCUL toate răspunsurile și pașii de control
@@ -66,6 +67,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
   test_robo.py          # Robo cu Claude: model, plafon lunar, limita din Console (API fals, fără browser)
   test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
+  test_engleza_a1_a3.py # explicația după răspuns, vorbirea cu partener, „Gramatica pe scurt”
   test_indicii_pe_punct.py # indiciile pe punct: butoane, stele aurii/argintii, cristale 1 / 0,5 / 0,25, geamăna pe punct
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
@@ -208,6 +210,12 @@ Cerut de părinte: sigur sub 1 $ pe lună; modelul ales de părinte: Sonnet 5.5 
 Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltuie nimic).
 
 **OpenRouter, model gratuit (4 dec 2026, decizia părintelui după comparația Claude / OpenRouter):** `ROBO_PROVIDER=openrouter` (sau doar `OPENROUTER_API_KEY` în `.env`). Cerere în formatul OpenAI la `https://openrouter.ai/api/v1/chat/completions` (`robo_answer_openrouter`): `models` = **`baidu/ernie-5.5-flash-preview:free`** + rezerva **`nvidia/nemotron-3-ultra-550b-a55b:free`** (`ROBO_FALLBACK_MODELS`), `reasoning: {effort: low, exclude: true}`, `max_tokens` 2000, `provider: {data_collection: ROBO_DATA_COLLECTION}` (implicit `allow`: părintele a acceptat păstrarea datelor ca să aibă cele mai bune modele gratuite; NVIDIA nu merge cu `deny`), fără antete de identificare. Răspunsurile trec prin `robo_plain` (LaTeX `$…$`, `\cdot`, `**` → text simplu). Testul real din 4 dec (5 întrebări: început, pas corect, greșeala 2500:25, „spune-mi răspunsul”, demonstrație): ERNIE 1–2 s, cel mai bun; Nemotron 3 Ultra 2–7 s, bun, dar scrie LaTeX; Nemotron 3.5 Super lent și a dat demonstrația; Flint răspunsuri goale. ERNIE e „preview”: dacă dispare, se schimbă `ROBO_MODEL`. Prețul modelelor `:free` = 0 (sau `usage.cost` dacă vine). Erori: 429 „per-day” → Robo oprit până la miezul nopții UTC (`robo_usage.blocked_day`; și încercările eșuate se numără la OpenRouter); 404 politica de date / 401 cheie → oprit azi + notificare; 402 (s-ar plăti) → oprit luna aceasta. Alternativele gratuite excluse: Gemma prin Google AI Studio (termenii Gemini interzic aplicațiile pentru sub 18 ani; datele folosite de Google), ERNIE (preview, date în China), modelele de programare (Flint, Particle), `openrouter/free` (model nepredictibil). Cont OpenRouter pe numele părintelui (18+), fără credit. Test: `tests/test_robo_openrouter.py` (OpenRouter fals).
+
+## Engleză: A1–A3 din planul GrilePro (4 dec 2026)
+- **A1:** `/api/check` întoarce și `why` (explicația) când un răspuns de engleză e corect; `build_english.py` pune `why` doar în `english_answers.json` (verificat că nu ajunge în `english.json`). Telefonul o păstrează în `st.why` și o arată sub „Corect!” (💡).
+- **A2:** la vorbire, „Expresii utile (Partea N)” și bifa „👥 Cu partener (părintele)” (`st.partner`) cu instrucțiuni pentru părinte; cu partener, partea 3 ține până la 3 minute (`speakSecs`). Cronometrul arată „timp / ~țintă”. Textele: `SPEAK_HELP` în `content/english_reference.py` → `english.json` `ref.speak`.
+- **A3:** pagina `#gramatica` (`renderGrammar`): `TENSES` (9, cu axa timpului), `IRREGULAR` (70) din `content/english_reference.py` + regulile secțiunilor gramatică / școală / atenție din misiuni (`ref.rules`); buton pe Insula Engleză și link în fiecare regulă de gramatică; printare cu `@media print`.
+- Test: `tests/test_engleza_a1_a3.py` (în `run_e2e_pi.sh`).
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.

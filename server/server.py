@@ -1612,6 +1612,8 @@ class H(BaseHTTPRequestHandler):
             val = str(b.get("val", ""))[:500]
             ok, msg = check_part(part, val)
             record_check(key, pi, sc, j, val, ok, parent=valid_session(self.token()))
+            if ok and key.startswith("e") and part.get("why"):   # engleză: explicația imediat după răspunsul corect (planul A1)
+                return self.send(200, {"ok": ok, "msg": msg, "why": part["why"]})
             return self.send(200, {"ok": ok, "msg": msg})
         if p == "/api/solution":
             try:

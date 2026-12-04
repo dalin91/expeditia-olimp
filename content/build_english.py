@@ -10,6 +10,7 @@ from english_b1 import MISSIONS as M1
 from english_b1_c2 import MISSIONS2
 from english_b1_c3 import MISSIONS3
 MISSIONS = M1 + MISSIONS2 + MISSIONS3
+from english_reference import TENSES, IRREGULAR, SPEAK_HELP
 import server as S   # check_part (aceeași verificare ca pe server)
 
 VOICES = {'D': 'en_GB-northern_english_male-medium', 'A': 'en_GB-cori-high', 'B': 'en_GB-jenny_dioco-medium',
@@ -46,7 +47,7 @@ for m in MISSIONS:
     mc_pos = []
     for si, sec in enumerate(m['sections']):
         html = ''
-        if sec.get('rule'): html += f'<div class="rule">{sec["rule"]}</div>'
+        if sec.get('rule'): html += f'<div class="rule">{sec["rule"]}' + ('<p class="note" style="margin:6px 0 0"><a href="#gramatica">📘 Toată gramatica pe scurt</a></p>' if sec['kind'] in ('grammar', 'school', 'accuracy') else '') + '</div>'
         if sec.get('text'): html += f'<div class="etext">{sec["text"]}</div>'
         parts_pub, parts_ans, sol = [], [], []
         pp = {'title': sec['title'], 'kind': sec['kind'], 'hints': [], 'tw': False, 'sol': True}
@@ -61,7 +62,7 @@ for m in MISSIONS:
                 if not (0 <= it['a'] < len(it['o'])) or len(set(it['o'])) != len(it['o']): errs.append(where + ': variante / răspuns')
                 if sec['kind'] in ('L1', 'L2', 'L4', 'R1') and len(it['o']) != 3: errs.append(where + ': la examen sunt 3 variante')
                 if sec['kind'] in ('R3', 'R5') and len(it['o']) != 4: errs.append(where + ': la examen sunt 4 variante')
-                p['o'] = it['o']; a['v'] = it['o'][it['a']]
+                p['o'] = it['o']; a['v'] = it['o'][it['a']]; a['why'] = it['why']   # explicația: o primește după răspunsul corect
                 if sec['kind'] not in ('R2', 'R4'): mc_pos.append(it['a'])
                 line = f'{i + 1}. <b>{it["o"][it["a"]]}</b> — {it["why"]}'
                 if it.get('audio'):
@@ -69,7 +70,7 @@ for m in MISSIONS:
                     line += f'<br><span class="note">{tr}</span>'
                 sol.append(line)
             elif it['t'] in ('txt', 'fix'):
-                a['v'] = it['acc']
+                a['v'] = it['acc']; a['why'] = it['why']
                 for x in it['acc']:
                     if not S.check_part(a, x)[0]: errs.append(f'{where}: răspunsul acceptat „{x}” nu trece verificarea')
                 if it['t'] == 'fix':
@@ -114,6 +115,19 @@ for i in range(0, len(MISSIONS), 4):   # fiecare ciclu de 4 misiuni acoperă toa
     cyc |= set(x for m in MISSIONS[i:i + 4] for s in m['sections'] for it in s['items'] if it['t'] == 'speak' for x in SPEAK_PARTS if x in it['q'])
     miss = [k for k in EXAM + SPEAK_PARTS if k not in cyc]
     if len(MISSIONS[i:i + 4]) == 4 and miss: errs.append(f'misiunile {i + 1}–{i + 4} nu acoperă: {miss}')
+if errs:
+    print('\n'.join('EROARE ' + e for e in errs)); sys.exit(1)
+# „Gramatica pe scurt” (planul A3): timpurile, verbele neregulate, regulile din misiuni; și ajutorul la vorbire (A2)
+seen_v = set()
+for v in IRREGULAR:
+    if len(v) != 4 or v[0] in seen_v: errs.append(f'verbe neregulate: {v}')
+    seen_v.add(v[0])
+for t in TENSES:
+    if set(t) != {'name', 'ro', 'tl', 'form', 'use', 'ex', 'ex_ro', 'signals'}: errs.append(f'timpul {t.get("name")}: câmpuri')
+if sorted(SPEAK_HELP) != ['1', '2', '3', '4']: errs.append('SPEAK_HELP: părțile 1–4')
+pub['ref'] = {'tenses': TENSES, 'irregular': [list(v) for v in IRREGULAR], 'speak': SPEAK_HELP,
+              'rules': [{'nr': m['nr'], 'tema': m['tema'], 'kind': s['kind'], 'title': s['title'], 'rule': s['rule']}
+                        for m in MISSIONS for s in m['sections'] if s['kind'] in ('grammar', 'school', 'accuracy') and s.get('rule')]}
 if errs:
     print('\n'.join('EROARE ' + e for e in errs)); sys.exit(1)
 SV = os.path.join(HERE, '..', 'server')
