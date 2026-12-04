@@ -159,7 +159,7 @@ def export_now():
         for name in have:
             if not (d / name).exists():
                 shutil.copy2(s / name, d / name); n += 1
-    (dst / "LEGĂ-MĂ.txt").write_text("Copia de siguranță a jocului Expediția Olimp (făcută zilnic la 03:00, apoi preluată de Backrest pe QNAP).\n"
+    (dst / "CITESTE-MA.txt").write_text("Copia de siguranță a jocului Expediția Olimp (făcută zilnic la 03:00, apoi preluată de Backrest pe QNAP).\n"
                                      "Restaurare: oprești containerul, pui olimp.db, photos/ și rec/ înapoi în volumul /data, pornești containerul.\n", encoding="utf-8")
     return n
 
