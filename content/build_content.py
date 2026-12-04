@@ -109,6 +109,20 @@ def twin_map(key, ous, tus):
     if bad: raise SystemExit('geamăna %s nu are punctele %s; completează TWMAP'%(key,bad))
     return {u:[u] for u in oset}
 
+from hint_units import HU
+def unit_hints(key, hints, us):
+    """Indiciile pe punct (hint_units.py): (texte, punctul fiecăruia). Problemele cu un singur punct păstrează indiciile din meta.py."""
+    order=[]
+    for u in us:
+        if u not in order: order.append(u)
+    if key not in HU:
+        assert len(order)==1, ('problema %s are mai multe puncte, dar nu are indicii pe punct în hint_units.py'%(key,))
+        return [tex2html(h) for h in hints], [order[0]]*len(hints)
+    hu=[u for u,_ in HU[key]]
+    assert set(hu)==set(order), ('indiciile pe punct pentru %s: %s, punctele problemei: %s'%(key,sorted(set(hu)),order))
+    assert [u for i,u in enumerate(hu) if u not in hu[:i]]==order, ('indiciile pentru %s nu sunt în ordinea punctelor'%(key,))
+    return [tex2html(h) for _,h in HU[key]], hu
+
 PLANETS=[(1,'Puteris','Calcul cu puteri'),(2,'Cifronia','Ultima cifră'),(3,'Digitalia','Ecuații cu cifre'),(4,'Restopia','Împărțirea cu rest'),
 (5,'Orbis','Cerc, tabele, paritate'),(6,'Quadra','Pătrate și cuburi'),(7,'Mixtar','Antrenament de concurs'),(8,'Sumcifra','Suma cifrelor'),
 (9,'Șirion','Șiruri și vârste'),(10,'Metodia','Metode aritmetice'),(11,'Arena','Grile și stil București'),(12,'Divizia','Divizibilitate'),
@@ -126,7 +140,8 @@ for f in allf:
         for i,(st,sol) in enumerate(zip(f['probleme'],f['solutii']),1):
             hints,parts=M[(f['nr'],i)]
             us=units(parts)
-            pr=dict(html=tex2html(st),hints=[tex2html(h) for h in hints],parts=mk_parts(parts,us,'O',f['nr'],i),sol=tex2html(sol,nl_br=True),
+            hh,hu=unit_hints((f['nr'],i),hints,us)
+            pr=dict(html=tex2html(st),hints=hh,hu=hu,parts=mk_parts(parts,us,'O',f['nr'],i),sol=tex2html(sol,nl_br=True),
                     sols={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()})
             if (f['nr'],i) in TW:
                 ts,tp,tsol=TW[(f['nr'],i)]; tus=units(tp)
@@ -146,7 +161,8 @@ for b in BOSSES:
     bb=dict(id=b['id'],after=b['after'],nr=b['nr'],titlu=b['titlu'],sub=b['sub'],link=b['link'],probs=[])
     for i,(hints,parts) in enumerate(b['meta']):
         us=units(parts)
-        pr=dict(hints=[tex2html(h) for h in hints],parts=mk_parts(parts,us,'B',b['id'],i+1))
+        hh,hu=unit_hints((b['id'],i+1),hints,us)
+        pr=dict(hints=hh,hu=hu,parts=mk_parts(parts,us,'B',b['id'],i+1))
         if b['probleme']:
             sol=NPSOL[i].replace(r'\n','\n'); pr['html']=tex2html(b['probleme'][i]); pr['sol']=tex2html(sol,nl_br=True)
             pr['sols']={u:tex2html(x,nl_br=True) for u,x in split_sol(sol,us).items()}

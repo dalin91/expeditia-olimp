@@ -61,6 +61,20 @@ u = S.robo_usage()
 ok(u["n"] == 1 and abs(u["usd"] - 0.008) < 1e-9, f"costul se adună din tokeni: 3000 intrare + 200 ieșire = 0,008 $ ({u['usd']})")
 ok(robo_events() == 1, "un răspuns primit = un ajutor notat (stele argintii)")
 
+# 1b. Robo pe punct: promptul spune punctul, ajutorul contează doar la punctul lui (a) → 0,5 la a), b)/c) neatinse
+st, r = api("POST", "/api/robo", {"key": "f1", "pi": 0, "u": "a", "h": 0, "q": "la a) nu stiu cum incep"})
+um = CALLS[-1]["body"]["messages"][0]["content"] if CALLS else ""
+ok(st == 200 and "PUNCTUL LA CARE ÎNTREABĂ: a)" in um, "Robo pe punct: promptul spune punctul a)")
+with S.db() as con: ev = con.execute("SELECT u FROM events WHERE kind='robo' ORDER BY rowid DESC LIMIT 1").fetchone()
+ok(ev and ev[0] == "a", f"evenimentul Robo ține minte punctul ({ev})")
+api("POST", "/api/check", {"key": "f1", "pi": 0, "sc": "o", "j": 0, "val": "4"})
+cr = api("GET", "/api/crystals")[1]
+ok(any("0,5" in str(x["delta"]).replace(".", ",") or x["delta"] == 0.5 for x in cr["journal"] if "un ajutor" in x["reason"]), "a) corect după Robo la a) → 0,5 cristale")
+st, r = api("POST", "/api/robo", {"key": "f1", "pi": 0, "u": "z", "h": 0, "q": "x"})
+ok("PUNCTUL LA CARE" not in CALLS[-1]["body"]["messages"][0]["content"], "punct inexistent → ignorat")
+with S.db() as con: con.execute("DELETE FROM events WHERE kind='robo' AND rowid IN (SELECT rowid FROM events WHERE kind='robo' ORDER BY rowid DESC LIMIT 2)")
+u, _ = S.kv_get("robo_usage", {}); m = u["months"][S.robo_month()]; m["n"] -= 2; m["usd"] -= 0.016; m["in"] -= 6000; m["out"] -= 400; S.kv_set("robo_usage", u)
+
 # 2. engleza: Robo nu are material → refuzat fără nicio cerere plătită
 n0 = len(CALLS); st, r = ask("e1")
 ok(st == 400 and "matematică" in r.get("error", "") and len(CALLS) == n0, f"la engleză: refuzat pe server, fără cerere la Anthropic ({st} {r.get('error')})")

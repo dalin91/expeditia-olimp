@@ -286,11 +286,13 @@ def robo_request_extra(model):
 class RoboRefused(Exception):
     pass
 
-def robo_answer(key, pi, hints_seen, question):
+def robo_answer(key, pi, hints_seen, question, unit=None):
     pr = (ROBO_DATA.get(key) or [None] * 10)[pi] if key in ROBO_DATA and 0 <= pi < len(ROBO_DATA[key]) else None
     if not pr:
         raise ValueError("problemă necunoscută")
-    seen = pr["hints"][:max(0, min(3, hints_seen))]
+    hu = pr.get("hu") or []
+    mine = [h for h, x in zip(pr["hints"], hu) if x == unit] if unit and len(hu) == len(pr["hints"]) else pr["hints"]
+    seen = mine[:max(0, min(len(mine), hints_seen))]
     system = ("Ești Robo, copilotul prietenos al unui elev de clasa a V-a (11 ani) care se pregătește pentru olimpiada de "
               "matematică din România. Răspunzi DOAR în limba română, cald și încurajator. REGULI: nu da niciodată rezultatul "
               "final și nici rezolvarea completă; dă cel mult un pas mic sau pune o întrebare care îl ghidează; maximum 4 "
@@ -301,6 +303,7 @@ def robo_answer(key, pi, hints_seen, question):
             f"INDICII DEJA PRIMITE: {' | '.join(seen) or 'niciunul'}\n"
             f"TOATE INDICIILE (pentru tine, nu le dezvălui deodată): {' | '.join(pr['hints'])}\n"
             + (f"SOLUȚIA (doar pentru tine, NU o dezvălui): {pr['sol']}\n" if pr.get("sol") else "")
+            + (f"PUNCTUL LA CARE ÎNTREABĂ: {unit})\n" if unit and unit != "*" else "")
             + f"ÎNTREBAREA ELEVULUI: {question[:600]}")
     if ROBO_PROVIDER == "openrouter":
         return robo_answer_openrouter(system, user)
@@ -924,10 +927,11 @@ def pl_summary(att):
 # Cristalele CÂȘTIGATE nu se stochează: se calculează din jurnalul de pe server (verificări, indicii, soluții, gemene,
 # note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
 # Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
-DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
+DEFAULT_RULES = {"ok": 1.0, "ok_help1": 0.5, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
                  "en_ok": 0.15, "en_write3": 1.0, "en_write2": 0.5, "en_speak3": 0.5, "en_speak2": 0.25,
                  "try2": 0.5, "try3": 0.0}
-RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
+RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help1": "răspuns corect cu un ajutor la acel punct (un indiciu sau Robo)",
+            "ok_help": "răspuns corect cu două sau mai multe ajutoare la acel punct", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
             "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat",
             "en_ok": "engleză: răspuns corect (înainte de răspunsuri)", "en_write3": "engleză: compunere foarte bună", "en_write2": "engleză: compunere bună, cu de lucru",
@@ -942,7 +946,27 @@ def try_factor(part, wrong, rules):
     if wrong == 1 and part["t"] != "yn":
         return rules["try2"], " (a doua încercare)"
     return rules["try3"], f" (încercarea {wrong + 1})"
-DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 150, "until": "2027-03-06"}
+DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 200, "until": "2027-03-06"}   # 200: decizia părintelui, 4 dec 2026
+
+class HelpTrack:
+    """Ajutoarele cerute, PE PUNCT (decizia părintelui, 4 dec 2026): indiciile și întrebările la Robo contează doar la punctul
+    lor (evenimentul are `u`). Robo contează o singură dată pe punct. Evenimentele vechi, fără punct, contau pentru toată proba."""
+    def __init__(self):
+        self.h, self.all_h, self.robo, self.all_robo, self.grid = {}, {}, set(), set(), set()
+    def add(self, kind, key, pi, sc, u):
+        if sc == "g":
+            self.grid.add((key, pi))
+        elif kind == "hint" and u:
+            self.h[(key, pi, u)] = self.h.get((key, pi, u), 0) + 1
+        elif kind == "hint":
+            self.all_h[(key, pi)] = self.all_h.get((key, pi), 0) + 1
+        elif u:
+            self.robo.add((key, pi, u))
+        else:
+            self.all_robo.add((key, pi))
+    def aids(self, key, pi, u):
+        robo = (key, pi, u) in self.robo or (key, pi) in self.all_robo
+        return self.h.get((key, pi, u), 0) + self.all_h.get((key, pi), 0) + (1 if robo else 0)
 
 def crystal_settings():
     st, _ = kv_get("settings", {})
@@ -959,13 +983,13 @@ def crystals():
         pls = con.execute("SELECT data FROM placement").fetchall()
     # Evenimentele se parcurg în ordinea în care au fost scrise (rowid), nu după oră: în aceeași secundă pot fi
     # și un răspuns corect, și o soluție deschisă, iar ordinea decide dacă răspunsul a fost dat cu ajutor.
-    helped = set()     # (key, pi, 'g' sau '') — a cerut indiciu / Robo
+    helped = HelpTrack()   # indicii / Robo, pe punct
     solved = set()     # (key, pi, u) — a deschis soluția punctului
     first_ok = {}      # (key, pi, sc, j) -> (ts, ajutat, după soluție, încercări greșite înainte)
     wrong = {}         # (key, pi, sc, j) -> încercări greșite înainte de primul răspuns corect
     for ts, kind, key, pi, sc, j, u, val, ok in ev:
         if kind in ("hint", "robo"):
-            helped.add((key, pi, sc or ""))
+            helped.add(kind, key, pi, sc, u)
         elif kind == "solution" and sc == "o":
             for x in (u or "").split(","):
                 solved.add((key, pi, x))
@@ -978,7 +1002,8 @@ def crystals():
                     uu = find_part(key, pi, "o", j).get("u", "*")
                 except ValueError:
                     pass
-            first_ok[(key, pi, sc, j)] = (ts, (key, pi, "g" if sc == "g" else "") in helped, (key, pi, uu) in solved, wrong.get((key, pi, sc, j), 0))
+            aids = int((key, pi) in helped.grid) if sc == "g" else helped.aids(key, pi, uu) if sc == "o" else 0
+            first_ok[(key, pi, sc, j)] = (ts, aids, (key, pi, uu) in solved, wrong.get((key, pi, sc, j), 0))
     for (key, pi, sc, j), (ts, was_helped, after_sol, nwrong) in first_ok.items():
         lbl = mission_label(key)
         if sc == "g":
@@ -1002,7 +1027,7 @@ def crystals():
             continue
         if after_sol:
             continue   # după soluție: 0 cristale
-        r = "ok_help" if was_helped else "ok"
+        r = "ok" if not was_helped else "ok_help1" if was_helped == 1 else "ok_help"
         earned.append((ts, round(rules[r] * fac, 3), "mate", f"{where}: {RULE_TXT[r]}{why}"))
     for key, pi, sc, j, grade, graded, is_rec in proofs:
         en = key.startswith("e")
@@ -1052,10 +1077,10 @@ def progress_report():
         ev = con.execute("SELECT kind, key, pi, sc, j, u, ok FROM events WHERE parent=0 AND key IS NOT NULL ORDER BY ts, rowid").fetchall()
         proofs = con.execute("SELECT key, pi, sc, j, grade FROM proofs WHERE grade IS NOT NULL").fetchall()
     st = {}          # (key, pi, sc, j) -> dict
-    helped, solved = set(), set()
+    helped, solved = HelpTrack(), set()
     for kind, key, pi, sc, j, u, ok in ev:
         if kind in ("hint", "robo"):
-            helped.add((key, pi))
+            helped.add(kind, key, pi, sc, u)
         elif kind == "solution" and sc == "o":
             for x in (u or "").split(","):
                 solved.add((key, pi, x))
@@ -1064,9 +1089,12 @@ def progress_report():
             if d["ok"]:
                 continue
             if ok:
-                d["ok"] = True; d["help"] = (key, pi) in helped
+                d["ok"] = True; d["help"] = (key, pi) in helped.grid
                 try:
-                    d["sol"] = sc == "o" and (key, pi, find_part(key, pi, "o", j).get("u", "*")) in solved
+                    uu = find_part(key, pi, "o", j).get("u", "*") if sc == "o" else None
+                    d["sol"] = sc == "o" and (key, pi, uu) in solved
+                    if sc == "o":
+                        d["help"] = helped.aids(key, pi, uu) > 0
                 except ValueError:
                     pass
             else:
@@ -1666,7 +1694,8 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, TypeError):
                 return self.send(400, {"error": "cerere invalidă"})
             with LOCK, db() as con:
-                log_event(con, "hint", key, pi, "g" if grid else None, val=b.get("n"), parent=valid_session(self.token()))
+                u = str(b.get("u") or "")[:2] or None   # punctul (a, b, c sau *); lipsește la grile și în cozile vechi
+                log_event(con, "hint", key, pi, "g" if grid else None, u=None if grid else u, val=b.get("n"), parent=valid_session(self.token()))
             return self.send(200, {"ok": True})
         if p == "/api/crystals/spend":
             if not self.need_parent():
@@ -1852,7 +1881,11 @@ class H(BaseHTTPRequestHandler):
             if not robo_allowed():
                 return self.send(429, {"error": "Robo are nevoie de o pauză. Încearcă mai târziu."})
             try:
-                text = robo_answer(key, int(b.get("pi", -1)), int(b.get("h", 0)), str(b.get("q", "")))
+                pi = int(b.get("pi", -1))
+                pr = ROBO_DATA[key][pi] if 0 <= pi < len(ROBO_DATA[key]) else {}
+                unit = str(b.get("u") or "")[:2] or None
+                unit = unit if unit in (pr.get("units") or []) else None
+                text = robo_answer(key, pi, int(b.get("h", 0)), str(b.get("q", "")), unit)
             except urllib.error.HTTPError as e:
                 raw = e.read()[:600]
                 print("robo http error", e.code, raw[:300], flush=True)
@@ -1876,8 +1909,8 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 print("robo error", e, flush=True)
                 return self.send(502, {"error": "Robo nu poate răspunde acum. Folosește indiciile."})
-            with LOCK, db() as con:   # doar un răspuns primit contează ca ajutor (stele argintii, cristale reduse)
-                log_event(con, "robo", key, int(b.get("pi", -1)), parent=valid_session(self.token()))
+            with LOCK, db() as con:   # doar un răspuns primit contează ca ajutor, și doar la punctul lui
+                log_event(con, "robo", key, pi, u=unit, parent=valid_session(self.token()))
             return self.send(200, {"text": text})
         if p.startswith("/api/placement"):
             return self.placement_post(p, b)

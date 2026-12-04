@@ -20,9 +20,9 @@ Toate schimbările viitoare sunt în [`docs/PLAN.md`](docs/PLAN.md) (versiunea d
 - Întrebările deschise sunt în „De decis la calculator”; nu le ghici, întreabă părintele.
 
 ## Reguli de joc (implementate, nu le schimba fără cerere)
-- 3 indicii pe problemă; fiecare indiciu scade o stea și face stelele probei **argintii** (aurii = fără ajutor).
+- **Indiciile sunt pe punct** (din 4 dec 2026, decizia părintelui): fiecare punct (a, b, c) are indiciile lui, de obicei 2 (`content/hint_units.py`; problemele cu un singur punct păstrează cele 3 indicii din `meta.py`), cu butonul și „Întreabă-l pe Robo” sub ultimul subpunct al punctului. Ajutorul costă **doar la punctul lui**: stele 3 fără ajutor (aurii), 2 cu un ajutor, 1 cu două sau mai multe (argintii); Robo la un punct = un ajutor, o singură dată. Steaua probei = media punctelor, afișată amestecat (aurii din punctele fără ajutor, argintii din cele cu ajutor). În progres: `p.hu` (indicii pe punct), `p.au` (Robo pe punct), `p.solAidU`; `p.h` / `p.ai` rămân totaluri (progresul vechi fără punct contează pentru toată proba).
 - **Soluția se deschide pe fiecare punct** (a, b, c; o problemă fără puncte are un singur buton „Soluția”). Dacă deschide soluția unui punct înainte să-l termine, doar părțile acelui punct nu mai primesc stele.
-- **Problema geamănă se dă doar pentru punctele deschise**: soluția unui punct nerezolvat → geamăna acelui punct; indiciul 3 → geamăna punctelor încă nerezolvate. Enunțul gemenei se vede întreg, dar se răspunde doar la punctele corespunzătoare (`TWMAP` în `content/twins.py` pentru gemenele ale căror puncte nu corespund literă cu literă). Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
+- **Problema geamănă se dă doar pentru punctele deschise**: soluția unui punct nerezolvat → geamăna acelui punct; **ultimul indiciu al unui punct** nerezolvat → geamăna acelui punct. Enunțul gemenei se vede întreg, dar se răspunde doar la punctele corespunzătoare (`TWMAP` în `content/twins.py` pentru gemenele ale căror puncte nu corespund literă cu literă). Stelele se recuperează (argintii) doar dacă o rezolvă singur; misiunea nu se încheie până nu termină/renunță la geamănă.
 - **Verificarea e pe server**: telefonul trimite răspunsul, serverul spune corect/greșit cu aceleași mesaje ca înainte. Fără legătură, răspunsul se păstrează și se verifică singur când revine legătura.
 - **Grilele** dau rezultatul și explicația după fiecare întrebare („Verifică”); răspunsul nu se mai poate schimba după verificare.
 - Soluția văzută DUPĂ ce a rezolvat totul nu e penalizată; la demonstrații soluția e necesară pentru autoevaluare.
@@ -43,6 +43,7 @@ content/           # SURSA conținutului (probleme, indicii, răspunsuri)
   data_a.py data_b.py data_c.py   # fișele 1–28: enunțuri + soluții (LaTeX)
   meta.py          # indicii (3/problemă) + tipurile de răspuns verificabile + stațiile finale (BOSSES)
   twins.py         # 70 de probleme gemene (+ TWMAP)
+  hint_units.py    # indiciile PE PUNCT pentru problemele cu mai multe puncte (56)
   controls.py      # pașii de control ai celor 68 de demonstrații (etapa 3)
   build_content.py → content.latex.json → mathml.js (MathML pre-randat) → content.full.json
   split_content.py → server/static/content.json (PUBLIC, fără răspunsuri) + server/answers.json (doar pe server)
@@ -65,6 +66,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_imbunatatiri.py  # îmbunătățirile 1–7 (fără browser)
   test_robo.py          # Robo cu Claude: model, plafon lunar, limita din Console (API fals, fără browser)
   test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
+  test_indicii_pe_punct.py # indiciile pe punct: butoane, stele aurii/argintii, cristale 1 / 0,5 / 0,25, geamăna pe punct
   test_placement_e2e.py  # testul de engleză
   run_e2e_pi.sh         # pe Pi: rulează testele e2e, fiecare pe o instanță nouă (Playwright în Docker)
 tools/             # make_icons.py (regenerează iconițele)
@@ -154,8 +156,8 @@ Verificat pe Pi 5: `verify_controls.py` (68/68), paritate, `test_etapa3_e2e.py` 
 Pagina `/placement/` (pe Pi: `https://pi5-1.tail813aa2.ts.net:8443/placement/`; link și din Zona părintelui). Adaptiv: A1 Movers → A2 Flyers → A2 Key → B1 Preliminary → B2 First, câte 10 itemi (3 gramatică/vocabular, text + 3 întrebări, 2 completări, ascultare + 2 întrebări); trece mai departe cu ≥70% din itemii la care a putut răspunde. Ascultarea folosește vocea telefonului (speechSynthesis, en-GB, max. 2 ascultări; „Nu se aude nimic” o scoate din scor). La final, o scriere pe nivelul atins, evaluată de părinte cu o grilă 0–5 (conținut, organizare, limbă); vorbirea e opțională, tot cu grilă. Rezultatele: `/placement/#parinte`. Verificat în cloud cu `tests/test_placement_e2e.py` (ALL OK, inclusiv 360 px); **neverificat pe iPhone real**: vocea en-GB din Safari și ascultarea în aplicația instalată.
 
 ## Etapa 4 (3 dec 2026) — cristale
-Decizia părintelui: munca pe ~3 luni (2 sesiuni/săptămână la matematică + 2 la engleză) se transformă în cristale, iar Robert le revendică la final ca **100 RON credit pentru jocuri pe PC**. Obiectiv: **150 de cristale până pe 6 martie 2027** (redus de părinte de la 200; matematica dă cel mult 191 pe tot planul, realist ~130; restul din engleză), modificabil din zona Părinte. Testul de engleză terminat = 5 cristale (decis).
-- Cristalele **câștigate nu se stochează**: `crystals()` le calculează din tabela `events` (verificări, indicii, Robo, soluții), `proofs` (note) și `placement`, cu regulile din `settings.rules` (implicit: corect fără ajutor 1, cu indicii/Robo 0,25, după soluție 0, punct din geamănă 0,5, demonstrație completă 1 / jumătate 0,5, grilă 1 / cu indiciu 0,25, test engleză 5). Schimbarea regulilor recalculează tot. Decizia „cu ajutor / după soluție” se ia după **ordinea evenimentelor** (rowid), nu după oră. Evenimentele părintelui (`parent=1`) nu aduc cristale.
+Decizia părintelui: munca pe ~3 luni (2 sesiuni/săptămână la matematică + 2 la engleză) se transformă în cristale, iar Robert le revendică la final ca **100 RON credit pentru jocuri pe PC**. Obiectiv: **200 de cristale până pe 6 martie 2027** (4 dec 2026, după analiza cu 12+ misiuni de engleză: maxim 191 la matematică + ~8,3 pe misiune de engleză; realist ~270–310 până în martie, iar cu 150 premiul ar fi venit pe la jumătatea lui ianuarie; părintele a ales 200; înainte fusese 200 → 150), modificabil din zona Părinte. Testul de engleză terminat = 5 cristale (decis).
+- Cristalele **câștigate nu se stochează**: `crystals()` le calculează din tabela `events` (verificări, indicii, Robo, soluții), `proofs` (note) și `placement`, cu regulile din `settings.rules` (implicit: corect fără ajutor 1, **cu un ajutor la acel punct 0,5 (`ok_help1`), cu două sau mai multe 0,25 (`ok_help`)** — ajutorul se numără pe punct cu `HelpTrack` din evenimentele `hint`/`robo` cu `u`; după soluție 0, punct din geamănă 0,5, demonstrație completă 1 / jumătate 0,5, grilă 1 / cu indiciu 0,25, test engleză 5). Schimbarea regulilor recalculează tot. Decizia „cu ajutor / după soluție” se ia după **ordinea evenimentelor** (rowid), nu după oră. Evenimentele părintelui (`parent=1`) nu aduc cristale.
 - Cheltuielile și corecțiile: tabela `crystal_spend`; recompensa trimite notificare lui Robert.
 - Indiciile se notează pe server (`POST /api/hint`, cu coadă locală când nu e legătură).
 - API: `GET /api/crystals` (sold, obiectiv, reguli, jurnal; fără parolă doar ultimele 60 de rânduri), `POST /api/crystals/spend` {amount, reason} (negativ = corecție în plus), `/api/crystals/undo` {id}, `/api/crystals/settings` {rules, goal} — toate trei cu parola de părinte.

@@ -18,7 +18,7 @@ def full_part(p):   # geamăna: întrebare + răspuns (serverul taie răspunsuri
     if p.get('c'): d['c'] = dict(pub_part(p['c']), **priv_part(p['c']))
     return d
 def pub_prob(pr):
-    return dict(html=pr.get('html'), hints=pr['hints'], parts=[pub_part(p) for p in pr['parts']],
+    return dict(html=pr.get('html'), hints=pr['hints'], hu=pr.get('hu'), parts=[pub_part(p) for p in pr['parts']],
                 tw=bool(pr.get('tw')), sol=bool(pr.get('sols')))
 def priv_prob(pr):
     out = dict(parts=[priv_part(p) for p in pr['parts']], sols=pr.get('sols'))

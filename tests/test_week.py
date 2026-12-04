@@ -21,9 +21,9 @@ mon = D("2026-12-07 18:31")   # luni
 st = S.week_status(mon)
 ok(st["start"] == "2026-12-07" and st["mate"] == {"done": 0, "target": 2, "missions": []}, "luni: săptămâna începe luni, 0 din 2 la matematică")
 ok(st["engleza"]["target"] == 1 and not st["engleza"]["ready"], "fără traseu de engleză: ținta la engleză e testul de plasare")
-ok(st["goal"]["crystals"] == 150, "obiectivul implicit: 150 de cristale")
+ok(st["goal"]["crystals"] == 200, "obiectivul implicit: 200 de cristale (decizia din 4 dec 2026)")
 t, b = S.reminder_text(0, st)
-ok("Săptămână nouă" in t and "2 misiuni de matematică și testul de engleză" in b and "0 din 150" in b and "pe săptămână" in b, "mementoul de luni: ținta, obiectivul, ritmul — " + b)
+ok("Săptămână nouă" in t and "2 misiuni de matematică și testul de engleză" in b and "0 din 200" in b and "pe săptămână" in b, "mementoul de luni: ținta, obiectivul, ritmul — " + b)
 # joi: o misiune terminată, câteva cristale
 ev("check", "f1", D("2026-12-08 17:10"), ok_=1, sc="o", pi=0, j=0)
 ev("mission_done", "f1", D("2026-12-08 17:40"))
@@ -32,7 +32,7 @@ thu = D("2026-12-10 18:31")
 st = S.week_status(thu)
 ok(st["mate"]["done"] == 1 and st["crystalsWeek"] == 1, "joi: 1 misiune și 1 cristal săptămâna asta (cea de săptămâna trecută nu contează)")
 t, b = S.reminder_text(3, st)
-ok("1 din 2 la matematică" in b and "testul de engleză: încă nu" in b and "1 misiune de matematică" in b and "4 zile" in b and "11,5" in b, "mementoul de joi: ce a făcut, ce mai are, câte zile — " + b)
+ok("1 din 2 la matematică" in b and "testul de engleză: încă nu" in b and "1 misiune de matematică" in b and "4 zile" in b and "15,3" in b, "mementoul de joi: ce a făcut, ce mai are, câte zile — " + b)
 # sâmbătă cu tot făcut
 ev("mission_done", "f2", D("2026-12-11 17:00"))
 with S.db() as con:

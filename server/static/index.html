@@ -218,10 +218,20 @@ function twUnits(pr,p){const t=p.tw,td=twData(pr);if(!td||!t)return[];const src=
 function twParts(pr,p){const td=twData(pr);if(!td)return[];const us=twUnits(pr,p);return td.parts.map((part,j)=>({part,j})).filter(x=>us.includes(x.part.u))}
 function twinOn(pr,p,us){const t=ensureTw(p);if(!t.on){t.on=true;t.us=[]}t.us=[...new Set([...(t.us||[]),...us])];loadTwin(pr)}
 function applyAns(p,sc,r){if(!r||!r.answers)return;Object.entries(r.answers).forEach(([j,a])=>{const c=j[0]==='c',jj=+(c?j.slice(1):j),st=sc==='t'?tpt(p,jj):pt(p,jj);if(c){st.c=st.c||{ok:false,tries:0,gave:false,val:''};st.c.ans=a}else st.ans=a})}
-function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}
+function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}   // a avut vreun ajutor la probă (medalia SOLO)
+/* Ajutorul PE PUNCT (decizia părintelui, 4 dec 2026): un indiciu sau Robo la un punct scade doar stelele acelui punct.
+   p.hu = indicii văzute pe punct, p.au = punctele la care a răspuns Robo, p.solAidU = soluția deschisă înainte de rezolvare.
+   Progresul vechi (p.h / p.ai fără punct) contează pentru toată proba, ca înainte. */
+const uHints=(pr,u)=>(pr.hints||[]).map((x,i)=>i).filter(i=>(pr.hu?pr.hu[i]:unitsOf(pr)[0])===u);
+function legacyH(p){const s=Object.values(p.hu||{}).reduce((a,b)=>a+b,0);return Math.max(0,(p.h||0)-s)}
+const legacyAi=p=>(p.ai||0)>0&&!Object.keys(p.au||{}).length;
+function uSeen(p,u){return ((p.hu&&p.hu[u])||0)+legacyH(p)}
+function uAids(p,u){return p?uSeen(p,u)+((p.au&&p.au[u])||legacyAi(p)?1:0):0}
+function uAided(p,u){return !!p&&(uAids(p,u)>0||!!(p.solAidU?p.solAidU[u]:p.solAid))}
+const uid=u=>u==='*'?'x':u;
 const ctlOk=st=>!!(st&&st.c&&st.c.ok&&!st.c.gave);
 function partStars(p,part,st){if(part.t==='write'||part.t==='speak')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;
-  const base=Math.max(1,3-p.h),t=st.tries||1;if(!CHOICE.includes(part.t)||t<=1)return base;if(t===2&&part.t!=='yn')return Math.max(1,Math.floor(base/2));return 0}
+  const base=Math.max(1,3-uAids(p,part.u)),t=st.tries||1;if(!CHOICE.includes(part.t)||t<=1)return base;if(t===2&&part.t!=='yn')return Math.max(1,Math.floor(base/2));return 0}
 const CHOICE=['mc','yn','cmp'];   // întrebări cu variante: a doua încercare = jumătate, a treia = nimic (ca pe server)
 function partResolved(part,st){if(part.t==='write'||part.t==='speak')return !!st.sub&&st.grade!==0;if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
 const ctlOpen=(part,st)=>part.t==='proof'&&!(st.c&&(st.c.ok||st.c.gave));
@@ -231,11 +241,14 @@ function twinState(pr,p){if(!pr.tw||!p.tw||!p.tw.on)return 'none';const t=p.tw;i
   if(!tp.every(({part,j})=>partResolved(part,tpt(p,j))))return 'open';
   return tp.every(({part,j})=>{const st=tpt(p,j);return AUTO(part.t)?(st.ok&&!st.gave):part.t==='proof'?(ctlOk(st)&&(st.grade==null||st.grade>=2)):st.self>=2})?'won':'lost'}
 function probStars(pr,p){const v=pr.parts.map((part,j)=>partStars(p,part,pt(p,j)));let s=Math.round(v.reduce((a,b)=>a+b,0)/v.length);if(twinState(pr,p)==='won')s=3;return s}
+/* stelele probei, despărțite: aurii din punctele rezolvate fără ajutor, argintii din cele cu ajutor */
+function probSplit(pr,p){const tot=probStars(pr,p);let g=0;pr.parts.forEach((part,j)=>{if(!uAided(p,part.u))g+=partStars(p,part,pt(p,j))});
+  const gold=Math.min(tot,Math.round(g/pr.parts.length));return {gold,silver:tot-gold}}
 function probResolved(pr,p){return pr.parts.every((part,j)=>partResolved(part,pt(p,j)))&&twinState(pr,p)!=='open'}
 function recompute(n){const m=ms(n.key),was=m.done;
   if(n.type==='grid'){const g=m.g||{},st=g.sub?Math.round(g.correct*9/12):0,ai=!!(g.hint&&Object.keys(g.hint).length);
     m.stars=st;m.gold=ai?0:st;m.silver=ai?st:0;m.done=!!g.sub;m.solo=m.done&&!ai;return !was&&m.done}
-  let gold=0,silver=0,all=true,aid=false;partsOf(n).forEach((pr,i)=>{const p=ps(m,i),s=probStars(pr,p);if(aided(p)){silver+=s;aid=true}else gold+=s;if(!probResolved(pr,p))all=false});
+  let gold=0,silver=0,all=true,aid=false;partsOf(n).forEach((pr,i)=>{const p=ps(m,i),sp=probSplit(pr,p);gold+=sp.gold;silver+=sp.silver;if(aided(p))aid=true;if(!probResolved(pr,p))all=false});
   m.stars=gold+silver;m.gold=gold;m.silver=silver;m.done=all;m.solo=all&&!aid;return !was&&all}
 function totals(){let st=0,xp=0,solo=0;Object.values(S.m).forEach(m=>{st+=m.stars||0;xp+=(m.gold||0)*10+(m.silver||0)*5;if(m.solo)solo++;
   Object.values(m.p||{}).forEach(p=>Object.values(p.parts||{}).forEach(x=>{if(x.ok&&!x.gave)xp+=5}))});return{st,xp,solo}}
@@ -326,18 +339,22 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
   if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
   h+=`<p class="sync" id="sync"></p>`;$('#app').innerHTML=h;math($('#app'));bindMission(n);if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
 
-function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aided(p),pk=n.key+':'+pi,us=unitsOf(pr);
+function unitTools(n,pr,pi,p,u,boss,multi){const idx=uHints(pr,u),seen=Math.min(idx.length,uSeen(p,u)),L=multi?uLbl(u):'';
+  let h=idx.length?`<div class="hints">${idx.slice(0,seen).map((i,k)=>`<div class="hint"><b>Indiciul ${k+1}${L}.</b> ${pr.hints[i]}</div>`).join('')}</div>`:'',b='';
+  if(idx.length){const left=idx.length-seen,last=left===1&&!!pr.tw;
+    const lbl=left<=0?`Toate indiciile${L} folosite`:last?`Ultimul indiciu${L} · aduce o problemă geamănă`:`Indiciu${L} ${seen+1}/${idx.length} · −1 stea${L}`;
+    b+=`<button data-hint="${pi}:${u}" ${left<=0?'disabled':''}>${lbl}</button>`}
+  if(ROBO&&!n.en&&!boss)b+=`<button data-robo="${pi}:${u}">Întreabă-l pe Robo${L}</button>`;
+  return h+(b?`<div class="tools">${b}</div><div class="robo-wrap" id="robo${pi}_${uid(u)}"></div>`:'')}
+function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),sp=probSplit(pr,p),ad=aided(p),pk=n.key+':'+pi,us=unitsOf(pr),multi=us.length>1;
   const shown=u=>solShown(p,u)||peek.has(pk+':'+u);
-  let h=`<section class="card" id="pr${pi}"><h3><span>${n.en?escT(pr.title):(boss?'Problema':'Proba')+' '+(pi+1)}${ad?' <span class="tag">cu ajutor</span>':''}</span><span class="stars">${starsHTML(ad?0:stars,ad?stars:0,3)}</span></h3>`;
+  let h=`<section class="card" id="pr${pi}"><h3><span>${n.en?escT(pr.title):(boss?'Problema':'Proba')+' '+(pi+1)}${ad?' <span class="tag">cu ajutor</span>':''}</span><span class="stars">${starsHTML(sp.gold,sp.silver,3)}</span></h3>`;
   if(pr.html)h+=`<div class="stmt">${pr.html}</div>`;else if(!n.en)h+=`<p class="note">Enunțul este în subiectul oficial (problema ${pi+1}).</p>`;
   if(pr.audio){const left=Math.max(0,2-(p.plays||0));h+=`<div class="row" style="margin:6px 0"><button class="pri" data-play="${pi}" ${left||parentMode?'':'disabled'}>▶ Ascultă${parentMode?'':` (${left} ${left===1?'dată rămasă':'ori rămase'})`}</button></div>`}
-  h+=`<div class="parts">${pr.parts.map((part,j)=>partHTML(pi,'o',part,j,pt(p,j),shown(part.u))).join('')}</div>`;
-  h+=`<div class="hints">${pr.hints.slice(0,p.h).map((x,k)=>`<div class="hint"><b>Indiciul ${k+1}.</b> ${x}</div>`).join('')}</div>`;
-  const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
-  h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
-  if(ROBO&&!n.en&&!boss)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
+  const lastJ={};pr.parts.forEach((part,j)=>lastJ[part.u]=j);
+  h+=`<div class="parts">${pr.parts.map((part,j)=>partHTML(pi,'o',part,j,pt(p,j),shown(part.u))+(lastJ[part.u]===j?unitTools(n,pr,pi,p,part.u,boss,multi):'')).join('')}</div>`;
   const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak'||x.t==='read');
-  h+=wrOpen||spk?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
+  h+=wrOpen||spk?'':`<div class="tools">${us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')}</div>`;
   us.filter(shown).forEach(u=>{let body;
     if(!pr.sol)body=`Verifică-te cu baremul oficial: <a href="${nodeData(n).link}" target="_blank" rel="noopener">subiect și barem</a>.`;
     else{const id=`${n.key}:${pi}:o:${u}`,r=X.sol[id];
@@ -526,11 +543,13 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick),all=$$('[data-pick="'+b.dataset.pick+'"]');
     send(g,b.dataset.v,all,()=>{all.forEach(x=>x.classList.toggle('sel',x===b));const f=$('#fb_p'+g.pi+g.sc+'_'+g.j);
       if(f&&CHOICE.includes(g.part.t))f.textContent+=g.part.t==='yn'||g.st.tries>=2?' De acum, răspunsul corect nu mai aduce cristale.':' A doua încercare aduce jumătate.'})});
-  $$('[data-hint]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.hint,p=ps(m,pi),pr=probs[pi];if(p.h>=3)return;
-    const go=()=>{p.h++;if(!parentMode)logHint(n.key,pi,false,p.h);if(p.h===3&&pr.tw&&!parentMode){const us=unitsOf(pr).filter(u=>pr.parts.some((part,j)=>part.u===u&&!partResolved(part,pt(p,j))));if(us.length)twinOn(pr,p,us)}afterChange(n,rr)};
+  $$('[data-hint]').forEach(b=>b.onclick=()=>{const [a,u]=b.dataset.hint.split(':'),pi=+a,p=ps(m,pi),pr=probs[pi],idx=uHints(pr,u),seen=uSeen(p,u);if(seen>=idx.length)return;
+    const multi=unitsOf(pr).length>1,L=multi?uLbl(u):'',last=seen+1===idx.length;
+    const go=()=>{p.hu=p.hu||{};p.hu[u]=(p.hu[u]||0)+1;p.h=(p.h||0)+1;if(!parentMode)logHint(n.key,pi,false,p.hu[u],u);
+      if(last&&pr.tw&&!parentMode&&pr.parts.some((part,j)=>part.u===u&&!partResolved(part,pt(p,j))))twinOn(pr,p,[u]);afterChange(n,rr)};
     if(parentMode){go();return}
-    if(p.h===0)confirmBox('Folosești un indiciu?','Indiciul costă o stea, iar stelele acestei probe devin argintii. Ai încercat cel puțin 10 minute?','Da, vreau indiciul',go);
-    else if(p.h===2&&pr.tw)confirmBox('Ultimul indiciu?','Dacă îl deschizi, primești o problemă geamănă pe care trebuie s-o rezolvi singur ca să recuperezi stelele.','Deschide indiciul',go);
+    if(seen===0)confirmBox(`Folosești un indiciu${L}?`,`Indiciul costă o stea${multi?' doar la punctul'+L:''}, iar stelele ${multi?'acestui punct':'probei'} devin argintii. Cristalele${multi?' punctului':''} scad la jumătate. Ai încercat cel puțin 10 minute?`,'Da, vreau indiciul',go);
+    else if(last&&pr.tw)confirmBox(`Ultimul indiciu${L}?`,`Dacă îl deschizi, primești o problemă geamănă${multi?' pentru punctul'+L:''} pe care trebuie s-o rezolvi singur ca să recuperezi stelele.`,'Deschide indiciul',go);
     else go()});
   $$('[data-sol]').forEach(b=>b.onclick=async()=>{const[a,u]=b.dataset.sol.split(':'),pi=+a,p=ps(m,pi),pr=probs[pi],pk=n.key+':'+pi+':'+u;
     if(parentMode){peek.has(pk)?peek.delete(pk):peek.add(pk);rr();return}
@@ -540,12 +559,12 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
       if(pr.sol){const id=`${n.key}:${pi}:o:${u}`;r=X.sol[id]||null;
         if(!r){try{r=await api('POST','/api/solution',{key:n.key,pi,sc:'o',u});X.sol[id]=r;saveX()}catch(e){toast('Soluția se poate deschide doar când telefonul are legătură cu serverul. Încearcă din nou puțin mai târziu.');return}}}
       p.solU=p.solU||{};p.solU[u]=true;
-      if(open){p.solAid=true;if(pr.tw)twinOn(pr,p,[u])}
+      if(open){p.solAid=true;p.solAidU=p.solAidU||{};p.solAidU[u]=true;if(pr.tw)twinOn(pr,p,[u])}
       pr.parts.forEach((part,j)=>{const st=pt(p,j);if(!inU(part))return;if(AUTO(part.t)&&!st.ok){st.gave=true;delete st.pend}
         if(ctlOpen(part,st)){st.c=st.c||{ok:false,tries:0,val:''};st.c.gave=true;delete st.c.pend}});
       applyAns(p,'o',r);afterChange(n,rr)};
     if(open&&n.en)confirmBox('Vezi răspunsurile înainte să termini?','Întrebările nerezolvate din această secțiune nu mai aduc cristale.','Vreau răspunsurile',go);
-    else if(open)confirmBox(`Vezi soluția${uLbl(u)} înainte să termini?`,`${u==='*'?'Părțile nerezolvate':'Părțile nerezolvate de la acest punct'} nu mai primesc stele, stelele probei devin argintii${pr.tw?' și primești o problemă geamănă de rezolvat singur':''}.`,'Vreau soluția',go);else go()});
+    else if(open)confirmBox(`Vezi soluția${uLbl(u)} înainte să termini?`,`${u==='*'?'Părțile nerezolvate':'Părțile nerezolvate de la acest punct'} nu mai primesc stele${pr.tw?' și primești o problemă geamănă de rezolvat singur':''}.`,'Vreau soluția',go);else go()});
   $$('[data-tsol]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.tsol,p=ps(m,pi),pr=probs[pi],t=ensureTw(p),tp=twParts(pr,p);
     const open=tp.some(({part,j})=>(AUTO(part.t)&&!tpt(p,j).ok&&!tpt(p,j).gave)||ctlOpen(part,tpt(p,j)));
     const go=()=>{t.sol=true;tp.forEach(({part,j})=>{const st=tpt(p,j);if(AUTO(part.t)&&!st.ok){st.gave=true;delete st.pend}if(ctlOpen(part,st)){st.c=st.c||{ok:false,tries:0,val:''};st.c.gave=true;delete st.c.pend}});afterChange(n,rr)};
@@ -582,13 +601,13 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
     try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:v,photo:PHOTOS[pk]||null});
       g.st.self=v;g.st.sub=true;delete PHOTOS[pk];afterChange(n,rr);toast('Am trimis demonstrația părintelui. Stelele vin după ce o verifică.')}
     catch(e){$$('[data-pself]').forEach(x=>x.disabled=false);toast(e.status?e.message:'Nu am putut trimite demonstrația: nu e legătură cu serverul. Încearcă din nou puțin mai târziu.')}});
-  $$('[data-robo]').forEach(b=>b.onclick=()=>roboUI(n,+b.dataset.robo))}
+  $$('[data-robo]').forEach(b=>b.onclick=()=>{const [a,u]=b.dataset.robo.split(':');roboUI(n,+a,u)})}
 /* întoarce {ok,msg} de la server sau null dacă nu e legătură (răspunsul rămâne păstrat și se verifică mai târziu) */
 async function verifyPart(key,g,val){try{const r=await api('POST','/api/check',{key,pi:g.pi,sc:g.sc,j:g.j,val});delete g.st.pend;return r}
   catch(e){if(e.status&&e.status<500){delete g.st.pend;return{ok:false,msg:e.message}}return null}}
 /* indiciile se notează pe server (contează la cristale); fără legătură, rămân într-o coadă locală */
 function hq(){try{return JSON.parse(localStorage.getItem('olimp-hq')||'[]')}catch(e){return[]}}
-function logHint(key,pi,grid,nr){const q=hq();q.push({key,pi,grid,n:nr});try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}flushHints()}
+function logHint(key,pi,grid,nr,u){const q=hq();q.push({key,pi,grid,n:nr,u:u||null});try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}flushHints()}
 async function flushHints(){let q=hq();while(q.length){try{await api('POST','/api/hint',q[0])}catch(e){if(e.status&&e.status<500){}else return}q.shift();try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}}}
 const NOVELTY=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i;
 const hasTTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
@@ -635,12 +654,12 @@ function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY
 
 /* ---------- Robo (Claude) ---------- */
 function plain(html){const d=document.createElement('div');d.innerHTML=html||'';return d.textContent.replace(/\s+/g,' ').trim()}
-function roboUI(n,pi){const box=$('#robo'+pi);if(box.innerHTML){box.innerHTML='';return}
-  box.innerHTML=`<div class="robo"><b>Robo, copilotul tău</b><p class="note" style="margin:4px 0 8px">Spune-i unde te-ai blocat. Robo nu îți dă răspunsul, te ajută să-l găsești. Dacă îl întrebi, stelele probei devin argintii.</p>
-   <textarea rows="2" id="rq${pi}" placeholder="Ex: nu știu cum să încep la punctul b)"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="rs${pi}">Trimite</button></div><div class="ans" id="ra${pi}" aria-live="polite"></div></div>`;
-  $('#rs'+pi).onclick=async()=>{const q=$('#rq'+pi).value.trim();if(!q)return;const out=$('#ra'+pi),btn=$('#rs'+pi);btn.disabled=true;out.textContent='Robo se gândește…';
+function roboUI(n,pi,u){const k=pi+'_'+uid(u),box=$('#robo'+k),pr=partsOf(n)[pi],L=unitsOf(pr).length>1?uLbl(u):'';if(!box)return;if(box.innerHTML){box.innerHTML='';return}
+  box.innerHTML=`<div class="robo"><b>Robo, copilotul tău</b><p class="note" style="margin:4px 0 8px">Spune-i unde te-ai blocat. Robo nu îți dă răspunsul, te ajută să-l găsești. Dacă îl întrebi, stelele${L?' punctului'+L:' probei'} devin argintii (o stea mai puțin, o singură dată).</p>
+   <textarea rows="2" id="rq${k}" placeholder="Ex: nu știu cum să încep${L?' la'+L:''}"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="rs${k}">Trimite</button></div><div class="ans" id="ra${k}" aria-live="polite"></div></div>`;
+  $('#rs'+k).onclick=async()=>{const q=$('#rq'+k).value.trim();if(!q)return;const out=$('#ra'+k),btn=$('#rs'+k);btn.disabled=true;out.textContent='Robo se gândește…';
     const p=ps(ms(n.key),pi);
-    try{const r=await api('POST','/api/robo',{key:n.key,pi,h:p.h,q});out.textContent=r.text||'Robo nu are un răspuns acum.';if(r.text){p.ai=(p.ai||0)+1;recompute(n);touch()}}
+    try{const r=await api('POST','/api/robo',{key:n.key,pi,u,h:uSeen(p,u),q});out.textContent=r.text||'Robo nu are un răspuns acum.';if(r.text){p.ai=(p.ai||0)+1;p.au=p.au||{};p.au[u]=1;recompute(n);touch()}}
     catch(e){out.textContent=e.message||'Robo nu poate răspunde acum. Folosește indiciile.'}
     btn.disabled=false}}
 
