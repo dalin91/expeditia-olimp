@@ -122,7 +122,7 @@ Verificat pe Pi 5:
 2. Prima pornire făcută de părinte din browser (numele „Robert” + parola).
 3. `scripts/verify_answers.sh` → ALL OK; `tests/test_server_e2e.py` trecut pe o instanță de test separată (container temporar pe :8099, șters după).
 4. Adrese:
-   - LAN: `http://192.168.0.100:8080` și `http://olimp.lab` (proxy host 18 în Nginx Proxy Manager, doar LAN + Tailscale);
+   - LAN: `http://192.168.0.100:8080`; `olimp.lab` (proxy host 18 în Nginx Proxy Manager) face din 4 dec 2026 **redirect 301 la `https://pi5-1.tail813aa2.ts.net:8443`** (microfonul și instalarea pe ecran cer HTTPS; un `.lab` nu poate avea certificat public);
    - HTTPS (tailnet): `https://pi5-1.tail813aa2.ts.net:8443`. Portul 443 al Pi-ului e ocupat de NPM, deci serve rulează pe 8443. Tailscale e un container cu rețea host: `docker exec tailscale tailscale serve --bg --https=8443 http://127.0.0.1:8080` (fără sudo).
 5. Pe adresa HTTPS, emulat în WebKit și Chromium (iPhone 14): context securizat, service worker înregistrat, manifest `standalone` + apple-touch-icon, fără depășire pe lățime; în Chromium jocul se reîncarcă și offline.
 6. Bug reparat (f411c1c): la reîncărcarea paginii în zona părintelui, aplicația te scotea pe hartă deși sesiunea era validă.
