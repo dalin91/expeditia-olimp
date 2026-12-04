@@ -127,6 +127,71 @@
 "turn_gap": 0.6
 }
 },
+"2508ba4edadb51e0": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"It was such a beautiful day that we decided to walk to school."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"db5f5585e90364c3": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I always do my homework before I watch television."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"c615126e03127496": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Don't worry if you make a mistake; just try again."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"07d4beab1271924d": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"The weather was so cold that the lake froze."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"70cc507e25a5cfd3": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"My brother thinks Thursday is the worst day of the week."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
 "41c8af8445f4e937": {
 "turns": [
 [
@@ -278,6 +343,71 @@
 "turn_gap": 0.6
 }
 },
+"ccf224cebeb711e3": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Neither my mother nor my father enjoys horror films."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"82854939d5a47a53": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Both my friends live in the same street as me."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"bbcc4d8aa70ca062": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Kindness is more important than being clever."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"a36582bd6a1e4282": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"We can either take the bus or walk through the park."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"0c22406ddbae4efe": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I was careless, so I lost three points in the test."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
 "89d6969b9b021d94": {
 "turns": [
 [
@@ -382,6 +512,71 @@
 [
 "en_GB-northern_english_male-medium",
 "Good morning, this is your school radio. The inter-school football tournament will take place on Saturday the ninth of May, at the sports centre in Titan Park. The first match begins at half past nine, and each match lasts twenty minutes. Every team needs seven players and two reserves. All players must wear shin pads. Water and fruit will be provided, but please bring your own lunch. The winning team will receive a trophy and free tickets to a national league match. If you want to join our school team, speak to Mr Ionescu in the gym before Friday."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"64b8662c3797ac0e": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I would rather stay at home than go to the party."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"78f4fa7a30c1d96e": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Please pay attention to the instructions."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"d73fcbb514cb7819": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Our class is going to take part in a science competition."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"bb4b62dbb888a369": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"You had better finish your project before the weekend."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"7d79360df6f62d06": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I thought the library would be quiet, but it was quite noisy."
 ]
 ],
 "tts": {
@@ -541,6 +736,71 @@
 [
 "en_GB-cori-high",
 "Don't worry about losing. I lost almost every game in my first year, and that's how I learned."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"5dd4e5df9e347c66": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"I have known my best friend since we were six."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"3a75b7b7a4440224": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"Have you ever visited a castle in the mountains?"
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"18f56e152fafed07": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"She has lived in Bucharest for three years."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"e56bd07b81f0a126": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"We haven't seen our cousins since last summer."
+]
+],
+"tts": {
+"length_scale": 1.08,
+"sentence_silence": 0.35,
+"turn_gap": 0.6
+}
+},
+"ed8748a2181c1d9c": {
+"turns": [
+[
+"en_GB-northern_english_male-medium",
+"The explanation was clear, so everyone understood the exercise."
 ]
 ],
 "tts": {

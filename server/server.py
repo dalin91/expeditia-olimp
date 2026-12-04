@@ -30,7 +30,8 @@ NTFY_TOKEN = os.environ.get("NTFY_TOKEN", "").strip()
 NTFY_PARENT = os.environ.get("NTFY_TOPIC_PARENT", "olimp-parinte").strip()
 NTFY_CHILD = os.environ.get("NTFY_TOPIC_CHILD", "olimp-robert").strip()
 APP_URL = os.environ.get("APP_URL", "").strip()
-WHISPER_URL = os.environ.get("WHISPER_URL", "").strip().rstrip("/")   # transcriere locală (whisper.cpp) pentru proba de vorbire
+WHISPER_URL = os.environ.get("WHISPER_URL", "").strip().rstrip("/")
+READ_PASS = float(os.environ.get("READ_PASS", "0.85"))   # citit cu voce tare: cât din propoziție trebuie să se înțeleagă   # transcriere locală (whisper.cpp) pentru proba de vorbire
 REMINDERS = os.environ.get("REMINDERS", "1").strip() not in ("0", "no", "off")   # copia de test: REMINDERS=0
 
 LOCK = threading.Lock()
@@ -273,6 +274,8 @@ def check_part(part, raw):
         return (True, "") if raw == part["v"] else (False, "Nu e varianta corectă. Gândește-te din nou.")
     if t == "txt":      # engleză: fără diferență de majuscule, spații în plus sau punct final
         return (True, "") if en_norm(raw) in [en_norm(x) for x in part["v"]] else (False, "Nu încă. Mai citește o dată regula de sus.")
+    if t == "read":     # se verifică doar prin /api/read (înregistrare + Whisper)
+        return False, "Citește propoziția cu voce tare: apasă pe microfon."
     if t == "fix":      # engleză, „corectează propoziția”: EXACT (majuscule, apostrof, punctuație)
         r = en_ws(raw)
         if r in [en_ws(x) for x in part["v"]]:
@@ -304,7 +307,7 @@ def answer_text(part):
         return "vezi soluția"
     return str(part.get("v", ""))
 
-AUTO_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "arr", "txt", "fix")
+AUTO_TYPES = ("num", "set", "str", "pairs", "yn", "cmp", "mc", "arr", "txt", "fix", "read")
 VALIDATED = ("proof", "write", "speak")   # le notează părintele
 
 def find_prob(key, pi):
@@ -441,6 +444,44 @@ def migrate_v2():
 # ---------------- transcrierea înregistrărilor (whisper.cpp, local) ----------------
 REC_EXT = {"audio/mp4": "m4a", "audio/aac": "m4a", "audio/x-m4a": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3"}
 REC_MIME = {"m4a": "audio/mp4", "webm": "audio/webm", "ogg": "audio/ogg", "wav": "audio/wav", "mp3": "audio/mpeg"}
+
+def whisper_text(path, timeout=600, secs=None):
+    """Trimite un fișier audio la whisper.cpp → (text, secunde). Pentru clipuri scurte (secs știut) se micșorează
+    fereastra audio (audio_ctx, 50 pe secundă): o propoziție se verifică în ~3 s în loc de ~10 s."""
+    data = path.read_bytes(); b = "----olimp" + secrets.token_hex(8)
+    fields = [("response_format", "verbose_json"), ("temperature", "0")]
+    if secs:
+        fields.append(("audio_ctx", str(max(256, min(1500, int(secs * 50) + 100)))))
+    body = b"".join([f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode() for k, v in fields])
+    body += f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\nContent-Type: application/octet-stream\r\n\r\n".encode() + data + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(WHISPER_URL + "/inference", data=body, method="POST", headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    out = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    return re.sub(r"\s+", " ", out.get("text") or "").strip(), float(out.get("duration") or 0)
+
+NUMW = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+def read_words(x):
+    x = x.lower().replace("’", "'").replace("-", " ")
+    return [NUMW.get(w, w) for w in re.findall(r"[a-z0-9']+", x.replace("'", ""))]
+
+def compare_read(target, heard):
+    """Ce cuvinte din propoziție s-au înțeles (cea mai lungă subsecvență comună) → (cuvinte cu ok, scor 0–1)."""
+    t, h = read_words(target), read_words(heard)
+    L = [[0] * (len(h) + 1) for _ in range(len(t) + 1)]
+    for i in range(len(t) - 1, -1, -1):
+        for j in range(len(h) - 1, -1, -1):
+            L[i][j] = L[i + 1][j + 1] + 1 if t[i] == h[j] else max(L[i + 1][j], L[i][j + 1])
+    ok, i, j = [False] * len(t), 0, 0
+    while i < len(t) and j < len(h):
+        if t[i] == h[j]: ok[i] = True; i += 1; j += 1
+        elif L[i + 1][j] >= L[i][j + 1]: i += 1
+        else: j += 1
+    words = re.findall(r"\S+", target)
+    flags = []
+    k = 0
+    for w in words:   # cuvintele afișate (cu punctuație) ↔ cuvintele comparate
+        n = len(read_words(w))
+        flags.append(all(ok[k:k + n]) if n else True); k += n
+    return [{"w": w, "ok": f} for w, f in zip(words, flags)], (sum(ok) / len(t) if t else 0)
 
 def transcribe(key, pi, sc, j, path):
     """Trimite înregistrarea la whisper.cpp și salvează textul + durata + cuvinte pe minut. Rulează în fundal."""
@@ -983,6 +1024,8 @@ class H(BaseHTTPRequestHandler):
             if not self.need_parent():
                 return
             return self.send(200, {"proofs": proof_list()}, extra={"Cache-Control": "no-store"})
+        if p == "/api/read":
+            return self.send(405, {"error": "folosește POST"})
         if p == "/api/recording":
             if not self.need_parent():
                 return
@@ -1138,6 +1181,34 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"ok": bool(prev[0]), "k": int(prev[1]), "a": q["a"], "why": q["why"]})
             record_check(key, i, "g", 0, k, k == q["a"], parent=valid_session(self.token()))
             return self.send(200, {"ok": k == q["a"], "k": k, "a": q["a"], "why": q["why"]})
+        if p == "/api/read":
+            if not WHISPER_URL:
+                return self.send(503, {"error": "Verificarea vocii nu e pornită pe server."})
+            try:
+                key, pi, sc, j = str(b.get("key", "")), b.get("pi"), str(b.get("sc", "o")), b.get("j")
+                part = find_part(key, pi, sc, j)
+                if part["t"] != "read":
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                return self.send(400, {"error": "propoziție necunoscută"})
+            m = re.match(r"^data:(audio/[a-z0-9.+-]+)(?:;[^,]*)?;base64,([A-Za-z0-9+/=]+)$", str(b.get("audio") or ""))
+            if not m or m.group(1) not in REC_EXT:
+                return self.send(400, {"error": "Înregistrarea nu a ajuns. Încearcă din nou."})
+            import base64, tempfile
+            data = base64.b64decode(m.group(2))
+            if len(data) < 1000 or len(data) > 3_000_000:
+                return self.send(400, {"error": "Înregistrarea e prea scurtă sau prea lungă."})
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / ("read." + REC_EXT[m.group(1)]); path.write_bytes(data)
+                try:
+                    heard, secs = whisper_text(path, timeout=90, secs=max(2.0, min(16.0, float(b.get("secs") or 15))))
+                except Exception as e:
+                    print("whisper (citire):", e, flush=True)
+                    return self.send(502, {"error": "Verificarea vocii nu răspunde acum. Încearcă puțin mai târziu."})
+            words, score = compare_read(part["v"][0], heard)
+            good = score >= READ_PASS
+            record_check(key, pi, sc, j, heard[:200], good, parent=valid_session(self.token()))
+            return self.send(200, {"ok": good, "heard": heard, "words": words, "score": round(score, 2)})
         if p == "/api/hint":
             try:
                 key, pi, grid = str(b.get("key", "")), int(b.get("pi")), bool(b.get("grid"))

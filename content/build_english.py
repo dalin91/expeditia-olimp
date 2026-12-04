@@ -33,7 +33,7 @@ pub, ans, seen = {'missions': []}, {}, set()
 for m in MISSIONS:
     key = 'e%d' % m['nr']; probs_pub, probs_ans = [], []
     kinds = [s['kind'] for s in m['sections']]
-    for need in ('grammar', 'vocab', 'accuracy', 'school', 'speaking'):
+    for need in ('grammar', 'vocab', 'accuracy', 'school', 'speaking', 'pron'):
         if need not in kinds: errs.append(f'{key}: lipsește secțiunea {need}')
     if sum(k.startswith('R') for k in kinds) < 2 or sum(k.startswith('L') for k in kinds) < 2 or sum(k.startswith('W') for k in kinds) != 1:
         errs.append(f'{key}: trebuie ≥2 părți de citire, ≥2 de ascultare și o scriere ({kinds})')
@@ -77,6 +77,10 @@ for m in MISSIONS:
                 n = words(it['model'])
                 if not (it['min'] - 5 <= n <= it['max'] + 10): errs.append(f'{where}: modelul are {n} cuvinte (cerut {it["min"]}–{it["max"]})')
                 sol.append(f'<b>Un model ({n} de cuvinte)</b><br>{it["model"]}<br><br><b>Verifică-te:</b><br>' + '<br>'.join('• ' + c for c in it['check']))
+            elif it['t'] == 'read':
+                if re.search(r'\d', it['q']) or len(it['q'].split()) > 16: errs.append(where + ': propoziția de citit: fără cifre, cel mult 16 cuvinte')
+                url, _ = clip(it['q'], where, 20); p['demo'] = url; a['v'] = [it['q']]
+                sol.append(f'{i + 1}. {it["q"]}')
             elif it['t'] == 'speak':
                 p.update(secs=it['secs'], tips=it['tips'])
                 if it.get('img'):
@@ -88,7 +92,7 @@ for m in MISSIONS:
                 seen.update(x for x in SPEAK_PARTS if x in it['q'])
             else:
                 errs.append(where + ': tip necunoscut')
-            if it['t'] not in ('write', 'speak') and not it.get('why'): errs.append(where + ': lipsește explicația')
+            if it['t'] not in ('write', 'speak', 'read') and not it.get('why'): errs.append(where + ': lipsește explicația')
             parts_pub.append(p); parts_ans.append(a)
         if sec['kind'] in ('L1', 'L2') and not all(x.get('audio') for x in parts_pub): errs.append(f'{key} {sec["kind"]}: fiecare întrebare are nevoie de înregistrarea ei')
         if sec['kind'] in ('L3', 'L4') and not pp.get('audio'): errs.append(f'{key} {sec["kind"]}: lipsește înregistrarea')

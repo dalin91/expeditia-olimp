@@ -54,6 +54,15 @@ async def main():
         ok('1 dată rămasă' in t, 'după o ascultare: „1 dată rămasă” — ' + t.strip())
         await pg.click(f'[data-pick="{R}:o:0"][data-v="Young children need an adult with them."]'); await pg.wait_for_timeout(600)
         ok('Corect!' in (await pg.text_content(f'#p{R}o_0')), 'citire partea 1: răspuns corect')
+        # pronunție (într-o pagină separată: Chromium-ul de test cade la a doua folosire a microfonului simulat în aceeași pagină)
+        PR = sec('pron'); pp0 = await ctx.new_page(); pp0.on('pageerror', lambda e: errs.append(str(e)))
+        await pp0.goto(URL + '#e1'); await pp0.wait_for_timeout(1200)
+        ok(await pp0.locator(f'#pr{PR} [data-model]').count() == 5 and await pp0.locator(f'#pr{PR} [data-sol]').count() == 0, 'pronunție: 5 propoziții cu model audio, fără „Răspunsurile”')
+        await pp0.click(f'[data-read="{PR}:o:0"]'); await pp0.wait_for_timeout(3000); await pp0.click(f'[data-read="{PR}:o:0"]'); await pp0.wait_for_timeout(8000)
+        t = await pp0.text_content(f'#p{PR}o_0')
+        ok('Încă nu' in t and 'Mai încearcă' in t, 'citire neînțeleasă (doar un ton) → „Încă nu…”, poate încerca din nou')
+        await pp0.close()
+        await pg.close(); pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); await pg.goto(URL + '#e1'); await pg.wait_for_timeout(1200)
         # vorbire: înregistrare cu microfonul simulat
         ok(await pg.locator(f'#pr{SPK} img.simg').count() == 1 and 'CC BY' in (await pg.text_content(f'#pr{SPK}')), 'partea 2 de vorbire: fotografia, cu autor și licență')
         ok(await pg.locator(f'#pr{SPK} [data-sol]').count() == 0, 'la vorbire nu există buton de „Răspunsuri”')
@@ -76,7 +85,9 @@ async def main():
         ok(st == 200 and ctype.startswith('audio/') and len(data) > 1000, f'părintele poate asculta înregistrarea ({ctype})')
         ok(api('GET', f'/api/recording?key=e1&pi={SPK}&sc=o&j=0')[0] == 401, 'înregistrarea cere parola de părinte')
         api('POST', '/api/grade', {'key': 'e1', 'pi': SPK, 'sc': 'o', 'j': 0, 'grade': 3, 'miss': False, 'note': 'Bravo, ai vorbit clar!'}, tok)
-        await pg.close()   # Chromium-ul de test cade la reîncărcare după microfonul simulat; o pagină nouă e echivalentă
+        # Chromium-ul de test cade la reîncărcări după microfonul simulat: restul testului merge într-un browser fără microfon
+        await b.close(); b = await p.chromium.launch()
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)
         pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(URL + '#e1'); await pg.wait_for_timeout(1500)
         t = await pg.text_content(f'#p{SPK}o_0')
@@ -101,9 +112,14 @@ async def main():
             for j, part in enumerate(prob['parts']):
                 if part['t'] in ('mc', 'txt', 'fix') and (pi, j) != last:
                     api('POST', '/api/check', {'key': 'e1', 'pi': pi, 'sc': 'o', 'j': j, 'val': part['v'] if part['t'] == 'mc' else part['v'][0]})
+                elif part['t'] == 'read':   # citește „modelul” Piper → Whisper îl înțelege
+                    demo = os.path.join(ROOT, 'server', 'static', EP['missions'][0]['probs'][pi]['parts'][j]['demo'])
+                    r = api('POST', '/api/read', {'key': 'e1', 'pi': pi, 'sc': 'o', 'j': j, 'audio': 'data:audio/mpeg;base64,' + base64.b64encode(open(demo, 'rb').read()).decode()})[1]
+                    if not r.get('ok'): print('citire nereușită în test:', r)
                 elif part['t'] == 'speak' and j > 0:
                     api('POST', '/api/proof', {'key': 'e1', 'pi': pi, 'sc': 'o', 'j': j, 'self': None, 'audio': fake})
-        await pg.reload(); await pg.wait_for_timeout(1200)
+        await pg.close(); pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))   # (reîncărcarea după o pauză lungă cade doar în Chromium-ul de test)
+        await pg.goto(URL + '#e1'); await pg.wait_for_timeout(1500)
         await pg.click(f'[data-pick="{last[0]}:o:{last[1]}"][data-v="Does"]'); await pg.wait_for_timeout(2500)
         ok('Misiune îndeplinită' in ((await pg.text_content('#modalRoot')) or ''), 'misiunea de engleză se termină (înregistrările așteaptă nota)')
         await pg.wait_for_timeout(1500)

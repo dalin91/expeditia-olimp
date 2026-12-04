@@ -93,6 +93,7 @@ button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
 .ctl{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
 .tabs{display:flex;gap:8px;margin:12px 0 4px}.tabs button{flex:1}.tabs button.on{background:var(--acc);color:#1a0d08;font-weight:800}
+.readtxt{font-size:19px;line-height:1.5;margin:4px 0 8px;font-weight:700}.readtxt .w{border-radius:6px;padding:0 2px}.readtxt .w.no{background:#5a1d2a;color:#ffb3b3;text-decoration:underline wavy}.readtxt .w.yes{color:#9ff0b4}
 .rec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.rec audio{width:100%;margin-top:4px}.rec .live{color:#ff8a8a;font-weight:800}
 .simg{max-width:100%;border-radius:12px;margin:6px 0 2px;display:block}.credit{font-size:11.5px;color:var(--mute);margin:0 0 6px}
 .tips{margin:6px 0;padding-left:20px;font-size:15px;color:#cfd0ff}
@@ -329,7 +330,7 @@ function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aide
   const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
   h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
   if(ROBO)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
-  const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak');
+  const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak'||x.t==='read');
   h+=wrOpen||spk?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
   us.filter(shown).forEach(u=>{let body;
     if(!pr.sol)body=`Verifică-te cu baremul oficial: <a href="${nodeData(n).link}" target="_blank" rel="noopener">subiect și barem</a>.`;
@@ -348,7 +349,7 @@ function twinHTML(pr,pi,p){const t=p.tw,td=twData(pr);
     if(r)h+=`<div class="sol">${r.html||''}</div>`;else{h+=`<div class="sol"><span class="note">Se încarcă soluția…</span></div>`;fetchX('sol',id,'/api/solution',{key:pr._k,pi:pr._i,sc:'t',u:tu[0],us:tu}).then(r=>{if(r){applyAns(p,'t',r);rrCur()}})}}
   return h+`</div>`}
 function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${pi}:${sc}:${j}`,pend=st.pend!=null&&!st.ok;
-  let h=`<div class="part ${st.ok||(st.self!=null&&st.self>0)?'done':''}" id="${id}"><div class="q">${part.q}</div>`;
+  let h=`<div class="part ${st.ok||(st.self!=null&&st.self>0)?'done':''}" id="${id}">${part.t==='read'?'':`<div class="q">${part.q}</div>`}`;
   if(part.audio){const left=Math.max(0,2-(st.plays||0));h+=`<div class="row" style="margin:4px 0 6px"><button class="pri" data-iplay="${key}" ${left||parentMode?'':'disabled'}>▶ Ascultă${parentMode?'':` (${left} ${left===1?'dată rămasă':'ori rămase'})`}</button></div>`}
   const dis=(st.ok||st.gave||pend)?'disabled':'';
   if(['num','set','str','pairs'].includes(part.t)){const ph=part.t==='num'?'număr':part.t==='str'?'cifre':part.t==='pairs'?'ex: (2,5), (7,2)':'numere separate prin virgulă';
@@ -360,6 +361,7 @@ function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${p
   else if(part.t==='txt'||part.t==='fix')h+=`<div class="stack"><input id="in_${id}" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${part.t==='fix'?'scrie propoziția corectată':'răspunsul tău'}" value="${escT(st.val!=null&&st.val!==''?st.val:(part.t==='fix'?part.orig:''))}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`;
   else if(part.t==='write')h+=writeHTML(pi,sc,part,j,st,key);
   else if(part.t==='speak')h+=speakHTML(pi,sc,part,j,st,key);
+  else if(part.t==='read')h+=readHTML(pi,sc,part,j,st,key);
   else if(part.t==='self'){h+=st.self?`<div class="fb ok">Gata · ★★★</div>`:`<button data-selfdone="${key}">Am rezolvat</button>`}
   if(AUTO(part.t)){if(st.ok)h+=`<div class="fb ok">Corect! ${st.tries>1?'(din '+st.tries+' încercări)':''}</div>`;else if(st.gave)h+=`<div class="fb no">Răspunsul corect: ${escT(st.ans||'vezi soluția')}</div>`;
     else if(pend)h+=`<div class="fb" id="fb_${id}">${PEND_MSG}</div>`;else h+=`<div class="fb" id="fb_${id}"></div>`}
@@ -389,7 +391,34 @@ function lintEN(t){const out=[],add=(m,x)=>out.push({m,x:String(x).trim().slice(
   for(const m of t.matchAll(/[A-Za-z]\s+([,.!?])/g))add('Fără spațiu înainte de „'+m[1]+'”.',m[0]);
   return out.filter((x,i)=>!out.some((y,k)=>k!==i&&y.m===x.m&&y.x!==x.x&&y.x.includes(x.x)))}
 function lintHTML(list){return `<ul class="tips" style="color:var(--ink)">${list.slice(0,12).map(x=>`<li>${escT(x.m)} <span class="note">„${escT(x.x)}”</span></li>`).join('')}</ul>${list.length>12?`<p class="note">…și încă ${list.length-12}.</p>`:''}`}
-const RECS={};let RECNOW=null;
+function readHTML(pi,sc,part,j,st,key){const r=st.read,live=RECNOW&&RECNOW.key===curKey+':'+key;
+  let h=`<div class="readtxt">${r&&r.words?r.words.map(x=>`<span class="w ${x.ok?'yes':'no'}">${escT(x.w)}</span>`).join(' '):escT(part.q)}</div><div class="rec">
+   <button class="ghost" data-model="${key}">▶ Ascultă modelul</button>`;
+  if(st.ok)return h+`</div><div class="fb ok">Corect! Se înțelege foarte bine.${r&&r.heard?` <span class="note">Am auzit: „${escT(r.heard)}”</span>`:''}</div>`;
+  if(READBUSY[curKey+':'+key])h+=`<span class="note">Se verifică…</span>`;
+  else if(live)h+=`<button class="pri" data-read="${key}">⏹ Gata</button><span class="live" id="rt_${key.replace(/:/g,'_')}">● 0:00</span>`;
+  else h+=`<button class="pri" data-read="${key}" ${parentMode?'disabled':''}>🎙 ${r?'Mai încearcă':'Citește'}</button>`;
+  h+=`</div>`;
+  if(r&&!st.ok)h+=`<div class="fb no">Încă nu: cuvintele cu roșu nu s-au înțeles.${r.heard?` Am auzit: „${escT(r.heard)}”.`:' Nu am auzit nimic; vorbește mai aproape de telefon.'} Ascultă modelul și mai încearcă.</div>`;
+  return h}
+async function readToggle(n,key,g,rr){const id=n.key+':'+key;
+  if(RECNOW&&RECNOW.key===id){RECNOW.mr.stop();return}
+  if(RECNOW){toast('Oprește întâi cealaltă înregistrare.');return}
+  if(!window.isSecureContext||!navigator.mediaDevices||!window.MediaRecorder){toast('Microfonul merge doar pe adresa sigură (https://…ts.net:8443).');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Nu am acces la microfon. Pe iPhone: Setări → Safari → Microfon → Permite.');return}
+  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];RECNOW={key:id,mr,secs:0,t0:Date.now()};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(RECNOW.tm);const secs=(Date.now()-RECNOW.t0)/1000;RECNOW=null;
+    const blob=new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]});if(blob.size<1000){toast('N-am prins nimic. Mai încearcă.');rr();return}
+    READBUSY[id]=1;rr();const data=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});
+    try{const r=await api('POST','/api/read',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,audio:data,secs});delete READBUSY[id];g.st.tries=(g.st.tries||0)+1;g.st.read={words:r.words,heard:r.heard};
+      if(r.ok)g.st.ok=true;afterChange(n,rr)}
+    catch(e){delete READBUSY[id];rr();toast(e.message||'Verificarea nu a mers. Încearcă din nou.')}};
+  RECNOW.tm=setInterval(()=>{if(!RECNOW)return;RECNOW.secs=(Date.now()-RECNOW.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
+    if(el)el.textContent='● 0:'+String(Math.floor(RECNOW.secs)).padStart(2,'0');if(RECNOW.secs>15)RECNOW.mr.stop()},250);
+  mr.start(500);rr()}
+const RECS={},READBUSY={};let RECNOW=null;
 const GRADE_EN={3:'Foarte bun',2:'Bun, cu de lucru',0:'De refăcut'};
 const noteHTML=st=>st.note?`<div class="steps"><b>Mesaj de la părinte:</b> ${escT(st.note)}</div>`:'';
 function speakHTML(pi,sc,part,j,st,key){const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -523,6 +552,8 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-iplay]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.iplay);if(!parentMode){if((g.st.plays||0)>=2)return;g.st.plays=(g.st.plays||0)+1;touch()}
     b.disabled=true;b.textContent='🔊 Ascultă…';playClip(g.part.audio,()=>rr())});
   $$('[data-rec]').forEach(b=>b.onclick=()=>recToggle(n,b.dataset.rec,get(b.dataset.rec),rr));
+  $$('[data-read]').forEach(b=>b.onclick=()=>readToggle(n,b.dataset.read,get(b.dataset.read),rr));
+  $$('[data-model]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.model);b.disabled=true;playClip(g.part.demo,()=>{b.disabled=false})});
   $$('[data-recsend]').forEach(b=>b.onclick=()=>recSend(n,b.dataset.recsend,get(b.dataset.recsend),rr,b));
   $$('[data-recagain]').forEach(b=>b.onclick=()=>{delete RECS[n.key+':'+b.dataset.recagain];rr()});
   $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);

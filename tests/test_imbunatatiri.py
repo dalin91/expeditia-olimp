@@ -2,6 +2,7 @@
 import datetime, json, os, sys, tempfile
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="olimp-imb-")
 os.environ["NTFY_URL"], os.environ["NTFY_TOKEN"], os.environ["APP_URL"] = "http://127.0.0.1:9", "test", "https://joc.test/"
+os.environ.setdefault("WHISPER_URL", "http://127.0.0.1:8178")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "server"))
 import server as S
@@ -50,6 +51,23 @@ ok(earned_for("f1", 0, "o", 0)[0]["delta"] == 1.0, "răspuns numeric găsit dup�
 st, _ = S.kv_get("settings", {}); st["rules"] = {"try2": 0.25}; S.kv_set("settings", st)
 ok(earned_for("f2", 0, "o", mc_j)[0]["delta"] == 0.25, "regula „a doua încercare” se poate schimba din zona Părinte")
 st["rules"] = {}; S.kv_set("settings", st)
+
+# ---- 3. citit cu voce tare (Whisper pe 127.0.0.1:8178)
+from pathlib import Path
+PR = [p["kind"] for p in S.PUBLIC_EN["missions"][0]["probs"]].index("pron")
+rp = S.PUBLIC_EN["missions"][0]["probs"][PR]["parts"]
+target = S.ANSWERS["e1"]["probs"][PR]["parts"][0]["v"][0]
+audio = lambda k: Path(ROOT) / "server" / "static" / rp[k]["demo"]
+heard, secs = S.whisper_text(audio(0))
+words, score = S.compare_read(target, heard)
+ok(score >= S.READ_PASS and all(w["ok"] for w in words), f"citire corectă (modelul Piper) → trece: „{heard}” ({score:.2f})")
+heard2, _ = S.whisper_text(audio(1))   # altă propoziție citită în locul celei cerute
+words2, score2 = S.compare_read(target, heard2)
+ok(score2 < S.READ_PASS and any(not w["ok"] for w in words2), f"altă propoziție → nu trece ({score2:.2f}), cuvinte marcate: {[w['w'] for w in words2 if not w['ok']][:5]}")
+w3, s3 = S.compare_read("We were six and I've known her since.", "we were 6 and ive known her since")
+ok(s3 == 1.0, "comparația ignoră majusculele, apostroful și cifrele (6 = six)")
+w4, s4 = S.compare_read("I thought the library would be quiet.", "I taught the library would be quite")
+ok([w["w"] for w in w4 if not w["ok"]] == ["thought", "quiet."], f"cuvintele pronunțate greșit sunt marcate: {[w['w'] for w in w4 if not w['ok']]}")
 
 if "--" in sys.argv: pass
 print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)

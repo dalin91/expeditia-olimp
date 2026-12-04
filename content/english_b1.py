@@ -12,6 +12,7 @@ def MC(q, o, a, why, audio=None): return dict(t='mc', q=q, o=o, a=a, why=why, au
 def TXT(q, acc, why): return dict(t='txt', q=q, acc=acc, why=why)
 def FIX(q, acc, why): return dict(t='fix', q=q, acc=acc, why=why)
 def WRITE(q, mn, mx, model, check): return dict(t='write', q=q, min=mn, max=mx, model=model, check=check)
+def READ(text): return dict(t='read', q=text)   # citit cu voce tare, verificat automat cu Whisper
 def SPEAK(q, secs, tips, check, img=None, credit=None):
     return dict(t='speak', q=q, secs=secs, tips=tips, check=check, img=img, credit=credit)
 
@@ -117,6 +118,16 @@ dict(nr=1, tema='So / such … that · do și make', sections=[
   items=[
    TXT("Complete: My brother ___ (watch) TV every evening.", ["watches"], "he + -es după ch."),
    MC("___ your sister like pizza?", ["Do", "Does", "Is", "Has"], 1, "she → Does."),
+ ]),
+ dict(kind='pron', title='Pronunție: citește cu voce tare', rule=
+  "Ascultă modelul, apoi citește propoziția cu voce tare, rar și clar. Aplicația verifică ce s-a înțeles (transcriere automată): cuvintele cu roșu nu s-au înțeles. "
+  "Poți încerca de câte ori vrei; cristalul vine la prima reușită. Atenție la <b>th</b> (think, Thursday), la terminațiile <b>-ed</b> și la literele mute (know, castle).",
+  items=[
+   READ('It was such a beautiful day that we decided to walk to school.'),
+   READ('I always do my homework before I watch television.'),
+   READ("Don't worry if you make a mistake; just try again."),
+   READ('The weather was so cold that the lake froze.'),
+   READ('My brother thinks Thursday is the worst day of the week.'),
  ]),
  dict(kind='speaking', title='Vorbire · Partea 1 și 2', rule=
   "Apasă „Înregistrează” și vorbește în engleză. Poți să te asculți și să încerci din nou înainte să trimiți. "
@@ -243,6 +254,16 @@ dict(nr=2, tema='Both / either / neither · cuvinte cu -ness, -ful, -less', sect
    TXT("Correct the mistake: She cans swim very well. → She ___ swim very well.", ["can"], "can nu primește -s."),
    MC("Choose the correct sentence.", ["I can to ride a bike.", "I can riding a bike.", "I can ride a bike.", "I cans ride a bike."], 2, "can + verb fără to."),
  ]),
+ dict(kind='pron', title='Pronunție: citește cu voce tare', rule=
+  "Ascultă modelul, apoi citește propoziția cu voce tare, rar și clar. Aplicația verifică ce s-a înțeles (transcriere automată): cuvintele cu roșu nu s-au înțeles. "
+  "Poți încerca de câte ori vrei; cristalul vine la prima reușită. Atenție la <b>th</b> (think, Thursday), la terminațiile <b>-ed</b> și la literele mute (know, castle).",
+  items=[
+   READ('Neither my mother nor my father enjoys horror films.'),
+   READ('Both my friends live in the same street as me.'),
+   READ('Kindness is more important than being clever.'),
+   READ('We can either take the bus or walk through the park.'),
+   READ('I was careless, so I lost three points in the test.'),
+ ]),
  dict(kind='speaking', title='Vorbire · Partea 3 și 4', rule=
   "La examen, partea 3 se face cu un coleg; aici vorbești singur: spune ce crezi despre <b>fiecare</b> idee, compară-le și alege una, cu motive. "
   "Folosește: <i>I think… because…, That's a good idea, but…, The best one is… because…</i>",
@@ -366,6 +387,16 @@ dict(nr=3, tema="Would rather / I'd prefer · colocații cu take, pay, put", sec
    TXT("Complete: Look! The children ___ (play) in the snow.", ["are playing"], "they → are + playing."),
    TXT("Spelling: swim → ___ (the -ing form)", ["swimming"], "consoană dublată: swimming."),
  ]),
+ dict(kind='pron', title='Pronunție: citește cu voce tare', rule=
+  "Ascultă modelul, apoi citește propoziția cu voce tare, rar și clar. Aplicația verifică ce s-a înțeles (transcriere automată): cuvintele cu roșu nu s-au înțeles. "
+  "Poți încerca de câte ori vrei; cristalul vine la prima reușită. Atenție la <b>th</b> (think, Thursday), la terminațiile <b>-ed</b> și la literele mute (know, castle).",
+  items=[
+   READ('I would rather stay at home than go to the party.'),
+   READ('Please pay attention to the instructions.'),
+   READ('Our class is going to take part in a science competition.'),
+   READ('You had better finish your project before the weekend.'),
+   READ('I thought the library would be quiet, but it was quite noisy.'),
+ ]),
  dict(kind='speaking', title='Vorbire · Partea 1 și 2', rule="Răspunde cu propoziții întregi și cu detalii. La poză: <i>In the picture I can see…, On the left/right…, I think…</i>",
   items=[
    SPEAK("<b>Partea 1.</b> What's your favourite subject at school? Why?", 30, ["Which subject?", "Why do you like it?", "An example from a lesson"], SPEAK_CHECK),
@@ -480,6 +511,16 @@ dict(nr=4, tema='Present perfect · for / since · cuvinte cu -tion, -ment', sec
   items=[
    MC("Is there ___ milk in the fridge?", ["any", "some", "many", "a"], 0, "Întrebare → any."),
    MC("How ___ apples do we need?", ["much", "many", "any", "some"], 1, "apples e numărabil → many."),
+ ]),
+ dict(kind='pron', title='Pronunție: citește cu voce tare', rule=
+  "Ascultă modelul, apoi citește propoziția cu voce tare, rar și clar. Aplicația verifică ce s-a înțeles (transcriere automată): cuvintele cu roșu nu s-au înțeles. "
+  "Poți încerca de câte ori vrei; cristalul vine la prima reușită. Atenție la <b>th</b> (think, Thursday), la terminațiile <b>-ed</b> și la literele mute (know, castle).",
+  items=[
+   READ('I have known my best friend since we were six.'),
+   READ('Have you ever visited a castle in the mountains?'),
+   READ('She has lived in Bucharest for three years.'),
+   READ("We haven't seen our cousins since last summer."),
+   READ('The explanation was clear, so everyone understood the exercise.'),
  ]),
  dict(kind='speaking', title='Vorbire · Partea 3 și 4', rule="Vorbește despre fiecare idee, compară-le și alege una. Folosește: <i>I'd rather… because…, …is more fun than…, What about…?</i>",
   items=[
