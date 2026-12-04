@@ -216,7 +216,9 @@ function twinOn(pr,p,us){const t=ensureTw(p);if(!t.on){t.on=true;t.us=[]}t.us=[.
 function applyAns(p,sc,r){if(!r||!r.answers)return;Object.entries(r.answers).forEach(([j,a])=>{const c=j[0]==='c',jj=+(c?j.slice(1):j),st=sc==='t'?tpt(p,jj):pt(p,jj);if(c){st.c=st.c||{ok:false,tries:0,gave:false,val:''};st.c.ans=a}else st.ans=a})}
 function aided(p){return !!(p&&(p.h>0||p.solAid||p.ai>0))}
 const ctlOk=st=>!!(st&&st.c&&st.c.ok&&!st.c.gave);
-function partStars(p,part,st){if(part.t==='write'||part.t==='speak')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;return Math.max(1,3-p.h)}
+function partStars(p,part,st){if(part.t==='write'||part.t==='speak')return st.grade!=null?st.grade:0;if(part.t==='self')return st.self?3:0;if(part.t==='proof'){if(st.grade!=null)return st.grade>0?st.grade:(ctlOk(st)?1:0);return ctlOk(st)?1:0}if(!st.ok)return 0;
+  const base=Math.max(1,3-p.h),t=st.tries||1;if(!CHOICE.includes(part.t)||t<=1)return base;if(t===2&&part.t!=='yn')return Math.max(1,Math.floor(base/2));return 0}
+const CHOICE=['mc','yn','cmp'];   // întrebări cu variante: a doua încercare = jumătate, a treia = nimic (ca pe server)
 function partResolved(part,st){if(part.t==='write'||part.t==='speak')return !!st.sub&&st.grade!==0;if(part.t==='proof')return !!(st.c&&(st.c.ok||st.c.gave)&&st.sub);return part.t==='self'?st.self!=null:(st.ok||st.gave)}
 const ctlOpen=(part,st)=>part.t==='proof'&&!(st.c&&(st.c.ok||st.c.gave));
 const proofWaiting=m=>Object.values((m&&m.p)||{}).some(p=>[...Object.values(p.parts||{}),...Object.values((p.tw&&p.tw.parts)||{})].some(x=>x&&x.sub&&x.grade==null));
@@ -312,8 +314,8 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
    <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
   if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
      ${d.link?`<p><a href="${d.link}" target="_blank" rel="noopener">Deschide subiectul oficial (PDF)</a></p>`:''}</div>`}
-  else if(n.en)h+=`<p class="note">Lucrează în ordine: citește regula din fiecare secțiune, apoi răspunde. Butonul „Răspunsurile” arată soluțiile secțiunii, dar după el întrebările nerezolvate nu mai aduc cristale. Ascultarea o poți porni de cel mult două ori. Compunerea o trimiți părintelui.</p><div class="steps">Înainte să trimiți ceva scris, recitește-l: litere mari (I, English, Monday), apostroful (don't, it's, I'm) și ortografia. La examen, greșelile de atenție costă puncte.</div>`;
-  else if(n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. Probleme în plus: ${escT(d.sursa)}.</p><div class="steps">Ca la concurs: pe foaie scrii toți pașii, nu doar rezultatul. Și o rezolvare parțială primește puncte, iar un rezultat scris fără pași poate pierde puncte, chiar dacă e corect. Pașii te feresc și de greșelile de neatenție.</div>`;
+  else if(n.en)h+=`<p class="note">Lucrează în ordine: citește regula din fiecare secțiune, apoi răspunde. Butonul „Răspunsurile” arată soluțiile secțiunii, dar după el întrebările nerezolvate nu mai aduc cristale. Ascultarea o poți porni de cel mult două ori. La variante, ca la examen, contează prima alegere: a doua încercare aduce jumătate, a treia nimic. Compunerea o trimiți părintelui.</p><div class="steps">Înainte să trimiți ceva scris, recitește-l: litere mari (I, English, Monday), apostroful (don't, it's, I'm) și ortografia. La examen, greșelile de atenție costă puncte.</div>`;
+  else if(n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. La întrebările cu variante gândește înainte să apeși: a doua încercare aduce jumătate, a treia nimic. Probleme în plus: ${escT(d.sursa)}.</p><div class="steps">Ca la concurs: pe foaie scrii toți pașii, nu doar rezultatul. Și o rezolvare parțială primește puncte, iar un rezultat scris fără pași poate pierde puncte, chiar dacă e corect. Pașii te feresc și de greșelile de neatenție.</div>`;
   if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
   h+=`<p class="sync" id="sync"></p>`;$('#app').innerHTML=h;math($('#app'));bindMission(n);if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
 
@@ -362,6 +364,31 @@ function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${p
   if(AUTO(part.t)){if(st.ok)h+=`<div class="fb ok">Corect! ${st.tries>1?'(din '+st.tries+' încercări)':''}</div>`;else if(st.gave)h+=`<div class="fb no">Răspunsul corect: ${escT(st.ans||'vezi soluția')}</div>`;
     else if(pend)h+=`<div class="fb" id="fb_${id}">${PEND_MSG}</div>`;else h+=`<div class="fb" id="fb_${id}"></div>`}
   return h+`</div>`}
+/* ---------- verificarea textului în engleză, înainte de trimitere (greșelile tipice ale lui Robert) ---------- */
+const EN_CAP=['english','romanian','french','german','spanish','italian','british','american','monday','tuesday','wednesday','thursday','friday','saturday','sunday','january','february','april','june','july','august','september','october','november','december','bucharest','romania','london','england'];
+const EN_APOS={dont:"don't",doesnt:"doesn't",didnt:"didn't",cant:"can't",isnt:"isn't",arent:"aren't",wasnt:"wasn't",werent:"weren't",havent:"haven't",hasnt:"hasn't",couldnt:"couldn't",shouldnt:"shouldn't",wouldnt:"wouldn't",im:"I'm",ive:"I've",youre:"you're",theyre:"they're",thats:"that's",whats:"what's",shes:"she's",hes:"he's"};
+const EN_SPELL={tho:'though',tottaly:'totally',totaly:'totally',beacuse:'because',becouse:'because',becuase:'because',beacause:'because',thier:'their',realy:'really',definately:'definitely',wich:'which',alot:'a lot',untill:'until',tommorow:'tomorrow',tomorow:'tomorrow',freind:'friend',freinds:'friends',beautifull:'beautiful',intresting:'interesting',lnow:'know'};
+function lintEN(t){const out=[],add=(m,x)=>out.push({m,x:String(x).trim().slice(0,40)});t=String(t||'').replace(/’/g,"'");
+  for(const m of t.matchAll(/(^|[^A-Za-z'])(i)(?=[^A-Za-z']|$|'(?:m|ll|ve|d)\b)/g))add('„i” → „I”: „eu” se scrie mereu cu literă mare.',t.substr(m.index,14));
+  for(const m of t.matchAll(/(^|[.!?]\s+|\n\s*)([a-z])/g))if(!/^(i\b|i')/.test(t.substr(m.index+m[0].length-1,3)))add('Propoziția începe cu literă mică.',t.substr(m.index+m[1].length,24)+'…');
+  for(const m of t.matchAll(/\b[a-z]+\b/g)){const w=m[0];
+    if(EN_CAP.includes(w))add(`„${w}” → „${w[0].toUpperCase()+w.slice(1)}” (limbi, țări, zile, luni: cu literă mare).`,w);
+    else if(EN_APOS[w])add(`„${w}” → „${EN_APOS[w]}” (lipsește apostroful).`,w);
+    else if(EN_SPELL[w])add(`„${w}” → „${EN_SPELL[w]}” (ortografie).`,w)}
+  for(const m of t.matchAll(/\b(ill)\s+(call|be|go|do|see|come|tell|send|try|help|have|bring|show|meet|write|never|always|choose|stay|learn|study|buy|play|start|finish|make|take|get|give|ask|wait|text)\b/gi))add(`„${m[1]}” → „I'll” (= I will).`,m[0]);
+  for(const m of t.matchAll(/\bid\s+(like|love|prefer|rather|better|be|go|never|say)\b/gi))add('„id” → „I\'d” (= I would).',m[0]);
+  for(const m of t.matchAll(/\bits\s+(a|an|the|so|very|not|really|too|been|going|raining|snowing|cold|hot|fun|great|easy|hard|important|better|best|time|ok|okay|nice|good|bad|quite|my|your)\b/gi))add('„its” → „it\'s” (= it is). „its” fără apostrof înseamnă „al lui / al ei”.',m[0]);
+  for(const m of t.matchAll(/\b(very|so|too|really)\s+quite\b|\bquite\s+(room|place|street|library|house|area|village|classroom)\b/gi))add('„quite” (destul de) → „quiet” (liniștit)?',m[0]);
+  for(const m of t.matchAll(/\b(i|we|you|they)\s+fell\s+(happy|sad|good|bad|better|tired|sick|nervous|excited|great|lonely|safe|bored|proud)\b/gi))add('„fell” (a căzut) → „feel” (a simți)?',m[0]);
+  for(const m of t.matchAll(/\b(dont|don't|do not)\s+now\b/gi))add('„now” → „know” (a ști).',m[0]);
+  for(const m of t.matchAll(/,\s*what\s+(is|are|was|were|can|could|makes|made|make|means|meant|has|had|gives)\b/gi))add('După virgulă, despre toată ideea: „which”, nu „what”.',m[0]);
+  for(const m of t.matchAll(/\b(the|a|an)\s+([a-z]+)\s+what\s+(is|are|was|were|can|sits|lives|has|had|makes|made|i|you|we|they)\b/gi))add('După un substantiv: „which / that” (lucruri) sau „who” (persoane), nu „what”.',m[0]);
+  const WHAT_OK=['know','see','ask','wonder','tell','about','of','is','was','that','this','do','did','does','understand','remember','show','explain','decide','choose','hear','learn','like','love','from','matter','exactly','guess','imagine','mean','think','care','and','but','or','so','because','to','in','on','at','for','with','by','asked','knew','saw','told','showed','said','say','says','been','be','are','were','no','not'];
+  for(const m of t.matchAll(/\b([a-z]+)\s+what\s+(can|could|is|are|was|were|makes|made|sits|lives|has|had|gives)\b/gi))if(!WHAT_OK.includes(m[1].toLowerCase())&&!/^(the|a|an)$/i.test(m[1]))add('După un substantiv: „which / that” (lucruri) sau „who” (persoane), nu „what”.',m[0]);
+  for(const m of t.matchAll(/\bI'?ll\s+prefer\b/gi))add('„I\'ll prefer” → „I\'d prefer”.',m[0]);
+  for(const m of t.matchAll(/[A-Za-z]\s+([,.!?])/g))add('Fără spațiu înainte de „'+m[1]+'”.',m[0]);
+  return out.filter((x,i)=>!out.some((y,k)=>k!==i&&y.m===x.m&&y.x!==x.x&&y.x.includes(x.x)))}
+function lintHTML(list){return `<ul class="tips" style="color:var(--ink)">${list.slice(0,12).map(x=>`<li>${escT(x.m)} <span class="note">„${escT(x.x)}”</span></li>`).join('')}</ul>${list.length>12?`<p class="note">…și încă ${list.length-12}.</p>`:''}`}
 const RECS={};let RECNOW=null;
 const GRADE_EN={3:'Foarte bun',2:'Bun, cu de lucru',0:'De refăcut'};
 const noteHTML=st=>st.note?`<div class="steps"><b>Mesaj de la părinte:</b> ${escT(st.note)}</div>`:'';
@@ -462,7 +489,8 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('input[id^=in_]').forEach(inp=>{inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=inp.parentElement.querySelector('[data-chk]');if(b&&!b.disabled)b.click()}};
     const mm=inp.id.match(/^in_p(\d+)([ot])_(\d+)$/);if(!mm)return;const g=get(mm[1]+':'+mm[2]+':'+mm[3]);if(g.part.t==='arr'){const pv=$('#pv_p'+mm[1]+mm[2]+'_'+mm[3]);const up=()=>preview(g.part,nums(inp.value),pv);inp.oninput=up;up()}});
   $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick),all=$$('[data-pick="'+b.dataset.pick+'"]');
-    send(g,b.dataset.v,all,()=>all.forEach(x=>x.classList.toggle('sel',x===b)))});
+    send(g,b.dataset.v,all,()=>{all.forEach(x=>x.classList.toggle('sel',x===b));const f=$('#fb_p'+g.pi+g.sc+'_'+g.j);
+      if(f&&CHOICE.includes(g.part.t))f.textContent+=g.part.t==='yn'||g.st.tries>=2?' De acum, răspunsul corect nu mai aduce cristale.':' A doua încercare aduce jumătate.'})});
   $$('[data-hint]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.hint,p=ps(m,pi),pr=probs[pi];if(p.h>=3)return;
     const go=()=>{p.h++;if(!parentMode)logHint(n.key,pi,false,p.h);if(p.h===3&&pr.tw&&!parentMode){const us=unitsOf(pr).filter(u=>pr.parts.some((part,j)=>part.u===u&&!partResolved(part,pt(p,j))));if(us.length)twinOn(pr,p,us)}afterChange(n,rr)};
     if(parentMode){go();return}
@@ -501,9 +529,14 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
     const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max});
   $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;g.st.grade=null;
     if(!txt){toast('Scrie întâi compunerea.');return}
-    const go=async()=>{b.disabled=true;try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,text:txt});g.st.sub=true;g.st.text=txt;afterChange(n,rr);toast('Am trimis compunerea părintelui. Acum poți vedea modelul și lista de verificare.')}
+    const issues=lintEN(txt);if(g.st.lint0==null){g.st.lint0=issues.length;touch()}
+    const go=async()=>{b.disabled=true;try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,text:txt,lint:{found:Math.max(g.st.lint0,issues.length),left:issues.length}});g.st.sub=true;g.st.text=txt;afterChange(n,rr);toast('Am trimis compunerea părintelui. Acum poți vedea modelul și lista de verificare.')}
       catch(e){b.disabled=false;toast(e.status?e.message:'Nu am putut trimite: nu e legătură cu serverul. Textul e păstrat; încearcă din nou puțin mai târziu.')}};
-    confirmBox('Trimiți compunerea?',`Are ${w} cuvinte (cerut ${g.part.min}–${g.part.max}). Ai verificat literele mari, apostroful și ortografia? După trimitere nu se mai poate schimba.`,'Trimite',go)});
+    if(issues.length){const md=modal(`<h3>Verifică înainte să trimiți</h3><p>Am găsit ${issues.length===1?'un lucru':issues.length+' lucruri'} de verificat:</p>${lintHTML(issues)}
+       <p class="note">Corectează-le în text și apasă din nou „Trimite părintelui”. Dacă ești sigur că e bine, poți trimite așa.</p>
+       <div class="row"><button class="pri" id="lFix">Corectez acum</button><button class="ghost" id="lSend">Trimite așa</button></div>`);
+      $('#lFix',md).onclick=()=>{closeModal();const ta=$(`[data-wdraft="${b.dataset.wsend}"]`);if(ta)ta.focus()};$('#lSend',md).onclick=()=>{closeModal();go()};return}
+    confirmBox('Trimiți compunerea?',`Are ${w} cuvinte (cerut ${g.part.min}–${g.part.max}).${g.st.lint0?` Ai corectat singur ${g.st.lint0} ${g.st.lint0===1?'lucru':'lucruri'} — bravo!`:''} După trimitere nu se mai poate schimba.`,'Trimite',go)});
   $$('[data-photo]').forEach(inp=>inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
     try{PHOTOS[n.key+':'+inp.dataset.photo]=await shrinkPhoto(f);rr()}catch(e){toast('Poza nu s-a putut deschide. Încearcă din nou.')}});
   $$('[data-nophoto]').forEach(b=>b.onclick=()=>{get(b.dataset.nophoto).st.nophoto=true;touch();rr()});
@@ -666,7 +699,8 @@ function speakPf(x,i){const id=`pf${i}`,q=x.pubq||{},a=x.asr||{};
     ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
     ${gradeBox(x,i,'De lucrat la pronunție / gramatică (Robert primește un mesaj)')}</div>`}
 function writePf(x,i){const id=`pf${i}`;return `<div class="pf" id="${id}"><b>${escT(x.mission)} · compunere</b><div class="q" style="margin-top:4px">${x.q||''}</div>
-    <p class="note" style="margin:6px 0">${x.words} cuvinte</p><div class="wtext">${escT(x.text||'')}</div>
+    <p class="note" style="margin:6px 0">${x.words} cuvinte${x.lint?` · verificarea automată a găsit ${x.lint.found}, a corectat singur ${Math.max(0,x.lint.found-x.lint.left)}, au rămas ${x.lint.left}`:''}</p><div class="wtext">${escT(x.text||'')}</div>
+    ${(()=>{const l=lintEN(x.text);return l.length?`<p class="note" style="margin:6px 0 0"><b>Semnalări rămase în text:</b></p>${lintHTML(l)}`:''})()}
     ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
     ${x.sol?`<details><summary class="note">Model</summary><div class="sol">${x.sol}</div></details>`:''}
     ${gradeBox(x,i,'Greșeli de scriere: majuscule, apostrof, ortografie (Robert primește un mesaj)')}</div>`}

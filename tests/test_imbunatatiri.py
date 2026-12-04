@@ -1,0 +1,55 @@
+"""Îmbunătățirile din 4 dec 2026, fără browser, pe o bază de date temporară:  python3 tests/test_imbunatatiri.py"""
+import datetime, json, os, sys, tempfile
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="olimp-imb-")
+os.environ["NTFY_URL"], os.environ["NTFY_TOKEN"], os.environ["APP_URL"] = "http://127.0.0.1:9", "test", "https://joc.test/"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "server"))
+import server as S
+S.init_db(); S.load_answers(); S.load_public(); S.load_placement()
+SENT = []
+S.ntfy = lambda topic, title, msg, **kw: SENT.append((topic, title, msg, kw))
+fails = []
+def ok(c, what):
+    print(("OK   " if c else "FAIL ") + what); (None if c else fails.append(what))
+def chk(key, pi, sc, j, val):
+    part = S.find_part(key, pi, sc, j); good, _ = S.check_part(part, val); S.record_check(key, pi, sc, j, val, good); return good
+def earned_for(key, pi, sc, j):
+    lbl = S.part_label(key, pi, sc, j)[0]
+    return [x for x in S.crystals()["journal"] if lbl in x["reason"] and S.mission_label(key) in x["reason"]]
+
+# ---- 1. ghicitul la variante
+A = S.ANSWERS
+# Fișa 2, proba 1: a) cmp (<), c) mc — găsim câte un punct cmp și unul mc
+f2 = A["f2"]["probs"][0]["parts"]
+cmp_j = next(j for j, p in enumerate(f2) if p["t"] == "cmp"); mc_j = next(j for j, p in enumerate(f2) if p["t"] == "mc")
+wrong_cmp = next(x for x in ("<", "=", ">") if x != f2[cmp_j]["v"])
+chk("f2", 0, "o", cmp_j, f2[cmp_j]["v"])
+ok(earned_for("f2", 0, "o", cmp_j)[0]["delta"] == 1.0, "variantă nimerită din prima → 1 cristal")
+chk("f2", 0, "o", mc_j, "x"); chk("f2", 0, "o", mc_j, f2[mc_j]["v"])
+e = earned_for("f2", 0, "o", mc_j)
+ok(e and e[0]["delta"] == 0.5 and "a doua încercare" in e[0]["reason"], f"variantă nimerită din a doua → 0,5 ({e and e[0]['reason']})")
+# un punct yn oriunde
+yn = next((k, pi, j) for k, a in A.items() if k.startswith("f") for pi, pr in enumerate(a.get("probs", [])) for j, p in enumerate(pr["parts"]) if p["t"] == "yn")
+v = A[yn[0]]["probs"][yn[1]]["parts"][yn[2]]["v"]
+chk(yn[0], yn[1], "o", yn[2], "nu" if v == "da" else "da"); chk(yn[0], yn[1], "o", yn[2], v)
+ok(not earned_for(yn[0], yn[1], "o", yn[2]), "da/nu nimerit din a doua → 0 cristale")
+# trei încercări la o variantă cu 3 opțiuni (engleză, citire partea 1)
+EP = [p["kind"] for p in S.PUBLIC_EN["missions"][0]["probs"]]; R1 = EP.index("R1")
+part = A["e1"]["probs"][R1]["parts"][1]; wrongs = [o for o in S.PUBLIC_EN["missions"][0]["probs"][R1]["parts"][1]["o"] if o != part["v"]]
+chk("e1", R1, "o", 1, wrongs[0]); chk("e1", R1, "o", 1, part["v"])
+e = earned_for("e1", R1, "o", 1); ok(e and abs(e[0]["delta"] - 0.075) < 1e-9, f"engleză, variantă din a doua → 0,15 × 0,5 ({e and e[0]['delta']})")
+before = S.crystals()["earned"]
+w2 = [o for o in S.PUBLIC_EN["missions"][0]["probs"][R1]["parts"][2]["o"] if o != A["e1"]["probs"][R1]["parts"][2]["v"]]
+chk("e1", R1, "o", 2, w2[0]); chk("e1", R1, "o", 2, w2[1]); chk("e1", R1, "o", 2, A["e1"]["probs"][R1]["parts"][2]["v"])
+ok(S.crystals()["earned"] == before, "variantă nimerită abia la a treia încercare → 0")
+# răspunsurile numerice nu sunt afectate de încercări
+f1 = A["f1"]["probs"][0]["parts"]
+chk("f1", 0, "o", 0, "5"); chk("f1", 0, "o", 0, "7"); chk("f1", 0, "o", 0, str(f1[0]["v"]))
+ok(earned_for("f1", 0, "o", 0)[0]["delta"] == 1.0, "răspuns numeric găsit după 2 greșeli → tot 1 cristal (nu se poate ghici)")
+# regula se poate schimba din setări
+st, _ = S.kv_get("settings", {}); st["rules"] = {"try2": 0.25}; S.kv_set("settings", st)
+ok(earned_for("f2", 0, "o", mc_j)[0]["delta"] == 0.25, "regula „a doua încercare” se poate schimba din zona Părinte")
+st["rules"] = {}; S.kv_set("settings", st)
+
+if "--" in sys.argv: pass
+print("\nREZULTAT:", "TOATE TRECUTE" if not fails else f"{len(fails)} EȘUATE"); sys.exit(1 if fails else 0)

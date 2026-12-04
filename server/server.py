@@ -60,7 +60,7 @@ def init_db():
         con.execute("CREATE TABLE IF NOT EXISTS proofs (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "photo TEXT, self INTEGER, grade INTEGER, miss INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL, graded INTEGER, "
                     "PRIMARY KEY (key, pi, sc, j))")
-        for col in ("text TEXT", "audio TEXT", "transcript TEXT", "asr TEXT", "note TEXT"):   # etapa 7: compuneri, vorbire, comentariul părintelui
+        for col in ("text TEXT", "audio TEXT", "transcript TEXT", "asr TEXT", "note TEXT", "lint TEXT"):   # etapa 7: compuneri, vorbire, comentariul părintelui
             try:
                 con.execute("ALTER TABLE proofs ADD COLUMN " + col)
             except sqlite3.OperationalError:
@@ -560,10 +560,10 @@ def proof_list(include_graded_days=7):
     cut = int(time.time()) - include_graded_days * 86400
     out = []
     with db() as con:
-        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded, text, audio, transcript, asr, note FROM proofs "
+        rows = con.execute("SELECT key, pi, sc, j, photo, self, grade, miss, submitted, graded, text, audio, transcript, asr, note, lint FROM proofs "
                            "WHERE grade IS NULL OR graded >= ? ORDER BY grade IS NOT NULL, submitted", (cut,)).fetchall()
         ctl = {(k, pi, sc, j): (ok, tries) for k, pi, sc, j, ok, tries in con.execute("SELECT key, pi, sc, j, ok, tries FROM checks WHERE sc IN ('oc','tc')")}
-    for key, pi, sc, j, photo, self_, grade, miss, sub, gr, text, audio, transcript, asr, note in rows:
+    for key, pi, sc, j, photo, self_, grade, miss, sub, gr, text, audio, transcript, asr, note, lint in rows:
         try:
             pr = find_prob(key, pi); src = pr if sc == "o" else pr["tw"]; part = src["parts"][j]
         except Exception:
@@ -578,6 +578,7 @@ def proof_list(include_graded_days=7):
                     "sol": sols.get(part.get("u", "*")) or None, "twinHtml": pr["tw"]["html"] if sc == "t" else None,
                     "kind": part["t"], "text": text, "words": len(re.findall(r"[A-Za-z']+", text or "")), "check": part.get("check"),
                     "audio": bool(audio), "transcript": transcript, "asr": json.loads(asr) if asr else None, "note": note,
+                    "lint": json.loads(lint) if lint else None,
                     "pubq": pub_part_q(key, pi, sc, j)})
     return out
 
@@ -672,12 +673,23 @@ def pl_summary(att):
 # note la demonstrații, testul de engleză) cu regulile din setări. Dacă părintele schimbă regulile, totul se recalculează.
 # Cele CHELTUITE (recompense) și corecțiile sunt în tabela crystal_spend.
 DEFAULT_RULES = {"ok": 1.0, "ok_help": 0.25, "twin": 0.5, "proof3": 1.0, "proof2": 0.5, "grid": 1.0, "grid_help": 0.25, "placement": 5.0,
-                 "en_ok": 0.15, "en_write3": 1.0, "en_write2": 0.5, "en_speak3": 0.5, "en_speak2": 0.25}
+                 "en_ok": 0.15, "en_write3": 1.0, "en_write2": 0.5, "en_speak3": 0.5, "en_speak2": 0.25,
+                 "try2": 0.5, "try3": 0.0}
 RULE_TXT = {"ok": "răspuns corect fără ajutor", "ok_help": "răspuns corect cu indicii sau Robo", "twin": "punct din geamănă rezolvat singur",
             "proof3": "demonstrație validată complet", "proof2": "demonstrație validată pe jumătate", "grid": "întrebare de grilă corectă fără indiciu",
             "grid_help": "întrebare de grilă corectă cu indiciu", "placement": "testul de engleză terminat",
             "en_ok": "engleză: răspuns corect (înainte de răspunsuri)", "en_write3": "engleză: compunere foarte bună", "en_write2": "engleză: compunere bună, cu de lucru",
-            "en_speak3": "engleză: răspuns vorbit foarte bun", "en_speak2": "engleză: răspuns vorbit bun, cu de lucru"}
+            "en_speak3": "engleză: răspuns vorbit foarte bun", "en_speak2": "engleză: răspuns vorbit bun, cu de lucru",
+            "try2": "cu variante: partea din cristale la a doua încercare (la da/nu: 0)", "try3": "cu variante: partea din cristale de la a treia încercare"}
+CHOICE = ("mc", "yn", "cmp")   # întrebări cu variante: se pot ghici, deci contează a câta încercare a fost cea bună
+
+def try_factor(part, wrong, rules):
+    """Cât din cristale primește un răspuns cu variante, după numărul de încercări greșite dinainte."""
+    if part.get("t") not in CHOICE or wrong <= 0:
+        return 1.0, ""
+    if wrong == 1 and part["t"] != "yn":
+        return rules["try2"], " (a doua încercare)"
+    return rules["try3"], f" (încercarea {wrong + 1})"
 DEFAULT_GOAL = {"label": "100 RON credit pentru jocuri pe PC", "crystals": 150, "until": "2027-03-06"}
 
 def crystal_settings():
@@ -697,13 +709,16 @@ def crystals():
     # și un răspuns corect, și o soluție deschisă, iar ordinea decide dacă răspunsul a fost dat cu ajutor.
     helped = set()     # (key, pi, 'g' sau '') — a cerut indiciu / Robo
     solved = set()     # (key, pi, u) — a deschis soluția punctului
-    first_ok = {}      # (key, pi, sc, j) -> (ts, ajutat, după soluție)
+    first_ok = {}      # (key, pi, sc, j) -> (ts, ajutat, după soluție, încercări greșite înainte)
+    wrong = {}         # (key, pi, sc, j) -> încercări greșite înainte de primul răspuns corect
     for ts, kind, key, pi, sc, j, u, val, ok in ev:
         if kind in ("hint", "robo"):
             helped.add((key, pi, sc or ""))
         elif kind == "solution" and sc == "o":
             for x in (u or "").split(","):
                 solved.add((key, pi, x))
+        elif kind == "check" and not ok and (key, pi, sc, j) not in first_ok:
+            wrong[(key, pi, sc, j)] = wrong.get((key, pi, sc, j), 0) + 1
         elif kind == "check" and ok and sc in ("o", "t", "g") and (key, pi, sc, j) not in first_ok:
             uu = None
             if sc == "o":
@@ -711,8 +726,8 @@ def crystals():
                     uu = find_part(key, pi, "o", j).get("u", "*")
                 except ValueError:
                     pass
-            first_ok[(key, pi, sc, j)] = (ts, (key, pi, "g" if sc == "g" else "") in helped, (key, pi, uu) in solved)
-    for (key, pi, sc, j), (ts, was_helped, after_sol) in first_ok.items():
+            first_ok[(key, pi, sc, j)] = (ts, (key, pi, "g" if sc == "g" else "") in helped, (key, pi, uu) in solved, wrong.get((key, pi, sc, j), 0))
+    for (key, pi, sc, j), (ts, was_helped, after_sol, nwrong) in first_ok.items():
         lbl = mission_label(key)
         if sc == "g":
             r = "grid_help" if was_helped else "grid"
@@ -725,17 +740,18 @@ def crystals():
         if part["t"] not in AUTO_TYPES:
             continue
         where = f"{lbl} · {part_label(key, pi, sc, j)[0]}"
+        fac, why = try_factor(part, nwrong, rules)
         if key.startswith("e"):
             if not after_sol:
-                earned.append((ts, rules["en_ok"], "engleza", f"{where}: răspuns corect"))
+                earned.append((ts, round(rules["en_ok"] * fac, 3), "engleza", f"{where}: răspuns corect{why}"))
             continue
         if sc == "t":
-            earned.append((ts, rules["twin"], "mate", f"{where}: {RULE_TXT['twin']}"))
+            earned.append((ts, round(rules["twin"] * fac, 3), "mate", f"{where}: {RULE_TXT['twin']}{why}"))
             continue
         if after_sol:
             continue   # după soluție: 0 cristale
         r = "ok_help" if was_helped else "ok"
-        earned.append((ts, rules[r], "mate", f"{where}: {RULE_TXT[r]}"))
+        earned.append((ts, round(rules[r] * fac, 3), "mate", f"{where}: {RULE_TXT[r]}{why}"))
     for key, pi, sc, j, grade, graded, is_rec in proofs:
         en = key.startswith("e")
         r = ({3: "en_speak3", 2: "en_speak2"} if en and is_rec else {3: "en_write3", 2: "en_write2"} if en else {3: "proof3", 2: "proof2"}).get(grade)
@@ -1235,6 +1251,8 @@ class H(BaseHTTPRequestHandler):
                 (DATA / "photos" / name).write_bytes(data)
             now = int(time.time())
             text = str(b.get("text") or "")[:6000] or None
+            lint = b.get("lint") if isinstance(b.get("lint"), dict) else None   # verificarea automată a textului, făcută în telefon
+            lint = json.dumps({"found": int(lint.get("found", 0)), "left": int(lint.get("left", 0))}) if lint else None
             if part["t"] == "write" and not (text and text.strip()):
                 return self.send(400, {"error": "Scrie compunerea înainte s-o trimiți."})
             with LOCK, db() as con:
@@ -1243,8 +1261,9 @@ class H(BaseHTTPRequestHandler):
                             "ON CONFLICT(key, pi, sc, j) DO UPDATE SET photo = COALESCE(excluded.photo, photo), self = excluded.self, submitted = excluded.submitted, "
                             "text = COALESCE(excluded.text, text), audio = COALESCE(excluded.audio, audio), "
                             "transcript = CASE WHEN excluded.audio IS NULL THEN transcript END, asr = CASE WHEN excluded.audio IS NULL THEN asr END, "
-                            "grade = NULL, miss = 0, graded = NULL",
+                            "grade = NULL, miss = 0, graded = NULL, lint = excluded.lint",
                             (key, pi, sc, j, name, self_, now, text, rec))
+                con.execute("UPDATE proofs SET lint=? WHERE key=? AND pi=? AND sc=? AND j=?", (lint, key, pi, sc, j))
                 log_event(con, "proof_submit", key, pi, sc, j, val=self_, parent=valid_session(self.token()))
             lbl, q = part_label(key, pi, sc, j)
             if rec:
