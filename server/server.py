@@ -1540,8 +1540,14 @@ def daily_state(today, day):
         items.append(it)
     n, freezes = daily_streak()
     done = sum(1 for x in items if x["st"].get("done"))
+    soon = False
+    if not items:   # setul de azi e gol: are destule întrebări pentru mâine?
+        tomorrow = add_days(today, 1)
+        with db() as con:
+            due_t = con.execute("SELECT COUNT(*) FROM review WHERE done=0 AND due<=?", (tomorrow,)).fetchone()[0]
+        soon = due_t + len(practice_pool(tomorrow)) >= DAILY_MIN
     return {"date": today, "items": items, "done": done, "total": len(items), "completed": (day or {}).get("completed"),
-            "streak": n, "freezes": freezes, "notebook": notebook_counts(today), "min": DAILY_MIN}
+            "streak": n, "freezes": freezes, "notebook": notebook_counts(today), "min": DAILY_MIN, "soon": soon}
 
 def review_move(con, key, pi, j, ok, today):
     """Prima încercare de azi la o întrebare: corect → cutia următoare (3, apoi 7 zile; după a treia, învățată); greșit → de la capăt."""
@@ -1721,7 +1727,8 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/crystals":
             c = crystals()
             got, _ = kv_get("badges", {})
-            c["badges"] = [dict(b, at=got.get(b["id"])) for b in badge_list()]
+            msgs = kv_get("settings", {})[0].get("badgeMsgs") or {}
+            c["badges"] = [dict(b, at=got.get(b["id"]), msg=msgs.get(b["id"]) if got.get(b["id"]) else None) for b in badge_list()]
             c["streak"] = streak()
             if valid_session(self.token()):
                 c["badgeMsgs"] = (kv_get("settings", {})[0].get("badgeMsgs") or {})

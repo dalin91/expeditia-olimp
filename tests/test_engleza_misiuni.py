@@ -53,7 +53,8 @@ async def main():
         b = await p.chromium.launch(); errs = []
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True)
         pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto(URL); await pg.wait_for_timeout(1000)
+        await pg.goto(URL); await pg.wait_for_timeout(1500)
+        if await pg.locator('#bOk').count(): await pg.click('#bOk'); await pg.wait_for_timeout(300)   # felicitarea pentru insignele câștigate mai sus
         await pg.click('[data-track="en"]'); await pg.wait_for_timeout(400)
         ok(await pg.locator('.mis[data-go^="e"]').count() == 12, 'harta de engleză: 12 misiuni')
         ok('mini-test' in (await pg.text_content('.mis[data-go="e8"]')) and 'mini-test' not in (await pg.text_content('.mis[data-go="e7"]')), 'pe hartă: eticheta „mini-test” la misiunea 8')

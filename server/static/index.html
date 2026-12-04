@@ -45,6 +45,7 @@ button.pill{min-height:0;cursor:pointer}.pill.cry{color:#9fe0ff}
 .cbar{height:14px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:8px 0}.cbar i{display:block;height:100%;background:linear-gradient(90deg,#7ad3ff,#c79bff)}
 .jr{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.jr b{white-space:nowrap;flex:none}.jr .neg{color:var(--gold)}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.badge{background:var(--card2);border-radius:12px;padding:4px 8px;font-size:13.5px}.badge.off{opacity:.38;filter:grayscale(1)}
+.pop{animation:pop .5s ease}@keyframes pop{0%{transform:scale(.5);opacity:.3}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
 .guide{display:block;text-align:center;text-decoration:none;color:var(--acc2);font-weight:700;padding:8px 0;margin:2px 0 4px}
 .why{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--card2);font-size:14.5px;line-height:1.45}
 .shelp{margin:6px 0}.shelp summary{cursor:pointer;color:var(--acc2)}.shelp ul{margin:6px 0 0;padding-left:20px}.partner{margin:8px 0;padding:10px;border-radius:12px;border:1px dashed var(--line);font-size:14.5px}
@@ -307,7 +308,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
   if(EN)h+=`<div class="tabs" role="tablist"><button data-track="mate" class="${TRACK==='mate'?'on':''}" role="tab">Matematică</button><button data-track="en" class="${TRACK==='en'?'on':''}" role="tab">Engleză</button></div>`;
   if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.en?'Engleză '+n.nr+' · '+escT(n.em.tema):n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
   else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
-  h+=`<div id="dailyCard"></div><a class="guide" href="ghid/">📖 Ghidul exploratorului: regulile jocului, pe scurt</a><p class="sync" id="sync"></p><div class="path">`;
+  h+=`<div id="dailyCard"></div><div id="badgeStrip"></div><a class="guide" href="ghid/">📖 Ghidul exploratorului: regulile jocului, pe scurt</a><p class="sync" id="sync"></p><div class="path">`;
   let lastPl=-1;
   if(TRACK==='en'){h+=`<div class="planet"><div class="ph"><span class="orb" style="background:#7ad3ff"></span><span><b>Insula Engleză</b><small>B1 Preliminary → B2 First · 2 misiuni pe săptămână</small></span></div>`+(EN.ref?`<button class="ghost" data-go="gramatica" style="width:100%;margin:4px 0 8px">📘 Gramatica pe scurt: timpuri, verbe neregulate, reguli</button>`:'');
     NODES.forEach((n,i)=>{if(!n.en)return;const m=S.m[n.key],ok=unlocked(i);
@@ -321,7 +322,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
       <span class="t"><b>${escT(n.boss.titlu)}</b><small>${escT(n.boss.sub)}</small><br><span class="stars">${m&&m.done?starsHTML(m.gold||0,m.silver||0,12)+(m.solo?' <span class="solo">SOLO</span>':''):ok?'Deschisă':'Se deschide după misiunile de dinainte'}</span></span></button>`}
     else{const f=C.fise[n.nr];h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}">
       <span class="n">${n.nr}</span><span class="t"><b>${escT(f.tema)}</b><small>${n.type==='grid'?'Grilă · 12 întrebări':'3 probe'} · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${openTwins(n.key)?' · <span class="tag">geamănă de rezolvat</span>':''}${m&&m.done&&m.silver?' · <span class="tag">cu ajutor</span>':''}${proofWaiting(m)?' · <span class="tag">așteaptă confirmarea părintelui</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,9)}${m.solo?' <span class="solo">SOLO</span>':''}</span>`:''}</span></button>`}});
-  h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;loadDailyCard();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+  h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
   $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(!unlocked(i)&&!parentMode){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go});
   const cur=$('.mis.cur');if(cur&&window.scrollY<10)setTimeout(()=>{},0)}
@@ -670,9 +671,19 @@ function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY
 
 /* ---------- „10 pe zi” și caietul de greșeli (planul B4–B5): pe server; telefonul doar le arată ---------- */
 let DAILY=null;
+async function loadBadgeStrip(){if(parentMode)return;await loadCry();const el=$('#badgeStrip');if(!el||!CRY||!CRY.badges)return;
+  const got=CRY.badges.filter(b=>b.at),nx=CRY.badges.find(b=>!b.at&&b.id[0]==='c');
+  el.innerHTML=`<button class="ghost" id="bsBtn" style="width:100%;margin:2px 0">🏅 ${got.length?`Insignele tale: ${got.map(b=>b.icon).join(' ')} (${got.length})`:'Prima insignă'}${nx?` · următoarea: ${escT(nx.label)}`:''}</button>`;
+  $('#bsBtn').onclick=showCry;
+  let seen=[];try{seen=JSON.parse(localStorage.getItem('olimp-badges-seen')||'[]')}catch(e){}
+  const fresh=got.filter(b=>!seen.includes(b.id));if(!fresh.length)return;
+  const m=modal(`<div style="text-align:center"><div style="font-size:64px;line-height:1" class="pop">🏅</div><h2>${fresh.length>1?'Insigne noi!':'Insignă nouă!'}</h2>
+    ${fresh.map(b=>`<p style="font-size:20px;margin:8px 0"><b>${b.icon} ${escT(b.label)}</b></p>${b.msg?`<p class="card" style="padding:10px;margin:6px 0">✉️ <i>${escT(b.msg)}</i><br><small class="note">mesaj de la părinte</small></p>`:''}`).join('')}
+    <p class="note">Le vezi oricând apăsând pe 💎, sus.</p><button class="pri" id="bOk" style="width:100%">Super! 🚀</button></div>`);
+  $('#bOk').onclick=()=>{try{localStorage.setItem('olimp-badges-seen',JSON.stringify(got.map(b=>b.id)))}catch(e){}closeModal()}}
 async function loadDailyCard(){const el=$('#dailyCard');if(!el)return;let D;try{D=await api('GET','/api/daily')}catch(e){el.innerHTML='';return}DAILY=D;if(!$('#dailyCard'))return;
   const nb=D.notebook||{},cb=nb.open?` · 📒 ${nb.open} în caiet`:'';
-  if(!D.total){el.innerHTML=`<p class="note" style="margin:6px 0">⚡ <b>10 pe zi</b> pornește după primele misiuni (are nevoie de cel puțin ${D.min} întrebări rezolvate în zilele trecute)${cb}.</p>`;return}
+  if(!D.total){el.innerHTML=`<p class="note" style="margin:6px 0">⚡ <b>10 pe zi</b> ${D.soon?'<b>începe de mâine</b>: în fiecare zi, 5–7 minute cu întrebările greșite și recapitulări din ce ai rezolvat':`pornește după primele misiuni (are nevoie de cel puțin ${D.min} întrebări rezolvate în zilele trecute)`}${cb}.</p>`;return}
   el.innerHTML=`<button class="${D.completed?'ghost':'pri'}" data-daily style="width:100%;margin:6px 0">${D.completed?'✅ 10 pe zi: gata azi':`⚡ 10 pe zi · azi ${D.done}/${D.total}`}${D.streak?` · 🔥 ${D.streak} ${D.streak===1?'zi':'zile'}`:''}${cb}</button>`;
   $('[data-daily]').onclick=()=>location.hash='zilnic'}
 function dInput(it){const st=it.st||{},dis=st.done||parentMode?'disabled':'',id='d'+it.i;
@@ -760,7 +771,7 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(async()=>{if(location.hash==='#parinte'&&!document.hidden&&await pull()){drawParent();loadProofs()}},20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar();loadDailyPar()}
+  if(!parentPoll)parentPoll=setInterval(refreshParent,20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar();loadDailyPar()}
 /* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
 async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=await api('GET','/api/robo',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   if(!R.active){el.innerHTML=`<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia ${R.provider==='openrouter'?'<code>OPENROUTER_API_KEY</code>':'<code>ANTHROPIC_API_KEY</code> sau <code>OPENROUTER_API_KEY</code>'}.</p>`;return}
@@ -800,6 +811,8 @@ async function loadWeekPar(){const el=$('#weekPar');if(!el)return;let W;try{W=aw
 /* ---------- cristale în zona părintelui (etapa 4) ---------- */
 function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…</p>';const g=c.goal;
   return `<p style="font-size:22px;margin:0 0 4px"><b>${fmtC(c.balance)}</b> cristale <span class="note" style="font-size:14px">(câștigate ${fmtC(c.earned)}${c.bySubject.mate?' · mate '+fmtC(c.bySubject.mate):''}${c.bySubject.engleza?' · engleză '+fmtC(c.bySubject.engleza):''}${c.bySubject.zilnic?' · 10 pe zi '+fmtC(c.bySubject.zilnic):''} · folosite ${fmtC(c.spent)})</span></p>${cryGoalHTML(c)}
+   <h4 style="margin:14px 0 4px">🏅 Insignele lui Robert</h4>${badgesHTML(c)}${(()=>{const nx=(c.badges||[]).find(b=>!b.at);return nx?`<label class="note" for="nbMsg">Mesajul tău pentru următoarea insignă (${escT(nx.icon+' '+nx.label)}). Robert îl primește pe telefon și în joc când ajunge la ea:</label>
+    <div class="row" style="margin:4px 0 6px"><input id="nbMsg" data-bid="${nx.id}" value="${escT((c.badgeMsgs||{})[nx.id]||'')}" placeholder="ex: Bravo, Robert! Sunt mândru de tine."><button id="nbSave">Salvează</button></div>`:''})()}
    <h4 style="margin:14px 0 6px">Acordă o recompensă</h4><div class="row"><input id="spA" inputmode="decimal" placeholder="cristale" style="width:110px;flex:none"><input id="spR" placeholder="pentru ce (ex: 100 RON credit jocuri PC)"></div>
    <div class="row" style="margin-top:6px"><button class="pri" id="spGo">Scade cristalele</button><button class="ghost" id="spFix">Corecție (+/−)</button></div>
    <details style="margin-top:12px"><summary class="note">Obiectiv și reguli (toate se recalculează)</summary>
@@ -807,7 +820,7 @@ function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…<
     <div class="rules" style="margin-top:6px"><span>Cristale necesare</span><input id="gC" inputmode="numeric" value="${g.crystals}"><span>Până pe (AAAA-LL-ZZ)</span><input id="gU" value="${escT(g.until||'')}"></div>
     <div class="rules" style="margin-top:10px">${Object.keys(c.rules).map(k=>`<span>${escT(c.ruleText[k])}</span><input data-rule="${k}" inputmode="decimal" value="${c.rules[k]}">`).join('')}</div>
     <button id="rSave" style="margin-top:8px">Salvează obiectivul și regulile</button></details>
-   <details style="margin-top:8px"><summary class="note">Insigne și mesajele tale (${(c.badges||[]).filter(b=>b.at).length} primite${c.streak?`, 🔥 ${c.streak} săptămâni la rând`:''})</summary>
+   <details style="margin-top:8px"><summary class="note">Toate insignele și mesajele tale (${(c.badges||[]).filter(b=>b.at).length} primite${c.streak?`, 🔥 ${c.streak} săptămâni la rând`:''})</summary>
     <p class="note">Robert primește mesajul tău pe telefon când ajunge la insigna respectivă. Lasă gol dacă nu vrei mesaj.</p>
     <div class="rules">${(c.badges||[]).map(b=>`<span>${b.icon} ${escT(b.label)}${b.at?' ✓':''}</span><span></span>`+`<input data-bmsg="${b.id}" value="${escT((c.badgeMsgs||{})[b.id]||'')}" placeholder="mesaj (opțional)" style="grid-column:1/3">`).join('')}</div>
     <button id="bSave" style="margin-top:8px">Salvează mesajele</button></details>
@@ -820,6 +833,8 @@ function bindCryPar(){const el=$('#cryPar');if(!el)return;el.innerHTML=cryParHTM
     const r=$('#spR').value.trim()||'corecție';parentCall(()=>api('POST','/api/crystals/spend',{amount:-a,reason:r},true)).then(c=>{CRY=c;bindCryPar();renderTop();toast('Corecția a fost salvată.')})};
   $('#rSave').onclick=async()=>{const rules={};$$('[data-rule]').forEach(i=>rules[i.dataset.rule]=num(i.value));
     CRY=await parentCall(()=>api('POST','/api/crystals/settings',{rules,goal:{label:$('#gL').value,crystals:num($('#gC').value),until:$('#gU').value.trim()}},true));bindCryPar();renderTop();toast('Am recalculat cristalele cu noile reguli.')};
+  if($('#nbSave'))$('#nbSave').onclick=async()=>{const i=$('#nbMsg'),badgeMsgs=Object.assign({},CRY.badgeMsgs||{});badgeMsgs[i.dataset.bid]=i.value;
+    CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));toast('Mesajul a fost salvat.');delete $('#cryPar').dataset.dirty;loadCry().then(bindCryPar)};
   $('#bSave').onclick=async()=>{const badgeMsgs={};$$('[data-bmsg]').forEach(i=>badgeMsgs[i.dataset.bmsg]=i.value);
     CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));toast('Mesajele au fost salvate.');loadCry().then(bindCryPar)};
   $$('[data-undo]').forEach(b=>b.onclick=()=>confirmBox('Anulezi această intrare?','Cristalele se recalculează.','Anulează',async()=>{CRY=await parentCall(()=>api('POST','/api/crystals/undo',{id:+b.dataset.undo},true));bindCryPar();renderTop()}))}
@@ -870,12 +885,24 @@ function bindProofs(){(PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}ph`);if(!
     fetch(`/api/recording?key=${encodeURIComponent(x.key)}&pi=${x.pi}&sc=${x.sc}&j=${x.j}`,{headers:{Authorization:'Bearer '+getTok()}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{PHURL[pid]=URL.createObjectURL(b);show(PHURL[pid])}).catch(()=>{box.innerHTML='<p class="note">Înregistrarea nu s-a putut încărca.</p>'})});
   $$('[data-grade]').forEach(b=>b.onclick=async()=>{const[i,g]=b.dataset.grade.split(':').map(Number),x=PROOFS[i],miss=$(`#pf${i}miss`).checked,nt=$(`#pf${i}note`);
     await parentCall(()=>api('POST','/api/grade',{key:x.key,pi:x.pi,sc:x.sc,j:x.j,grade:g,miss,note:nt?nt.value:''},true));toast('Am trimis nota. Robert primește notificarea.');await pull();drawParent();await loadProofs()})}
-function drawParent(){
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-dirty]');if(c&&e.target.closest('button'))setTimeout(()=>{delete c.dataset.dirty},1500)});
+document.addEventListener('input',e=>{if(!parentMode)return;const c=e.target.closest&&e.target.closest('#cryPar,#weekPar,#repPar,#dailyPar,#roboPar,#proofsList');if(c)c.dataset.dirty=1});
+/* la 20 s: tabelul misiunilor (dacă s-a schimbat progresul) și fiecare card pe locul lui; un card în care părintele scrie
+   sau are ceva deschis (detalii) rămâne neatins până termină */
+async function refreshParent(){if(location.hash!=='#parinte'||document.hidden)return;
+  if(await pull())drawParent(true);
+  const busy=id=>{const el=$('#'+id);if(!el)return true;const a=document.activeElement;
+    return !!(el.dataset.dirty||(a&&el.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||el.querySelector('details[open]'))};
+  if(!busy('proofsList'))loadProofs();if(!busy('cryPar'))loadCry().then(bindCryPar);if(!busy('weekPar'))loadWeekPar();
+  if(!busy('repPar'))loadRepPar();if(!busy('dailyPar'))loadDailyPar();if(!busy('roboPar'))loadRoboPar()}
+function drawParent(onlyTable){
   let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
     if(n.type!=='grid')(partsOf(n)||[]).forEach((pr,i)=>{const p=(m.p||{})[i];if(!p)return;hints+=p.h||0;ai+=p.ai||0;if(p.solAid)sols++;Object.values(p.parts||{}).forEach(x=>tries+=x.tries||0);
       if(p.tw&&p.tw.on){twT++;if(twinState(pr,p)==='won')twW++}});
     if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
     rows+=`<tr><td>${n.en?'Engleză '+n.nr+'. '+escT(d.tema):n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
+  const tab=`<table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p>`;
+  if(onlyTable&&$('#misTab')){$('#misTab').innerHTML=tab;return}
   $('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>Zona părintelui</h2><p class="note">Raportul se actualizează singur la 20 de secunde. Cât timp ești aici poți deschide orice misiune și vedea soluțiile fără să afectezi stelele copilului.</p></div>
    <div class="card"><h3>Progres pe teme</h3><div id="repPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
@@ -883,7 +910,7 @@ function drawParent(){
    <div class="card"><h3>⚡ 10 pe zi și caietul de greșeli</h3><div id="dailyPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>🤖 Robo</h3><div id="roboPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>Demonstrații de validat</h3><div id="proofsList">${proofsHTML()}</div></div>
-   <div class="card" style="overflow-x:auto"><table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p></div>
+   <div class="card" id="misTab" style="overflow-x:auto">${tab}</div>
    <div class="card"><h3>Engleză: test de plasare</h3><p class="note">Test adaptiv de 20–30 de minute, de la A1 Movers până la B2 First: citire, gramatică, vocabular, ascultare (citită de telefon) și o scriere scurtă pe care o evaluezi tu. Adresa pentru copil: <b>${escT(location.origin)}/placement/</b></p>
    <div class="parts"><button id="plRes">Vezi rezultatele testului</button><button class="ghost" id="plOpen">Deschide testul pe acest telefon (ieși din zona părintelui)</button></div></div>
    <div class="card"><h3>Setări</h3><div class="parts">

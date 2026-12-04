@@ -69,6 +69,7 @@ tests/             # DOAR pe o instanță de test cu DATA_DIR gol:
   test_robo_openrouter.py # Robo prin OpenRouter, model gratuit (OpenRouter fals)
   test_caiet_zilnic.py  # caietul de greșeli și „10 pe zi” (fără browser, ceas mutat)
   test_ghid_e2e.py      # ghidul exploratorului (/ghid/)
+  test_parinte_insigne_e2e.py # zona Părinte după reîmprospătare, insignele, felicitarea
   test_zilnic_e2e.py    # „10 pe zi” în browser (+ seed_zilnic_e2e.py: date de ieri)
   test_engleza_a1_a3.py # explicația după răspuns, vorbirea cu partener, „Gramatica pe scurt”
   test_indicii_pe_punct.py # indiciile pe punct: butoane, stele aurii/argintii, cristale 1 / 0,5 / 0,25, geamăna pe punct
@@ -228,6 +229,12 @@ Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltui
 
 ## Ghidul exploratorului (4 dec 2026)
 Pagina `server/static/ghid/index.html` (`/ghid/`, link „📖 Ghidul exploratorului” pe hartă): ghidul jocului pentru Robert, desenat (SVG) și interactiv — 8 opriri pe o hartă (harta jocului, misiunea de matematică, stele și ajutor, geamăna, demonstrațiile, Insula Engleză, „10 pe zi” și caietul, cristale și premiul) + „Cele 5 reguli de aur”; mini-jocuri: variantele (prima alegere 1, a doua 0,5), stelele pe punct (indiciu / Robo / soluție), borcanul cu cristale (~15,4 pe săptămână → 200). Progresul citirii: localStorage `olimp-ghid`. **Când se schimbă regulile, se actualizează și ghidul** (textele din `STOPS`). Test: `tests/test_ghid_e2e.py`.
+
+## Zona Părinte: reîmprospătarea și insignele (4 dec 2026, seara)
+- Bug reparat: la 20 s, `drawParent()` redesena toată pagina și reîncărca doar demonstrațiile, așa că „10 pe zi”, Robo, Săptămâna și Progresul rămâneau pe „Se încarcă…” cât timp Robert lucra. Acum `refreshParent()` actualizează doar tabelul misiunilor (`drawParent(true)` → `#misTab`) și reîncarcă fiecare card pe locul lui; un card în care părintele scrie (`data-dirty`), are câmpul activ sau un `<details>` deschis nu se atinge.
+- Insignele: cardul Cristale le arată la vedere (`badgesHTML`) + câmpul „mesajul tău pentru următoarea insignă” (`#nbMsg`). `/api/crystals` trimite și `msg` (mesajul părintelui) doar pentru insignele primite. În joc: rândul „🏅 Insignele tale” pe hartă (`#badgeStrip`, deschide 💎) și felicitarea la o insignă nouă (o singură dată pe dispozitiv, localStorage `olimp-badges-seen`), cu mesajul părintelui.
+- „10 pe zi”: `GET /api/daily` întoarce `soon` (setul gol azi, dar mâine are destule întrebări) → „începe de mâine”.
+- Test: `tests/test_parinte_insigne_e2e.py`.
 
 ## Limitări cunoscute
 - Un singur copil (o singură înregistrare de progres). Ultima scriere câștigă dacă joacă simultan pe două dispozitive.
