@@ -18,7 +18,7 @@ DATA = Path(os.environ.get("DATA_DIR", "/data"))
 DB_PATH = DATA / "olimp.db"
 PORT = int(os.environ.get("PORT", "8080"))
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-ROBO_MODEL = os.environ.get("ROBO_MODEL", "claude-haiku-5-5").strip()
+ROBO_MODEL = os.environ.get("ROBO_MODEL", "claude-sonnet-5-5").strip()
 ROBO_PER_HOUR = int(os.environ.get("ROBO_MAX_PER_HOUR", "30"))
 ROBO_BUDGET = float(os.environ.get("ROBO_MONTHLY_USD", "0.80"))          # plafonul lunar al jocului (în $), sub limita din Console
 ROBO_API_URL = os.environ.get("ROBO_API_URL", "https://api.anthropic.com").rstrip("/")
@@ -220,9 +220,12 @@ def robo_over():
     return u["usd"] >= ROBO_BUDGET or bool(u["blocked"])
 
 def robo_record(usage):
-    """Adună costul unui răspuns (din tokenii raportați de API) la luna curentă."""
-    tin = int(usage.get("input_tokens", 0)) + int(usage.get("cache_creation_input_tokens", 0) or 0) + int(usage.get("cache_read_input_tokens", 0) or 0)
-    tout = int(usage.get("output_tokens", 0))
+    """Adună costul unui răspuns (din tokenii raportați de API) la luna curentă. Dacă a răspuns modelul de rezervă,
+    `usage.iterations` are câte o intrare pe încercare (cea refuzată + cea de rezervă): se adună toate."""
+    parts = [x for x in (usage.get("iterations") or []) if isinstance(x, dict)] or [usage]
+    tok = lambda x, k: int(x.get(k, 0) or 0)
+    tin = sum(tok(x, "input_tokens") + tok(x, "cache_creation_input_tokens") + tok(x, "cache_read_input_tokens") for x in parts)
+    tout = sum(tok(x, "output_tokens") for x in parts)
     usd = (tin * ROBO_PRICE[0] + tout * ROBO_PRICE[1]) / 1e6
     with ROBO_LOCK:   # LOCK îl ia kv_set; aici doar citire-modificare-scriere
         u, _ = kv_get("robo_usage", {})
@@ -239,14 +242,20 @@ def robo_block(reason):
         kv_set("robo_usage", u)
     ntfy(NTFY_PARENT, "Robo s-a oprit luna aceasta", reason, click=(APP_URL + "#parinte") if APP_URL else None, tags=["robot"])
 
+ROBO_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
 def robo_request_extra(model):
-    """Fără „gândire” (cost și răspunsuri scurte, previzibile): Haiku 5.5 o oprește cu disabled, Sonnet 5.5 cu between_tools;
-    la alte modele (unde nu se poate opri) efort mic și loc pentru gândire."""
+    """(câmpuri în plus, max_tokens, antete beta) pentru model.
+    Implicit (decizia părintelui, 4 dec 2026): Sonnet 5.5 cu gândire adaptivă la efort MIC — gândește puțin doar când trebuie
+    să verifice calculul lui Robert — și rezervă la refuz (`fallbacks: "default"`: Anthropic reia cererea pe alt model).
+    Haiku 5.5: fără gândire, fără rezervă (nu există pentru Haiku). Alte modele: efort mic."""
     if "haiku" in model:
-        return {"thinking": {"type": "disabled"}}, 400
-    if model == "claude-sonnet-5-5":
-        return {"thinking": {"type": "between_tools"}}, 400
-    return {"output_config": {"effort": "low"}}, 2000
+        return {"thinking": {"type": "disabled"}}, 400, []
+    extra = {"thinking": {"type": "adaptive"}, "output_config": {"effort": "low"}}
+    if model in ("claude-sonnet-5-5", "claude-opus-5-5"):
+        extra["fallbacks"] = "default"
+        return extra, 1500, [ROBO_FALLBACK_BETA]
+    return {"output_config": {"effort": "low"}}, 2000, []
 
 class RoboRefused(Exception):
     pass
@@ -267,11 +276,13 @@ def robo_answer(key, pi, hints_seen, question):
             f"TOATE INDICIILE (pentru tine, nu le dezvălui deodată): {' | '.join(pr['hints'])}\n"
             + (f"SOLUȚIA (doar pentru tine, NU o dezvălui): {pr['sol']}\n" if pr.get("sol") else "")
             + f"ÎNTREBAREA ELEVULUI: {question[:600]}")
-    extra, max_tokens = robo_request_extra(ROBO_MODEL)
+    extra, max_tokens, betas = robo_request_extra(ROBO_MODEL)
     body = json.dumps({"model": ROBO_MODEL, "max_tokens": max_tokens, "system": system,
                        "messages": [{"role": "user", "content": user}], **extra}).encode()
-    req = urllib.request.Request(ROBO_API_URL + "/v1/messages", data=body, method="POST",
-                                 headers={"x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+    headers = {"x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    if betas:
+        headers["anthropic-beta"] = ",".join(betas)
+    req = urllib.request.Request(ROBO_API_URL + "/v1/messages", data=body, method="POST", headers=headers)
     with urllib.request.urlopen(req, timeout=60) as r:
         out = json.loads(r.read())
     robo_record(out.get("usage") or {})
@@ -1774,6 +1785,8 @@ class H(BaseHTTPRequestHandler):
             key = str(b.get("key", ""))
             if key not in ROBO_DATA:
                 return self.send(400, {"error": "Robo ajută doar la matematică."})
+            if key.startswith("s-"):   # stațiile de control sunt simulări de concurs, fără ajutor (și Robo n-are enunțul subiectelor oficiale)
+                return self.send(400, {"error": "La stațiile de control lucrezi ca la concurs, fără Robo."})
             if robo_over():
                 return self.send(429, {"error": "Robo s-a odihnit luna aceasta. Folosește indiciile."})
             if not robo_allowed():

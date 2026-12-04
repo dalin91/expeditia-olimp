@@ -335,7 +335,7 @@ function probHTML(n,pr,pi,m,boss){const p=ps(m,pi),stars=probStars(pr,p),ad=aide
   h+=`<div class="hints">${pr.hints.slice(0,p.h).map((x,k)=>`<div class="hint"><b>Indiciul ${k+1}.</b> ${x}</div>`).join('')}</div>`;
   const hl=p.h>=3?'Toate indiciile folosite':p.h===2&&pr.tw?'Indiciul 3 · aduce o problemă geamănă':`Indiciu ${p.h+1}/3 · −1 stea`;
   h+=`<div class="tools">${pr.hints.length?`<button data-hint="${pi}" ${p.h>=3?'disabled':''}>${hl}</button>`:''}`;
-  if(ROBO&&!n.en)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
+  if(ROBO&&!n.en&&!boss)h+=`<button data-robo="${pi}">Întreabă-l pe Robo</button>`;
   const wrOpen=pr.parts.some((x,j)=>x.t==='write'&&!pt(p,j).sub)&&!parentMode;const spk=pr.parts.some(x=>x.t==='speak'||x.t==='read');
   h+=wrOpen||spk?'':us.map(u=>`<button class="ghost" data-sol="${pi}:${u}">${n.en?(shown(u)?'Ascunde răspunsurile':(pr.kind==='writing'?'Model și verificare':'Răspunsurile')):(shown(u)?'Ascunde soluția':'Soluția')+uLbl(u)}</button>`).join('')+`</div><div class="robo-wrap" id="robo${pi}"></div>`;
   us.filter(shown).forEach(u=>{let body;

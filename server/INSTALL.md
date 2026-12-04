@@ -56,7 +56,8 @@ Fără cheie, butonul lui Robo nu apare. Implicit, Robo poate răspunde de cel m
 1. În Claude Console → Spending → **Spend limits**: „Monthly spend limit” = 1 $. Peste limită, Anthropic refuză cererile până pe 1 ale lunii (00:00 UTC).
 2. În Console → Billing: **auto-reload oprit**. Atunci nu poți pierde mai mult decât creditul cumpărat.
 3. Jocul are propriul plafon: `ROBO_MONTHLY_USD` (implicit 0,80 $). Adună costul fiecărui răspuns după tokenii raportați de API și, la plafon, ascunde butonul lui Robo până luna viitoare. Zona Părinte → „Robo” arată întrebările și costul lunii.
-4. Modelul implicit e **Claude Haiku 5.5** (`ROBO_MODEL`), cam 0,05 cenți pe întrebare (~2 000 de întrebări la 1 $); fără „gândire”, ca răspunsurile să fie scurte și ieftine.
+4. Modelul implicit e **Claude Sonnet 5.5** (`ROBO_MODEL`) cu gândire adaptivă la efort mic: gândește puțin doar când trebuie să verifice calculul lui Robert. Cam 0,2–1 cent pe întrebare (~130 de întrebări la 0,80 $; Robert folosește realist 10–40 pe lună). Dacă Sonnet refuză o întrebare, Anthropic o reia pe alt model (rezerva `fallbacks: "default"`).
+5. Robo nu apare la engleză și nici la stațiile de control (simulări de concurs, fără ajutor).
 
 ## 6½. Testul de engleză
 - Actualizare: `git pull`, apoi în `server/`: `docker compose up -d --build`.

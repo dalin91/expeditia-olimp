@@ -196,11 +196,11 @@ Decizia părintelui: scrise acum, puse direct pe jocul real. Teme: 5 past simple
 - Test: `tests/test_engleza_misiuni.py` (toate cele 12 misiuni: răspuns corect trece / greșit nu, fișierele servite, mini-testele, deschiderea pe 390 px), inclus în `run_e2e_pi.sh`.
 
 ## Robo: cost plafonat (4 dec 2026)
-Cerut de părinte: sigur sub 1 $ pe lună. Trei niveluri: (1) în Claude Console → Spend limits, limita lunară a organizației = 1 $ (o pune părintele); (2) Billing cu auto-reload oprit; (3) în joc:
-- model implicit **`claude-haiku-5-5`** (0,10 / 0,50 $ pe milion de tokeni; ~0,05 cenți pe întrebare), **fără „gândire”** (`thinking: disabled`; Sonnet 5.5 → `between_tools`; alte modele → efort `low`, `max_tokens` 2000) — `robo_request_extra`;
+Cerut de părinte: sigur sub 1 $ pe lună; modelul ales de părinte: Sonnet 5.5 cu efort mic (fără testul comparativ propus). Trei niveluri: (1) în Claude Console → Spend limits, limita lunară a organizației = 1 $ (o pune părintele); (2) Billing cu auto-reload oprit; (3) în joc:
+- model implicit **`claude-sonnet-5-5` cu gândire adaptivă la efort `low`**, `max_tokens` 1500, și **rezervă la refuz** (`fallbacks: "default"`, antet `anthropic-beta: server-side-fallback-2026-07-01`) — `robo_request_extra`. Ales de părinte după analiza din 4 dec: promptul are ~450–700 de tokeni, Robert pune realist 10–40 de întrebări pe lună → ~0,2–1 cent pe întrebare, ~25 de cenți pe lună; contează mai mult să nu greșească la matematică și să nu dea răspunsul decât prețul. Haiku 5.5 rămâne posibil prin `ROBO_MODEL` (fără gândire, fără rezervă). Cu rezerva, costul se ia din `usage.iterations` (toate încercările);
 - **plafon lunar** `ROBO_MONTHLY_USD` (implicit 0,80 $), luna în UTC ca în Console: costul fiecărui răspuns se calculează din `usage` (`ROBO_PRICES`, model necunoscut = preț mare) și se adună în kv `robo_usage`; la plafon `GET /api/state` dă `robo: false` (butonul dispare) și `/api/robo` refuză fără să mai trimită cererea;
 - dacă Anthropic refuză din cauza limitei din Console sau a creditului, Robo se oprește până luna viitoare (`robo_usage.blocked`) și părintele primește o notificare;
-- un ajutor de la Robo (stele argintii, eveniment `robo`) se notează **doar când Robo chiar a răspuns**; Robo nu apare la engleză (n-are material; serverul refuză cheile `e…`);
+- un ajutor de la Robo (stele argintii, eveniment `robo`) se notează **doar când Robo chiar a răspuns**; Robo nu apare la engleză (n-are material; serverul refuză cheile `e…`) și nici la **stațiile de control** (simulări fără ajutor; `robo.json` nu are enunțul subiectelor oficiale de la s-buc / s-sect; serverul refuză cheile `s-…`);
 - `GET /api/robo` (părinte) → zona Părinte, cardul „🤖 Robo”: întrebări și cost estimat în luna curentă, plafon, motivul opririi. `ROBO_API_URL` doar pentru teste.
 Test: `tests/test_robo.py` (fără browser, cu un API Anthropic fals; nu cheltuie nimic).
 
