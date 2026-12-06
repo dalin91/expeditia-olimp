@@ -27,7 +27,9 @@ async def main():
         await pp.fill('#nbMsg', 'Bravo, Robert! Prima insignă!'); await pp.click('#nbSave'); await pp.wait_for_timeout(1200)
         _, c = api('GET', '/api/crystals', tok=tok); ok((c.get('badgeMsgs') or {}).get('c25') == 'Bravo, Robert! Prima insignă!', 'mesajul s-a salvat pentru insigna de 25')
         # reîmprospătarea: progresul se schimbă, cardurile trebuie să rămână încărcate, iar ce scrie părintele să nu se piardă
+        await pp.locator('#tOk').click()
         await pp.fill('#spR', 'test nesalvat')
+        await pp.locator('#spR').evaluate("(el)=>el.blur()")
         api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in ({'f1': {'p': {}, 'done': False, 't': 7, 'stars': 0}}).items()]})
         await pp.wait_for_timeout(23000)
         stuck = [i for i in ('dailyPar', 'roboPar', 'weekPar', 'repPar') if 'Se încarcă' in (await pp.text_content('#' + i))]

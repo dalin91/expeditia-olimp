@@ -15,7 +15,9 @@ async def main():
         lap=await b.new_context(viewport={'width':1100,'height':800})
         pg=await mk(lap); await pg.goto(URL); await pg.wait_for_timeout(800)
         await pg.screenshot(path=OUT+'/s_setup.png')
-        await pg.fill('#sn','Robert'); await pg.fill('#sp1','luna2027'); await pg.fill('#sp2','luna2027'); await pg.click('#sGo'); await pg.wait_for_timeout(800)
+        await pg.locator('#sp1').wait_for()
+        if await pg.locator('#sn').count(): await pg.fill('#sn','Robert')
+        await pg.fill('#sp1','luna2027'); await pg.fill('#sp2','luna2027'); await pg.click('#sGo'); await pg.wait_for_timeout(800)
         print('after setup name:', await pg.text_content('#whoName'))
         # 2) child phone plays mission 1 partially
         ph=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True)
@@ -28,6 +30,7 @@ async def main():
         ph2=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True)
         cp2=await mk(ph2); await cp2.goto(URL+'#f1/proba/1'); await cp2.wait_for_timeout(900)
         ok_text=await cp2.evaluate("(document.querySelector('#p0o_0 .fb.ok')||{}).textContent||''")
+        assert "Corect!" in ok_text,ok_text
         print('progress after reopen on new browser:', repr(ok_text.strip()))
         # 4) parent login on laptop (new context), see report
         lap2=await b.new_context(viewport={'width':1100,'height':900}); pp=await mk(lap2); await pp.goto(URL); await pp.wait_for_timeout(700)

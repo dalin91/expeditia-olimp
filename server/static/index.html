@@ -1413,8 +1413,10 @@ function bindCryPar(){const el=$('#cryPar');if(!el)return;el.innerHTML=cryParHTM
     const r=$('#spR').value.trim()||'corecție';parentCall(()=>api('POST','/api/crystals/spend',{amount:-a,reason:r},true)).then(c=>{CRY=c;bindCryPar();renderTop();toast('Corecția a fost salvată.')})};
   $('#rSave').onclick=async()=>{const rules={};$$('[data-rule]').forEach(i=>rules[i.dataset.rule]=num(i.value));
     CRY=await parentCall(()=>api('POST','/api/crystals/settings',{rules,goal:{label:$('#gL').value,crystals:num($('#gC').value),until:$('#gU').value.trim()}},true));bindCryPar();renderTop();toast('Am recalculat cristalele cu noile reguli.')};
-  if($('#nbSave'))$('#nbSave').onclick=async()=>{const i=$('#nbMsg'),badgeMsgs=Object.assign({},CRY.badgeMsgs||{});badgeMsgs[i.dataset.bid]=i.value;
-    CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));toast('Mesajul a fost salvat.');delete $('#cryPar').dataset.dirty;loadCry().then(bindCryPar)};
+  if($('#nbSave'))$('#nbSave').onclick=async()=>{const i=$('#nbMsg'),badgeMsgs=Object.assign({},CRY.badgeMsgs||{}),revision=el.dataset.dirty;badgeMsgs[i.dataset.bid]=i.value;
+    CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));
+    if(el.isConnected&&el.dataset.dirty===revision)delete el.dataset.dirty;
+    toast('Mesajul a fost salvat.');loadCry().then(()=>{if(el.isConnected&&!el.dataset.dirty)bindCryPar()})};
   $('#bSave').onclick=async()=>{const badgeMsgs={};$$('[data-bmsg]').forEach(i=>badgeMsgs[i.dataset.bmsg]=i.value);
     CRY=await parentCall(()=>api('POST','/api/crystals/settings',{badgeMsgs},true));toast('Mesajele au fost salvate.');loadCry().then(bindCryPar)};
   $$('[data-undo]').forEach(b=>b.onclick=()=>confirmBox('Anulezi această intrare?','Cristalele se recalculează.','Anulează',async()=>{CRY=await parentCall(()=>api('POST','/api/crystals/undo',{id:+b.dataset.undo},true));bindCryPar();renderTop()}))}
@@ -1469,15 +1471,17 @@ function bindProofs(){(PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}ph`);if(!
     fetch(`/api/recording?key=${encodeURIComponent(x.key)}&pi=${x.pi}&sc=${x.sc}&j=${x.j}`,{headers:{Authorization:'Bearer '+getTok()}}).then(r=>r.ok?r.blob():Promise.reject()).then(b=>{PHURL[pid]=URL.createObjectURL(b);show(PHURL[pid])}).catch(()=>{box.innerHTML='<p class="note">Înregistrarea nu s-a putut încărca.</p>'})});
   $$('[data-grade]').forEach(b=>b.onclick=async()=>{const[i,g]=b.dataset.grade.split(':').map(Number),x=PROOFS[i],miss=$(`#pf${i}miss`).checked,nt=$(`#pf${i}note`);
     await parentCall(()=>api('POST','/api/grade',{key:x.key,pi:x.pi,sc:x.sc,j:x.j,grade:g,miss,note:nt?nt.value:''},true));toast('Am trimis nota. Robert primește notificarea.');await pull();drawParent();await loadProofs()})}
-document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-dirty]');if(c&&e.target.closest('button'))setTimeout(()=>{delete c.dataset.dirty},1500)});
-document.addEventListener('input',e=>{if(!parentMode)return;const c=e.target.closest&&e.target.closest('#cryPar,#weekPar,#repPar,#dailyPar,#roboPar,#proofsList');if(c)c.dataset.dirty=1});
+let parentEditRevision=0;
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-dirty]');
+  if(c&&e.target.closest('button')){const revision=c.dataset.dirty;setTimeout(()=>{if(c.dataset.dirty===revision)delete c.dataset.dirty},1500)}});
+document.addEventListener('input',e=>{if(!parentMode)return;const c=e.target.closest&&e.target.closest('#cryPar,#weekPar,#repPar,#dailyPar,#roboPar,#proofsList');if(c)c.dataset.dirty=String(++parentEditRevision)});
 /* la 20 s: tabelul misiunilor (dacă s-a schimbat progresul) și fiecare card pe locul lui; un card în care părintele scrie
    sau are ceva deschis (detalii) rămâne neatins până termină */
 async function refreshParent(){if(location.hash!=='#parinte'||document.hidden)return;
   if(await pull())drawParent(true);
   const busy=id=>{const el=$('#'+id);if(!el)return true;const a=document.activeElement;
     return !!(el.dataset.dirty||(a&&el.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||el.querySelector('details[open]'))};
-  loadProofs({refresh:true});if(!busy('cryPar'))loadCry().then(bindCryPar);if(!busy('weekPar'))loadWeekPar();
+  loadProofs({refresh:true});if(!busy('cryPar'))loadCry().then(()=>{if(!busy('cryPar'))bindCryPar()});if(!busy('weekPar'))loadWeekPar();
   if(!busy('repPar'))loadRepPar();if(!busy('dailyPar'))loadDailyPar();if(!busy('roboPar'))loadRoboPar()}
 function drawParent(onlyTable){
   let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
@@ -1515,8 +1519,8 @@ function drawParent(onlyTable){
   $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};syncBase={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar();loadRepPar()}
 
 /* ---------- prima pornire ---------- */
-function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibility='hidden';
-  $('#app').innerHTML=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>Prima pornire pe acest server.</p></div></section>
+function renderSetup(st){const needName=!st.hasName;syncAtlasTheme();$('#btnParent').style.visibility='hidden';
+  $('#app').innerHTML=`<section class="mhead campaign-banner"><h1>Expediția Olimp</h1><p>Prima pornire pe acest server.</p></section>
    <div class="card"><h3>${needName?'Pregătește expediția':'Alege o parolă nouă de părinte'}</h3>
    <p class="note">Parola deschide zona părintelui: raportul, soluțiile și setările. Copilul nu trebuie s-o știe.</p><div class="parts">
    ${needName?'<label>Numele copilului<input id="sn" maxlength="24" placeholder="ex: Robert"></label>':''}
@@ -1554,7 +1558,7 @@ function restoreQuickScroll(result,hash,epoch,y){if(y===undefined)return;Promise
     if(stillOn(epoch,hash))window.scrollTo(0,y)})).catch(()=>{})}
 function tryQuickNav(go){
   if(RECNOW){toast('Oprește întâi înregistrarea. Pentru vorbire, ciorna rămâne disponibilă în probă.');return}
-  if(parentMode&&$('#app [data-dirty="1"]')){confirmBox('Părăsești pagina?','Ai modificări nesalvate în Zona Părinte.','Părăsește pagina',go);return}
+  if(parentMode&&$('#app [data-dirty]')){confirmBox('Părăsești pagina?','Ai modificări nesalvate în Zona Părinte.','Părăsește pagina',go);return}
   go()
 }
 $('#olimpBack').onclick=()=>tryQuickNav(()=>{
