@@ -75,6 +75,9 @@ def init_db():
         # etapa 2: serverul ține evidența răspunsurilor verificate (sursa de adevăr pentru „corect”)
         con.execute("CREATE TABLE IF NOT EXISTS checks (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "ok INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, val TEXT, ts INTEGER NOT NULL, PRIMARY KEY (key, pi, sc, j))")
+        con.execute("CREATE TABLE IF NOT EXISTS sync_attempts (id TEXT PRIMARY KEY, ts INTEGER NOT NULL)")
+        con.execute("CREATE INDEX IF NOT EXISTS sync_attempts_ts ON sync_attempts (ts)")
+        con.execute("DELETE FROM sync_attempts WHERE ts < ?", (int(time.time()) - 30 * 86400,))
         # jurnal de evenimente (verificări, soluții și gemene deschise) — baza pentru cristale și recapitulare
         con.execute("CREATE TABLE IF NOT EXISTS events (ts INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT, pi INTEGER, sc TEXT, j INTEGER, "
                     "u TEXT, val TEXT, ok INTEGER, parent INTEGER NOT NULL DEFAULT 0)")
@@ -505,12 +508,14 @@ def log_event(con, kind, key=None, pi=None, sc=None, j=None, u=None, val=None, o
     con.execute("INSERT INTO events (ts, kind, key, pi, sc, j, u, val, ok, parent) VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (int(time.time()), kind, key, pi, sc, j, u, None if val is None else str(val)[:200], ok, 1 if parent else 0))
 
-def record_check(key, pi, sc, j, val, ok, parent=False):
-    """Răspunsurile părintelui (cu parola) se notează doar în jurnal: nu devin progresul copilului."""
-    if ok and not parent:
-        threading.Thread(target=award_badges, daemon=True).start()   # poate a ajuns la o insignă nouă
+def record_check(key, pi, sc, j, val, ok, parent=False, attempt=None):
+    """Înregistrează verificarea o singură dată. Răspunsurile părintelui rămân doar în jurnal."""
     now = int(time.time())
     with LOCK, db() as con:
+        if attempt:
+            con.execute("DELETE FROM sync_attempts WHERE ts < ?", (now - 30 * 86400,))
+            if not con.execute("INSERT OR IGNORE INTO sync_attempts VALUES (?,?)", (attempt, now)).rowcount:
+                return
         if parent:
             log_event(con, "check", key, pi, sc, j, val=val, ok=1 if ok else 0, parent=True)
             return
@@ -518,6 +523,8 @@ def record_check(key, pi, sc, j, val, ok, parent=False):
                     "ON CONFLICT(key, pi, sc, j) DO UPDATE SET ok = MAX(ok, excluded.ok), tries = tries + 1, val = excluded.val, ts = excluded.ts",
                     (key, pi, sc, j, 1 if ok else 0, str(val)[:200], now))
         log_event(con, "check", key, pi, sc, j, val=val, ok=1 if ok else 0, parent=parent)
+    if ok:
+        threading.Thread(target=award_badges, daemon=True).start()
 
 def checks_for(key=None):
     with db() as con:
@@ -1859,7 +1866,10 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "acest punct nu se verifică automat"})   # (pasul de control al unei demonstrații e num/set/mc)
             val = str(b.get("val", ""))[:500]
             ok, msg = check_part(part, val)
-            record_check(key, pi, sc, j, val, ok, parent=valid_session(self.token()))
+            attempt = b.get("attempt")
+            if attempt is not None and (not isinstance(attempt, str) or not re.fullmatch(r"[a-zA-Z0-9-]{16,80}", attempt)):
+                return self.send(400, {"error": "Încercare necunoscută"})
+            record_check(key, pi, sc, j, val, ok, parent=valid_session(self.token()), attempt=attempt)
             if ok and key.startswith("e") and part.get("why"):   # engleză: explicația imediat după răspunsul corect (planul A1)
                 return self.send(200, {"ok": ok, "msg": msg, "why": part["why"]})
             return self.send(200, {"ok": ok, "msg": msg})

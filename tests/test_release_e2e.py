@@ -52,11 +52,12 @@ async def main():
             }""")
             await ctx.set_offline(True)
             await page.reload()
-            await page.locator("#islandMap").wait_for()
+            await page.get_by_text("Progresul salvat se încarcă de pe server",exact=False).wait_for()
             missing=await page.evaluate("""()=>fetch('/icons/not-cached-fixture.png')
               .then(r=>[r.status,r.headers.get('content-type')||''],()=>null)""")
             assert missing is None or (missing[0]>=400 and "text/html" not in missing[1]),missing
             await ctx.set_offline(False)
+            await page.locator("#islandMap").wait_for()
         assert not errors,errors[:5]
         print(f"REZULTAT {engine}: acces părinte, no-store, desktop, tastatură, dialog și revenire; offline în Chromium")
         await browser.close()

@@ -264,6 +264,13 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 .hud-name{flex:1;max-width:160px;min-width:0}
 .hud-name b,.hud-name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hud-name small{line-height:1.04;font-size:.73rem}
+.hud-sub{display:flex;align-items:center;gap:6px;min-width:0;margin-top:3px}
+#whoRank{flex:0 1 auto}
+#hudSync{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;flex:none;font-size:.65rem;line-height:1.1;font-weight:800;color:var(--mute)}
+#hudSync::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+#hudSync[data-state=saved]{color:var(--ok)}
+#hudSync[data-state=pending],#hudSync[data-state=draft]{color:var(--gold)}
+#hudSync[data-state=offline],#hudSync[data-state=error]{color:var(--bad)}
 .hud-name .xpbar{display:block;height:3px;margin-top:3px;max-width:112px}
 .hud-name #xpFill{transition:width .38s ease-out}
 .hud .hud-crystals,.hud .hud-parent{display:flex;align-items:center;justify-content:center;flex:none;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 9px;min-width:44px;font-size:.85rem;font-weight:800}
@@ -393,7 +400,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 <svg width="0" height="0" class="hud-symbols" aria-hidden="true" focusable="false"><symbol id="olimp-explorer-portrait" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#204554" stroke="#77b8b2" stroke-width="2"/><path d="M7 47q8-11 24-10 18-1 26 10l-6 10-19 6-20-7z" fill="#203044"/><path d="M10 50q6-10 14-10l-6 16-6-2m43-4q-5-8-12-10l5 15 5-2" fill="#5badaa"/><path d="M19 24q0-9 13-9 14 0 14 9l-1 14q-1 8-13 8t-13-8z" fill="#f3c7a6" stroke="#132b3b" stroke-width="1.5"/><path d="M17 25h5v11h-5m25-11h5v11h-5" fill="#4673df"/><path d="M24 28v2m15-2v2m-13 5q6 6 12 0" fill="none" stroke="#1b2634" stroke-width="2.2" stroke-linecap="round"/><path d="M17 21q0-14 14-16 13-1 18 15l4 4q-15 4-43 0z" fill="#132239" stroke="#0f2431" stroke-width="1.5"/><path d="M17 19q13 2 30-2l2 5q-15 3-34 1z" fill="#5e83f0"/><path d="M43 14l5-9" stroke="#ffd082" stroke-width="1.4"/><path d="m47 5 6 1-2 5-5-2z" fill="#d78585"/><path d="m49 5 4 1-2 5-3-1" fill="#e4f2ee"/><path d="m51 5 2 1-2 5-2-.5" fill="#4a71d1"/><path d="M26 48h12l-1 9-5 3-5-3z" fill="#d2e8e7"/><path d="m28 50 4 3 4-3-1 5-3 3-3-3z" fill="#294556"/><path d="M52 48v10m-3-8h6v7h-6z" stroke="#fdd386" stroke-width="1.6" fill="#b98745" stroke-linecap="round"/></symbol></svg>
 <header class="top"><div class="wrap hud">
   <button type="button" class="who" id="who" aria-label="Profilul exploratorului"><svg class="hud-avatar" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#olimp-explorer-portrait"/></svg>
-    <span class="hud-name"><b id="whoName">Exploratorul</b><small id="whoRank">Cadet</small><span class="xpbar" aria-hidden="true"><i id="xpFill" style="width:0"></i></span></span>
+    <span class="hud-name"><b id="whoName">Exploratorul</b><span class="hud-sub"><small id="whoRank">Cadet</small><span id="hudSync" role="status" aria-live="polite" aria-atomic="true" data-state="pending">Conectare…</span></span><span class="xpbar" aria-hidden="true"><i id="xpFill" style="width:0"></i></span></span>
   </button>
   <span id="starTot" hidden>0</span>
   <button class="hud-crystals" id="cryBtn" title="Cristalele tale" aria-label="Cristalele tale"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4h12l5 6-11 12L1 10z" fill="#9ceffc" stroke="#223b51" stroke-width="1.5"/><path d="M1 10h22M8 4l-2 6 6 12 6-12-2-6" fill="none" stroke="#45879f" stroke-width="1.35"/></svg><span id="cryTot">0</span></button>
@@ -419,36 +426,120 @@ const TK='olimp-parent-token';
 function getTok(){try{return sessionStorage.getItem(TK)||localStorage.getItem(TK)||''}catch(e){return ''}}
 function setTok(t,remember){try{sessionStorage.setItem(TK,t);if(remember)localStorage.setItem(TK,t);else localStorage.removeItem(TK)}catch(e){}}
 function clearTok(){try{sessionStorage.removeItem(TK);localStorage.removeItem(TK)}catch(e){}}
-async function api(method,path,body,auth){const h={'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+getTok();
-  const r=await fetch(path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});const j=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(j.error||('Eroare '+r.status));e.status=r.status;throw e}return j}
-let syncBase={}, syncMutation=0;
+async function api(method,path,body,auth,keepalive=false){
+  const h={'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+getTok();
+  const payload=body?JSON.stringify(body):undefined,bounded=['/api/state','/api/progress','/healthz','/api/check','/api/grid'].includes(path);
+  const control=bounded?new AbortController():null,timeout=control?setTimeout(()=>control.abort(),5500):null;
+  const counts=method!=='GET';if(counts){syncWrites++;renderSync()}
+  try{
+    const r=await fetch(path,{method,headers:h,body:payload,cache:'no-store',signal:control?.signal,
+      keepalive:!!(keepalive&&(!payload||new Blob([payload]).size<48000))});
+    syncAvailable=true;lastSyncContact=Date.now();
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error(j.error||('Eroare '+r.status));e.status=r.status;throw e}return j;
+  }catch(e){if(!e.status)syncAvailable=false;throw e}
+  finally{clearTimeout(timeout);if(counts)syncWrites--;renderSync()}
+}
+const SYNC_OUTBOX='olimp-progress-outbox-v1', OLD_PROGRESS='olimp-cache', SAVE_WAIT=300;
+let syncBase={}, syncMutation=0, syncAvailable=null, syncFailed=false, awaitingState=true, retryDelay=1000, syncWrites=0, outboxLocal=true, lastSyncContact=0, recovering=false;
 const cloneProgress=m=>JSON.parse(JSON.stringify(m||{}));
 const mapValue=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 function progressPatch(base,next,path=[],out=[]){
   for(const k of Object.keys(next)){const a=base[k],b=next[k],at=[...path,k];
     if(mapValue(b)){progressPatch(mapValue(a)?a:{},b,at,out);continue}
     if(JSON.stringify(a)!==JSON.stringify(b))out.push([at,b]);}
+  for(const k of Object.keys(base))if(!Object.hasOwn(next,k)){
+    if(k==='pend'||k==='pendingId'){
+      if(mapValue(base[k]))Object.keys(base[k]).forEach(i=>out.push([[...path,k,i],null]));
+      else if(base[k]!=null)out.push([[...path,k],null]);
+    }else if(path.at(-1)==='pend'&&base[k]!=null)out.push([[...path,k],null]);
+  }
   return out}
-function loadCache(){try{return JSON.parse(localStorage.getItem('olimp-cache')||'null')}catch(e){return null}}
-function cache(){try{localStorage.setItem('olimp-cache',JSON.stringify({m:S.m,dirty:dirty||writing,set:SET,base:syncBase}))}catch(e){}}
+function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch(e){return null}}
+function originalOutbox(){
+  const modern=readLocal(SYNC_OUTBOX);
+  if(Array.isArray(modern))return modern;
+  const legacy=readLocal(OLD_PROGRESS);
+  return legacy?.dirty&&mapValue(legacy.m)?progressPatch(legacy.base||{},legacy.m):[];
+}
+function setPatchValue(target,path,value){
+  let dst=target;
+  for(const k of path.slice(0,-1)){if(!Object.hasOwn(dst,k)||!mapValue(dst[k]))dst[k]={};dst=dst[k]}
+  dst[path.at(-1)]=value;
+}
+function applyLocalPatch(target,patch){
+  for(const row of patch){if(!Array.isArray(row))continue;const [path,value]=row;
+    if(Array.isArray(path)&&path.length&&path.length<=16&&path.every(k=>typeof k==='string'&&!['__proto__','constructor','prototype'].includes(k)))setPatchValue(target,path,value)}
+  return target
+}
+function cache(){
+  if(awaitingState)return;
+  try{
+    const patch=dirty||writing?progressPatch(syncBase,S.m):[];
+    if(patch.length)localStorage.setItem(SYNC_OUTBOX,JSON.stringify(patch));
+    else localStorage.removeItem(SYNC_OUTBOX);
+    localStorage.removeItem(OLD_PROGRESS);outboxLocal=true;
+  }catch(e){outboxLocal=false}
+}
 function saveLocal(){cache()}
+function hasPendingProgress(){
+  return Object.values(S.m).some(m=>Object.values(m.g?.pend||{}).some(v=>v!=null)||
+    Object.values(m.p||{}).some(p=>[p.parts,p.tw?.parts].some(parts=>Object.values(parts||{}).some(x=>(x.pend!=null&&!x.ok)||(x.c?.pend!=null&&!x.c?.ok)))));
+}
+function renderSync(){
+  const el=$('#hudSync');if(!el)return;
+  const offline=navigator.onLine===false||syncAvailable===false,pending=dirty||writing||syncWrites>0||hasPendingProgress()||hq().length>0;
+  const draft=!!$('#app [data-local-draft]')||(curKey&&Object.keys(RECS).some(id=>id.startsWith(curKey+':')));
+  const state=offline?'offline':syncFailed?'error':awaitingState||syncAvailable===null||pending?'pending':draft?'draft':'saved';
+  const label={offline:'Offline',error:'Nesalvat',pending:awaitingState?'Conectare…':'Se salvează',draft:'Ciornă',saved:'Salvat'}[state];
+  const msg={offline:pending?(outboxLocal?'Fără legătură cu Pi. Modificările neconfirmate așteaptă pe acest dispozitiv.':'Fără legătură cu Pi. Nu închide pagina: browserul nu poate păstra coada.'):
+    'Fără legătură cu Pi.',error:'Serverul nu a confirmat salvarea. Aplicația va reîncerca.',pending:awaitingState?'Se încarcă progresul de pe Pi.':'Se așteaptă confirmarea serverului.',draft:'Răspunsul sau înregistrarea nu a fost încă trimisă.',saved:'Progresul a fost confirmat de server.'}[state];
+  if(el.dataset.state!==state||el.textContent!==label){el.dataset.state=state;el.textContent=label}
+  if(el.title!==msg)el.title=msg;
+}
 function scheduleSave(delay){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;flush()},delay)}
-function touch(){syncMutation++;dirty=true;cache();scheduleSave(1200)}
-async function flush(){if(writing||!dirty)return;writing=true;dirty=false;cache();
-  let delay=1200;const sent=cloneProgress(S.m),patch=progressPatch(syncBase,sent);
-  try{if(patch.length)await api('PUT','/api/progress',{patch});syncBase=sent;setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')}
-  catch(e){dirty=true;delay=15000;setSync(e.status===409?'Redeschide aplicația ca să încarci ultima versiune.':'Salvarea pe server nu a reușit. Progresul se păstrează pe acest telefon; aplicația va reîncerca.')}
-  finally{writing=false;cache();if(dirty)scheduleSave(delay)}}
+function touch(){syncMutation++;dirty=true;cache();renderSync();scheduleSave(SAVE_WAIT)}
+async function flush(keepalive=false){
+  if(writing||!dirty||awaitingState)return;
+  clearTimeout(saveTimer);saveTimer=null;
+  writing=true;dirty=false;cache();renderSync();
+  const sent=cloneProgress(S.m),patch=progressPatch(syncBase,sent);
+  let delay=SAVE_WAIT;
+  try{
+    if(patch.length){const r=await api('PUT','/api/progress',{patch},false,keepalive);
+      if(!Number.isFinite(r.updatedAt))throw Object.assign(new Error('Salvarea nu a fost confirmată.'),{status:502});
+    }
+    syncBase=sent;retryDelay=1000;syncFailed=false;
+    setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+  }catch(e){
+    dirty=true;syncFailed=!!e.status;delay=retryDelay;retryDelay=Math.min(retryDelay*2,8000);
+    setSync('Serverul nu a confirmat salvarea. Aplicația va reîncerca.');
+  }finally{writing=false;cache();renderSync();if(dirty)scheduleSave(delay)}
+}
 function recomputeAll(){Object.keys(S.m).forEach(k=>{const n=NODES.find(x=>x.key===k);if(n)recompute(n)})}
-function applyState(st){SET=st.settings||SET;ROBO=!!st.robo;if(st.cv&&X.cv!==st.cv){X.sol={};X.tw={};X.cv=st.cv;saveX()}const loc=loadCache();
-  if(loc&&loc.dirty){S.m=loc.m||{};syncBase=loc.base||{};dirty=true;flush()}else{S.m=(st.progress&&st.progress.m)||{};syncBase=cloneProgress(S.m)}
-  S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll();cache()}
-async function pull(){if(dirty||writing)return false;try{const version=syncMutation,st=await api('GET','/api/state');if(dirty||writing||syncMutation!==version)return false;applyState(st);processPending();loadCry();return true}catch(e){setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');return false}}
-function setSync(t){const el=$('#sync');if(el)el.textContent=t}
-function keepInput(scope,el){const k='olimp-input:'+scope+':'+el.id;if(!el.disabled){try{const v=localStorage.getItem(k);if(v!==null)el.value=v}catch(e){}}
-  el.addEventListener('input',()=>{try{localStorage.setItem(k,el.value)}catch(e){}});
-  return ()=>{try{localStorage.removeItem(k)}catch(e){}}}
+function applyState(st){
+  const wasAwaiting=awaitingState,patch=wasAwaiting?originalOutbox():[];
+  SET=st.settings||SET;ROBO=!!st.robo;if(st.cv&&X.cv!==st.cv){X.sol={};X.tw={};X.cv=st.cv}
+  syncBase=cloneProgress(st.progress?.m||{});S.m=applyLocalPatch(cloneProgress(syncBase),patch);
+  S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll();
+  awaitingState=false;syncAvailable=true;dirty=patch.length>0;
+  if(wasAwaiting)syncFailed=false;
+  cache();renderSync();if(dirty)scheduleSave(0);
+}
+async function pull(){if(dirty||writing)return false;try{const version=syncMutation,st=await api('GET','/api/state');if(dirty||writing||syncMutation!==version)return false;applyState(st);processPending();loadCry();return true}catch(e){setSync('Serverul nu răspunde.');return false}}
+function setSync(t){const el=$('#sync');if(el)el.textContent=t;renderSync()}
+function keepInput(scope,el){
+  const k='olimp-input:'+scope+':'+el.id;
+  if(!el.disabled){try{const v=localStorage.getItem(k);if(v!==null){el.value=v;el.toggleAttribute('data-local-draft',!!v)}}catch(e){}}
+  el.addEventListener('input',()=>{
+    try{if(el.value)localStorage.setItem(k,el.value);else localStorage.removeItem(k)}catch(e){}
+    el.toggleAttribute('data-local-draft',!!el.value);renderSync()
+  });
+  return expected=>{
+    try{const current=localStorage.getItem(k);if(expected!==undefined&&current!==null&&current!==expected)return;localStorage.removeItem(k)}catch(e){}
+    el.removeAttribute('data-local-draft');renderSync()
+  }
+}
 let routeEpoch=0;
 function stillOn(epoch,hash){return routeEpoch===epoch&&location.hash===hash}
 function mediaBusy(el){return !!el&&Array.from(el.querySelectorAll('audio,video')).some(a=>!a.ended&&(!a.paused||a.currentTime>0))}
@@ -472,12 +563,12 @@ const AUTO=t=>!['proof','self','write','speak'].includes(t);
 function ensureTw(p){return p.tw||(p.tw={on:false,parts:{},gave:false,sol:false,us:[]})}
 function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
 /* ---------- etapa 2: răspunsuri, soluții și gemene vin de la server ---------- */
-const X=(()=>{try{const x=JSON.parse(localStorage.getItem('olimp-x')||'{}');x.sol=x.sol||{};x.tw=x.tw||{};return x}catch(e){return{sol:{},tw:{}}}})();
-function saveX(){try{localStorage.setItem('olimp-x',JSON.stringify(X))}catch(e){}}
+const X={sol:{},tw:{}};
+try{localStorage.removeItem('olimp-x')}catch(e){}
 const inflight={},failAt={};
 function rrCur(){if(curKey&&(location.hash==='#'+curKey||((parseIsland()||parseMath())?.key===curKey))){const y=window.scrollY;renderMission(curKey);window.scrollTo(0,y)}else if(location.hash==='#parinte'&&parentMode)drawParent()}
 async function fetchX(kind,id,path,body){if(inflight[id]||(failAt[id]&&Date.now()-failAt[id]<8000))return null;inflight[id]=1;
-  try{const r=await api('POST',path,body,parentMode);X[kind][id]=r;saveX();delete failAt[id];return r}catch(e){failAt[id]=Date.now();return null}finally{delete inflight[id]}}
+  try{const r=await api('POST',path,body,parentMode);X[kind][id]=r;delete failAt[id];return r}catch(e){failAt[id]=Date.now();return null}finally{delete inflight[id]}}
 const unitsOf=pr=>[...new Set(pr.parts.map(x=>x.u))];
 const uLbl=u=>u==='*'?'':' '+u+')';
 function solShown(p,u){return p.sol===true||!!(p.solU&&p.solU[u])}
@@ -867,7 +958,7 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
     $('[data-back]').onclick=()=>tryQuickNav(()=>{location.hash=inProbe?key:'harta'});
     $$('[data-math-section]').forEach(b=>b.onclick=()=>tryQuickNav(()=>{location.hash=key+'/proba/'+b.dataset.mathSection}));
   }
-  if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
+  if(!parentMode)startTick(key,limit);renderSync();window.scrollTo(0,0)}
 
 function unitTools(n,pr,pi,p,u,boss,multi){const idx=uHints(pr,u),seen=Math.min(idx.length,uSeen(p,u)),L=multi?uLbl(u):'';
   let h=idx.length?`<div class="hints">${idx.slice(0,seen).map((i,k)=>`<div class="hint"><b>Indiciul ${k+1}${L}.</b> ${pr.hints[i]}</div>`).join('')}</div>`:'',b='';
@@ -981,7 +1072,7 @@ const recDrafts=(()=>{let db;
   return {put:(id,blob)=>step('readwrite',o=>o.put({blob,ts:Date.now()},id)),remove:id=>step('readwrite',o=>o.delete(id)),
     list:()=>step('readonly',o=>o.getAllKeys()).then(keys=>Promise.all(keys.map(id=>step('readonly',o=>o.get(id)).then(r=>[id,r]))))};
 })();
-function removeRecDraft(id){if(RECS[id])URL.revokeObjectURL(RECS[id].url);delete RECS[id];recDrafts.remove(id).catch(()=>{})}
+function removeRecDraft(id){if(RECS[id])URL.revokeObjectURL(RECS[id].url);delete RECS[id];recDrafts.remove(id).catch(()=>{});renderSync()}
 async function restoreRecDrafts(){try{const rows=await recDrafts.list();for(const [id,r] of rows){
     if(!r||!r.blob||Date.now()-r.ts>7*86400000){recDrafts.remove(id).catch(()=>{});continue}
     if(!RECS[id])RECS[id]={blob:r.blob,url:URL.createObjectURL(r.blob)};
@@ -1098,13 +1189,13 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoc
     if(sc0.length>1){base.st.c=base.st.c||{ok:false,tries:0,gave:false,val:''};return{pi,sc:sc0,j,p,pr,part:base.part.c,st:base.st.c,proof:base.st}}   // pasul de control
     return{pi,sc,j,p,pr,...base}};
   const fbId=g=>'#fb_p'+g.pi+g.sc+'_'+g.j;
-  const send=async(g,val,btns,onNo)=>{btns.forEach(x=>x.disabled=true);g.st.val=val;g.st.tries++;
+  const send=async(g,val,btns,onNo)=>{btns.forEach(x=>x.disabled=true);g.st.val=val;g.st.tries++;g.st.pend=val;g.st.pendingId=newAttemptId();touch();
     const r=await verifyPart(n.key,g,val);
     if(r===null){g.st.pend=val;touch();rr();return}
     if(r.ok){g.st.ok=true;if(r.why)g.st.why=r.why;afterChange(n,rr)}
     else{btns.forEach(x=>x.disabled=false);const f=$(fbId(g));if(f){f.className='fb no';f.textContent=r.msg}onNo&&onNo();touch();
       if(!n.en&&g.sc==='o'&&g.st.tries===3&&g.p.h<3)toast('Ai încercat de 3 ori. Recitește enunțul și verifică fiecare pas înainte să ceri un indiciu.')}};
-  $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);const val=inp.value;const clear=drafts.get(inp.id);if(clear)clear();send(g,val,[b])});
+  $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);const val=inp.value;const clear=drafts.get(inp.id);send(g,val,[b]).then(()=>{if(clear)clear(val)})});
   $$('input[id^=in_]').forEach(inp=>{inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=inp.parentElement.querySelector('[data-chk]');if(b&&!b.disabled)b.click()}};
     const mm=inp.id.match(/^in_p(\d+)([ot])_(\d+)$/);if(!mm)return;const g=get(mm[1]+':'+mm[2]+':'+mm[3]);if(g.part.t==='arr'){const pv=$('#pv_p'+mm[1]+mm[2]+'_'+mm[3]);const up=()=>preview(g.part,nums(inp.value),pv);inp.oninput=up;up()}});
   $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick),all=$$('[data-pick="'+b.dataset.pick+'"]');
@@ -1124,7 +1215,7 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoc
     const inU=(part)=>part.u===u,open=pr.parts.some((part,j)=>inU(part)&&((AUTO(part.t)&&!pt(p,j).ok&&!pt(p,j).gave)||ctlOpen(part,pt(p,j))));
     const go=async()=>{let r=null;
       if(pr.sol){const id=`${n.key}:${pi}:o:${u}`;r=X.sol[id]||null;
-        if(!r){try{r=await api('POST','/api/solution',{key:n.key,pi,sc:'o',u});X.sol[id]=r;saveX()}catch(e){toast('Soluția se poate deschide doar când telefonul are legătură cu serverul. Încearcă din nou puțin mai târziu.');return}}}
+        if(!r){try{r=await api('POST','/api/solution',{key:n.key,pi,sc:'o',u});X.sol[id]=r}catch(e){toast('Soluția se poate deschide doar când telefonul are legătură cu serverul. Încearcă din nou puțin mai târziu.');return}}}
       p.solU=p.solU||{};p.solU[u]=true;
       if(open){p.solAid=true;p.solAidU=p.solAidU||{};p.solAidU[u]=true;if(pr.tw)twinOn(pr,p,[u])}
       pr.parts.forEach((part,j)=>{const st=pt(p,j);if(!inU(part))return;if(AUTO(part.t)&&!st.ok){st.gave=true;delete st.pend}
@@ -1174,12 +1265,28 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoc
   $$('[data-robo]').forEach(b=>b.onclick=()=>{const [a,u]=b.dataset.robo.split(':');roboUI(n,+a,u)});
   $$('[data-partner]').forEach(b=>b.onchange=()=>{const g=get(b.dataset.partner);g.st.partner=b.checked;touch();rr()})}
 /* întoarce {ok,msg} de la server sau null dacă nu e legătură (răspunsul rămâne păstrat și se verifică mai târziu) */
-async function verifyPart(key,g,val){try{const r=await api('POST','/api/check',{key,pi:g.pi,sc:g.sc,j:g.j,val});delete g.st.pend;return r}
-  catch(e){if(e.status&&e.status<500){delete g.st.pend;return{ok:false,msg:e.message}}return null}}
+const activeChecks=new Set();
+function newAttemptId(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)}
+const checkId=(key,pi,sc,j)=>[key,pi,sc,j].join(':');
+async function verifyPart(key,g,val){
+  const k=checkId(key,g.pi,g.sc,g.j);activeChecks.add(k);
+  if(!g.st.pendingId){g.st.pendingId=newAttemptId();touch()}
+  const clear=()=>{delete g.st.pend;delete g.st.pendingId};
+  try{const r=await api('POST','/api/check',{key,pi:g.pi,sc:g.sc,j:g.j,val,attempt:g.st.pendingId});clear();return r}
+  catch(e){if(e.status&&e.status<500){clear();return{ok:false,msg:e.message}}return null}
+  finally{activeChecks.delete(k)}
+}
 /* indiciile se notează pe server (contează la cristale); fără legătură, rămân într-o coadă locală */
-function hq(){try{return JSON.parse(localStorage.getItem('olimp-hq')||'[]')}catch(e){return[]}}
-function logHint(key,pi,grid,nr,u){const q=hq();q.push({key,pi,grid,n:nr,u:u||null});try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}flushHints()}
-async function flushHints(){let q=hq();while(q.length){try{await api('POST','/api/hint',q[0])}catch(e){if(e.status&&e.status<500){}else return}q.shift();try{localStorage.setItem('olimp-hq',JSON.stringify(q))}catch(e){}}}
+function hq(){const q=readLocal('olimp-hq');return Array.isArray(q)?q:[]}
+function storeHints(q){try{if(q.length)localStorage.setItem('olimp-hq',JSON.stringify(q));else localStorage.removeItem('olimp-hq')}catch(e){}}
+function logHint(key,pi,grid,nr,u){const q=hq();q.push({key,pi,grid,n:nr,u:u||null});storeHints(q);flushHints()}
+let hintBusy=false;
+async function flushHints(){if(hintBusy)return;hintBusy=true;
+  try{for(let q=hq();q.length;q=hq()){
+    try{await api('POST','/api/hint',q[0])}catch(e){if(!e.status||e.status>=500)return}
+    const pending=hq();pending.shift();storeHints(pending);
+  }}finally{hintBusy=false;renderSync()}}
+
 const NOVELTY=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley/i;
 const hasTTS=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
 function pickVoice(){if(!hasTTS)return null;const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]/i.test(v.lang)&&!NOVELTY.test(v.name));
@@ -1190,14 +1297,14 @@ function speakEN(text,rate,onend){if(!hasTTS){toast('Telefonul nu poate citi tex
   const fin=()=>{if(done)return;done=true;clearTimeout(tm);onend&&onend()},tm=setTimeout(fin,((text.split(/\s+/).length)/(2.4*rate)+5)*1000);
   parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p.trim());u.lang=v?v.lang:'en-GB';if(v)u.voice=v;u.rate=rate;if(i===parts.length-1){u.onend=fin;u.onerror=fin}speechSynthesis.speak(u)})}
 let pendBusy=false;
-async function processPending(){if(pendBusy||!C)return;flushHints();pendBusy=true;let done=0,okN=0;
+async function processPending(){if(pendBusy||!C||awaitingState)return;flushHints();pendBusy=true;let done=0,okN=0;
   try{for(const n of NODES){const m=S.m[n.key];if(!m)continue;
-    if(n.type==='grid'){const g=m.g;if(!g||!g.pend)continue;for(const [i,k] of Object.entries(g.pend)){const r=await gridSend(n.key,+i,k);if(r===null)return;applyGrid(n,g,+i,r);done++;if(r.ok)okN++}continue}
+    if(n.type==='grid'){const g=m.g;if(!g||!g.pend)continue;for(const [i,k] of Object.entries(g.pend)){if(k==null||activeChecks.has(checkId(n.key,+i,'g',0)))continue;const r=await gridSend(n.key,+i,k);if(r===null)return;applyGrid(n,g,+i,r);done++;if(r.ok)okN++}continue}
     for(const [spi,p] of Object.entries(m.p||{})){const pr=partsOf(n)[+spi];if(!pr)continue;
-      for(const [sc,parts] of [['o',p.parts||{}],['t',(p.tw&&p.tw.parts)||{}]])for(const [sj,st0] of Object.entries(parts))for(const [sc2,st] of [[sc,st0],[sc+'c',st0.c]]){if(!st||st.pend==null||st.ok)continue;
+      for(const [sc,parts] of [['o',p.parts||{}],['t',(p.tw&&p.tw.parts)||{}]])for(const [sj,st0] of Object.entries(parts))for(const [sc2,st] of [[sc,st0],[sc+'c',st0.c]]){if(!st||st.pend==null||st.ok||activeChecks.has(checkId(n.key,+spi,sc2,+sj)))continue;
         const r=await verifyPart(n.key,{pi:+spi,sc:sc2,j:+sj,st},st.pend);if(r===null)return;done++;if(r.ok){st.ok=true;if(r.why)st.why=r.why;okN++}else st.msg=r.msg}}
     recompute(n)}}
-  finally{pendBusy=false;if(done){touch();toast(`Am verificat ${done===1?'răspunsul păstrat':done+' răspunsuri păstrate'} cât nu ai avut legătură: ${okN} ${okN===1?'corect':'corecte'}.`);rrCur();renderTop()}}}
+  finally{pendBusy=false;renderSync();if(done){touch();toast(`Am verificat ${done===1?'răspunsul păstrat':done+' răspunsuri păstrate'} cât nu ai avut legătură: ${okN} ${okN===1?'corect':'corecte'}.`);rrCur();renderTop()}}}
 function afterChange(n,rr){const fin=recompute(n);touch();rr();if(fin)celebrate(n);setTimeout(loadCry,600)}
 
 /* ---------- grilă ---------- */
@@ -1211,14 +1318,17 @@ function gridHTML(n,m){const d=C.fise[n.nr],g=m.g||(m.g={ans:{},hint:{},sub:fals
       `<div class="tools"><button class="pri" data-gc="${i}" ${a==null?'disabled':''}>Verifică</button>${g.hint[i]?'':`<button data-gh="${i}">Indiciu · stelele devin argintii</button>`}</div>`+(g.hint[i]?`<div class="hint" style="margin-top:8px">${q.hint}</div>`:''))+`</section>`});
   h+=g.sub?`<div class="card"><h3>Rezultat: ${g.correct} din 12</h3><p class="note">${g.correct>=10?'Excelent!':g.correct>=7?'Bine! Uită-te la explicațiile greșelilor.':'Recitește explicațiile și refă întrebările greșite.'}</p>${parentMode?'<button data-gr>Resetează grila</button>':''}</div>`
     :`<p class="note" style="text-align:center">Ai verificat ${nAns} din ${d.grid.length} întrebări.</p>`;return h}
-async function gridSend(key,i,k){try{return await api('POST','/api/grid',{key,i,k})}catch(e){if(e.status&&e.status<500)return{error:e.message};return null}}
+async function gridSend(key,i,k){const id=checkId(key,i,'g',0);activeChecks.add(id);
+  try{return await api('POST','/api/grid',{key,i,k})}catch(e){if(e.status&&e.status<500)return{error:e.message};return null}
+  finally{activeChecks.delete(id)}}
 function applyGrid(n,g,i,r){if(g.pend)delete g.pend[i];if(r.error)return;g.ans[i]=r.k;g.res[i]={ok:r.ok,a:r.a,why:r.why};
   const d=C.fise[n.nr];g.correct=Object.values(g.res).filter(x=>x.ok).length;if(Object.keys(g.res).length===d.grid.length)g.sub=true}
 function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
   $$('[data-g]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.g.split(':').map(Number);g.sel[i]=k;$$('[data-g^="'+i+':"]').forEach(x=>x.classList.toggle('sel',x===b));const c=$('[data-gc="'+i+'"]');if(c)c.disabled=false});
   $$('[data-gc]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.gc,k=g.sel[i];if(k==null)return;b.disabled=true;
-    const r=await gridSend(n.key,i,k);if(r===null){g.pend=g.pend||{};g.pend[i]=k;touch();rr();return}
-    if(r.error){b.disabled=false;toast(r.error);return}
+    g.pend=g.pend||{};g.pend[i]=k;touch();
+    const r=await gridSend(n.key,i,k);if(r===null){rr();return}
+    if(r.error){delete g.pend[i];touch();b.disabled=false;toast(r.error);return}
     delete g.sel[i];const was=g.sub;applyGrid(n,g,i,r);recompute(n);touch();rr();if(!was&&g.sub)celebrate(n)});
   $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;if(!parentMode)logHint(n.key,+b.dataset.gh,true,1);touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
   const r=$('[data-gr]');if(r)r.onclick=async()=>{await parentCall(()=>api('POST','/api/reset-mission',{key:n.key},true));m.g={ans:{},hint:{},sub:false,correct:0,res:{}};recompute(n);touch();rr()}}
@@ -1252,7 +1362,7 @@ function drawDaily(){const epoch=routeEpoch,hash=location.hash,D=DAILY,y=window.
   $('#app').innerHTML=h;math($('#app'));$('[data-back]').onclick=()=>location.hash='harta';window.scrollTo(0,y);
   const send=async(i,val,btns,clear)=>{if(parentMode)return;btns.forEach(b=>b.disabled=true);let r;
     try{r=await api('POST','/api/daily/check',{i,val})}catch(e){btns.forEach(b=>b.disabled=false);toast(e.status?e.message:'Nu e legătură cu serverul. Încearcă din nou.');return}
-    if(clear)clear();if(!stillOn(epoch,hash)||DAILY!==D)return;
+    if(clear)clear(val);if(!stillOn(epoch,hash)||DAILY!==D)return;
     const it=DAILY.items.find(x=>x.i===i);it.st=r.st;DAILY.done=DAILY.items.filter(x=>x.st&&x.st.done).length;DAILY.completed=r.completed;
     if(r.newly){toast('Gata pe azi! +0,25 💎');loadCry();try{const next=await api('GET','/api/daily');if(!stillOn(epoch,hash))return;DAILY=next}catch(e){}}
     if(!stillOn(epoch,hash))return;drawDaily();if(!r.ok&&!r.st.done){const f=$('#dfb'+i);if(f){f.className='fb no';f.textContent=r.msg||'Mai încearcă.'}}};
@@ -1574,12 +1684,12 @@ function quickScrollTop(){
   window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
 $('#olimpTop').onclick=$('#olimpMapTop').onclick=quickScrollTop;
-function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
+function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C||awaitingState)return;
   if(!parentMode){if(parseMath())TRACK='mate';else if(parseIsland()||h==='gramatica')TRACK='en'}syncAtlasTheme();
   const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
   if(h==='parinte')result=renderParent();else if(h==='zilnic')result=renderDaily();else if(h==='caiet')result=renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)result=renderGrammar();else if((parseIsland()||parseMath())){result=renderMission(h.split('/')[0])}else result=renderMap();
-  renderTop();restoreQuickScroll(result,hash,epoch,y)}
+  renderTop();renderSync();restoreQuickScroll(result,hash,epoch,y)}
 /* ---------- „Gramatica pe scurt” (planul A3): timpurile pe axa timpului, verbele neregulate, regulile din misiuni; se poate printa ---------- */
 const TL={habit:['dots','dots','dots'],now:['','dot',''],past:['dot','',''],past_span:['on','',''],past_now:['on','on',''],before_past:['dot','',''],future:['','','dot'],past_habit:['dots','','']};
 function renderGrammar(){curKey=null;if(tick){clearInterval(tick);tick=null}const R=EN.ref;
@@ -1598,23 +1708,58 @@ addEventListener('hashchange',route);
 $('#cryBtn').onclick=showCry;
 $('#who').onclick=showExplorerProfile;
 $('#btnParent').onclick=parentGate;
-document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();return}if(dirty&&!writing){flush();return}
+let setupVisible=false, probeBusy=false;
+function pageLeaving(){
+  if(!awaitingState&&curKey&&tick&&S.m[curKey]?.t!==syncBase[curKey]?.t)touch();
+  cache();if(dirty&&!writing)flush(true);
+}
+async function resumeView(){
+  if(awaitingState){recoverState();return}
+  if(dirty&&!writing){flush();processPending();return}
   if(location.hash==='#parinte'){refreshParent();return}
   const epoch=routeEpoch,hash=location.hash,app=$('#app');
   if(RECNOW||activeClip||mediaBusy(app)||editing(app)||$('#modalRoot').innerHTML)return;
-  if(await pull()&&stillOn(epoch,hash)&&!RECNOW&&!activeClip&&!mediaBusy(app)&&!editing(app)&&!$('#modalRoot').innerHTML){const y=window.scrollY;route();window.scrollTo(0,y)}});
-addEventListener('online',()=>{if(dirty)flush();processPending()});
+  if(await pull()&&stillOn(epoch,hash)&&!RECNOW&&!activeClip&&!mediaBusy(app)&&!editing(app)&&!$('#modalRoot').innerHTML){const y=window.scrollY;route();window.scrollTo(0,y)}
+}
+async function recoverState(){
+  if(!C||!awaitingState||setupVisible||recovering||navigator.onLine===false)return;
+  recovering=true;
+  try{
+    const st=await api('GET','/api/state');
+    if(typeof st.setup!=='boolean')throw new Error('Starea nu este disponibilă.');
+    if(!st.setup){setupVisible=true;renderSetup(st);return}
+    applyState(st);processPending();loadCry();route();
+  }catch(e){$('#app').innerHTML='<p class="note" style="padding-top:30px">Aștept legătura cu Pi. Progresul salvat se încarcă de pe server când revii în rețea.</p>';syncAvailable=false;renderSync()}
+  finally{recovering=false}
+}
+async function connectionPulse(){
+  if(!C||document.hidden||probeBusy||navigator.onLine===false)return;
+  if(awaitingState){recoverState();return}
+  if(dirty||writing||syncWrites||Date.now()-lastSyncContact<12000&&syncAvailable!==false&&!hasPendingProgress()&&!hq().length)return;
+  probeBusy=true;
+  try{const lost=syncAvailable===false;const result=await api('GET','/healthz');
+    if(result.ok!==true){syncAvailable=false;renderSync();return}
+    if(lost||hasPendingProgress()||hq().length){processPending();if(lost)resumeView()}
+  }catch(e){}finally{probeBusy=false}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pageLeaving();else resumeView()});
+addEventListener('pagehide',pageLeaving);
+addEventListener('offline',()=>{syncAvailable=false;renderSync();cache()});
+addEventListener('online',()=>{renderSync();if(awaitingState)recoverState();else{if(dirty)flush();processPending();connectionPulse()}});
+setInterval(connectionPulse,3500);
 
 /* ---------- pornire ---------- */
 (async()=>{
   try{EN=await (await fetch('english.json')).json()}catch(e){EN=null}
   try{C=await (await fetch('content.json')).json()}catch(e){$('#app').innerHTML='<p class="note" style="padding-top:30px">Jocul nu s-a putut încărca. Verifică legătura cu serverul și redeschide aplicația.</p>';return}
   buildNodes();
-  let st=null;try{st=await api('GET','/api/state')}catch(e){}
-  if(st&&!st.setup){renderSetup(st);return}
-  if(st){applyState(st);processPending();loadCry()}else{const loc=loadCache()||{};S.m=loc.m||{};syncBase=loc.base||{};dirty=!!loc.dirty;SET=loc.set||SET;S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll()}
-  await Promise.race([restoreRecDrafts(),new Promise(ok=>setTimeout(ok,800))]);route();if(!st)setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');
+  await Promise.race([restoreRecDrafts(),new Promise(ok=>setTimeout(ok,800))]);
   if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(navigator.onLine===false){
+    $('#app').innerHTML='<p class="note" style="padding-top:30px">Aștept legătura cu Pi. Progresul salvat se încarcă de pe server când revii în rețea.</p>';
+    renderSync();
+  }
+  await recoverState();
 })();
 }
 </script>
