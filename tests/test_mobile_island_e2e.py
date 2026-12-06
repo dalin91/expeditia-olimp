@@ -1,5 +1,6 @@
 """Mobile English pilot; uses the ordinary API and a fresh synthetic SQLite database."""
-import asyncio, os
+import asyncio, json, os
+from pathlib import Path
 from playwright.async_api import async_playwright
 
 BASE=os.environ.get("OLIMP_URL","http://127.0.0.1:8099/")
@@ -31,6 +32,19 @@ async def main():
             assert await page.locator(".atlas-scout").evaluate("(el) => getComputedStyle(el).animationName")=="atlas-scout"
             for screen in ("#islandMap",):
                 assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"{width}px {screen}"
+            avatar=page.locator(".campaign-avatar")
+            starting=await avatar.get_attribute("style")
+            await page.locator("[data-atlas-zone='1']").tap()
+            assert await page.locator("#atlas-zone-1").is_visible()
+            assert not await page.locator("#atlas-zone-0").is_visible()
+            assert await page.locator("[data-atlas-zone='1']").get_attribute("aria-pressed")=="true"
+            assert await avatar.get_attribute("style")!=starting
+            assert await page.locator("#atlas-zone-1 [data-go]").first.is_disabled()
+            await page.locator("[data-atlas-zone='0']").tap()
+            assert await page.locator("#atlas-zone-0").is_visible()
+            if os.environ.get("OLIMP_SHOTS") and width==390:
+                await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
+                await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-harta.png",animations="disabled")
             assert "11 secțiuni" in await page.locator("#islandMap .i-card").first.inner_text()
             assert await page.locator('#islandMap li [data-go=e2]').is_disabled()
             await page.locator("#islandMap [data-go=e1]").first.click()
@@ -42,6 +56,15 @@ async def main():
             await page.locator("#pr0").wait_for()
             assert await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")==palette
             assert await page.locator('#app .card[id^="pr"]').count()==1
+            assert "Lucrează în ordine" not in await page.locator("#app").inner_text()
+            assert await page.locator(".campaign-tip").count()==1
+            await page.locator("#pr0 [data-sol]").first.click()
+            assert "nu mai aduc cristale" in await page.locator("#cOk").evaluate("(el) => el.parentElement.parentElement.textContent")
+            await page.locator("#cNo").click()
+            assert not await page.locator(".campaign-clear").count()
+            if os.environ.get("OLIMP_SHOTS") and width==390:
+                await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
+                await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-proba.png",animations="disabled")
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"{width}px section"
             await page.wait_for_timeout(1750)
             await page.reload()
@@ -57,6 +80,8 @@ async def main():
             wi,wj=next((x,y) for x,q in enumerate(en["probs"]) for y,t in enumerate(q["parts"]) if t["t"]=="write")
             await page.locator(f"#islandTrail li [data-island-section='{wi+1}']").click()
             field=page.locator(f'[data-wdraft="{wi}:o:{wj}"]')
+            assert not await page.locator(".campaign-tip").count()
+            assert "Trimite părintelui" in await page.locator("[data-wsend]").inner_text()
             await field.fill("This draft must survive navigation.")
             await page.reload()
             assert await field.input_value()=="This draft must survive navigation."
@@ -72,6 +97,41 @@ async def main():
             assert (await (await c("api/crystals")).json())["balance"]==before
             assert not errors, errors[:4]
             await page.close()
+        page=await browser.new_page(viewport={"width":390,"height":740},is_mobile=True,has_touch=True)
+        await page.goto(BASE+"#harta")
+        await page.locator("[data-track=en]").click()
+        await page.locator("[data-islands=on]").click()
+        await page.locator("#atlas-zone-0 [data-go=e1]").click()
+        await page.locator("#islandTrail li [data-island-section='1']").click()
+        answers=json.loads((Path(__file__).resolve().parents[1]/"server/english_answers.json").read_text())["e1"]["probs"][0]["parts"]
+        for j,q in enumerate(answers):
+            if q["t"]=="mc":
+                await page.locator(f'[data-pick="0:o:{j}"][data-v={json.dumps(q["v"])}]').click()
+            else:
+                await page.locator(f"#in_p0o_{j}").fill(q["v"][0])
+                await page.locator(f'[data-chk="0:o:{j}"]').click()
+            await page.locator(f"#p0o_{j} .fb.ok").wait_for()
+        await page.locator(".campaign-clear[data-new]").wait_for()
+        await page.emulate_media(reduced_motion="reduce")
+        assert await page.locator(".campaign-clear").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
+        await page.reload()
+        await page.locator(".campaign-clear").wait_for()
+        assert not await page.locator(".campaign-clear[data-new]").count()
+        await page.evaluate("""() => {
+            const region=atlasRegions(-1)[0];
+            region.missions.forEach(({n})=>Object.assign(ms(n.key),{done:true,gold:3,silver:2}));
+            campaignCelebrate(region.missions.at(-1).n);
+        }""")
+        await page.locator(".campaign-win").wait_for()
+        assert "Ținut cucerit!" in await page.locator(".campaign-win").inner_text()
+        assert "3 stele aurii · 2 argintii" in await page.locator(".campaign-win").inner_text()
+        assert await page.locator(".campaign-win svg").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
+        if os.environ.get("OLIMP_SHOTS"):
+            await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-steag.png",animations="disabled")
+        await page.locator("#cel").click()
+        await page.locator(".campaign-zone[data-state=done]").wait_for()
+        assert "1 din 4" in await page.locator(".atlas-hud").inner_text()
+        await page.close()
         await browser.close()
     print("REZULTAT: 320 and 390 px, English map → route → one exercise, deep link, Back, locked mission and score unchanged")
 asyncio.run(main())
