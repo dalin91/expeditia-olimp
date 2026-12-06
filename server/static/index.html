@@ -156,6 +156,32 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 .wcoach{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .wcoach summary{cursor:pointer;color:var(--acc2);font-weight:800;min-height:32px}
 @media print{#olimpNav,.wcoach{display:none!important}}
+
+/* Insula folosește regulile și punctajul existente. */
+.island-ui{--i-line:#3c5670;--i-muted:#c1cde3;--i-teal:#79ebd3;--i-gold:#ffd18c;color:#f1f8ff;padding:14px 0 24px}
+.island-tabs,.island-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.island-ui button{min-height:44px}
+.island-ui .i-hot{background:var(--i-gold);color:#182034;font-weight:900}
+.island-ui .i-ghost{background:#1b2b48;border:1px solid var(--i-line);color:#eff8ff}
+.island-ui button:focus-visible{outline:3px solid var(--i-teal);outline-offset:2px}
+.island-hero{overflow:hidden;border:1px solid var(--i-line);border-radius:24px;padding:18px 15px 0;background:radial-gradient(ellipse at 68% 32%,#414b74,transparent 58%),linear-gradient(150deg,#111a34,#16213c 56%,#152f41);margin-bottom:14px}
+.island-hero h1{font-size:clamp(26px,8vw,42px)}.island-hero p{margin:4px 0;color:var(--i-muted)}
+.i-kick{display:block;color:var(--i-teal);font-weight:900;font-size:.73rem;letter-spacing:.13em;text-transform:uppercase}
+.i-art{width:100%;height:auto;max-height:232px;display:block;margin:4px auto 0}
+.i-card{padding:14px;border:1px solid var(--i-line);border-radius:18px;background:#172841;margin:10px 0}
+.i-card h2{margin:4px 0}.i-card p{margin:6px 0}.i-wide{width:100%;margin-top:8px}
+.i-sub{display:block;color:#c1cde3;font-size:.875rem}
+.i-list{display:grid;gap:8px;padding:0;list-style:none;margin:12px 0}
+.i-stop{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;background:#1a2a46;border:1px solid var(--i-line);padding:8px 9px;overflow-wrap:anywhere}
+.i-stop[data-current]{border-color:var(--i-teal);background:#17363f}
+.i-index{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#293e60;font-weight:900;color:var(--i-gold)}
+.i-stop[disabled]{opacity:.66}.i-trail{border-inline-start:2px solid #477f83;padding-inline-start:7px;margin-inline-start:5px}
+.i-details{padding:10px 0;color:var(--i-muted)}.i-details summary{cursor:pointer;min-height:44px;padding:8px 0}
+.i-pager{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.i-pager button{padding:6px 9px}
+.island-ui [id^="pr"] img{max-width:100%;height:auto}.island-ui .stmt,.island-ui .part{overflow-wrap:anywhere}
+@media(min-width:560px){.island-hero{padding-inline:22px}.i-card{padding:18px}}
+@media print{.island-tabs,.island-actions,.i-pager,.i-art{display:none!important}}
 </style>
 </head>
 <body>
@@ -243,7 +269,7 @@ function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,t
 const X=(()=>{try{const x=JSON.parse(localStorage.getItem('olimp-x')||'{}');x.sol=x.sol||{};x.tw=x.tw||{};return x}catch(e){return{sol:{},tw:{}}}})();
 function saveX(){try{localStorage.setItem('olimp-x',JSON.stringify(X))}catch(e){}}
 const inflight={},failAt={};
-function rrCur(){if(curKey&&location.hash==='#'+curKey){const y=window.scrollY;renderMission(curKey);window.scrollTo(0,y)}else if(location.hash==='#parinte'&&parentMode)drawParent()}
+function rrCur(){if(curKey&&(location.hash==='#'+curKey||(islandsOn&&parseIsland()?.key===curKey))){const y=window.scrollY;renderMission(curKey);window.scrollTo(0,y)}else if(location.hash==='#parinte'&&parentMode)drawParent()}
 async function fetchX(kind,id,path,body){if(inflight[id]||(failAt[id]&&Date.now()-failAt[id]<8000))return null;inflight[id]=1;
   try{const r=await api('POST',path,body,parentMode);X[kind][id]=r;saveX();delete failAt[id];return r}catch(e){failAt[id]=Date.now();return null}finally{delete inflight[id]}}
 const unitsOf=pr=>[...new Set(pr.parts.map(x=>x.u))];
@@ -330,17 +356,74 @@ function heroSVG(){return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidY
  <g transform="translate(265 165) rotate(-38)"><path d="M0-34c10 10 13 26 10 44H-10c-3-18 0-34 10-44z" fill="#f3f1ff"/><circle cy="-8" r="5" fill="#7ad3ff"/>
  <path d="M-10 6l-9 12h9zM10 6l9 12h-9z" fill="#ff6b4a"/><path d="M-6 12q6 22 12 0" fill="#ffd166"/></g>
  <defs><radialGradient id="sh" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120f33" stop-opacity=".55"/></radialGradient></defs></svg>`}
+
+let islandsOn=(()=>{try{return localStorage.getItem('olimp-islands-v1')==='1'}catch(e){return false}})();
+function islandsSet(on){islandsOn=on;try{localStorage.setItem('olimp-islands-v1',on?'1':'0')}catch(e){}}
+function parseIsland(hash=location.hash){
+  const m=String(hash).match(/^#(e[0-9]+)(?:\/proba\/([1-9][0-9]{0,2}))?$/);
+  return m?{key:m[1],section:m[2]?Number(m[2])-1:null}:null
+}
+function islandSectionDone(n,i){
+  const pr=partsOf(n)[i], saved=S.m[n.key]&&S.m[n.key].p&&S.m[n.key].p[i];
+  if(!saved)return false;
+  const copy=JSON.parse(JSON.stringify(saved));copy.parts=copy.parts||{};return probResolved(pr,copy)
+}
+function islandCount(n){return partsOf(n).reduce((sum,_,i)=>sum+Number(islandSectionDone(n,i)),0)}
+function islandHeroArt(){return `<svg class="i-art" viewBox="0 0 380 205" aria-hidden="true" focusable="false">
+  <defs><linearGradient id="islandGrass" x2="0" y2="1"><stop stop-color="#57d2be"/><stop offset="1" stop-color="#2a776f"/></linearGradient><linearGradient id="islandStone" x2="0.4" y2="1"><stop stop-color="#465d82"/><stop offset="1" stop-color="#172946"/></linearGradient><radialGradient id="islandMoon"><stop stop-color="#fff5c7"/><stop offset="1" stop-color="#e7ad79"/></radialGradient></defs>
+  <circle cx="277" cy="50" r="44" fill="#ecbb84" opacity=".12"/><circle cx="277" cy="50" r="30" fill="url(#islandMoon)"/>
+  <g fill="#e1edff" opacity=".7"><circle cx="30" cy="47" r="1.5"/><circle cx="107" cy="30" r="1"/><circle cx="164" cy="49" r="1.5"/><circle cx="220" cy="19" r="1"/><circle cx="337" cy="54" r="1.5"/></g>
+  <path d="M37 99l29-13 34 8-19 25-18 15-15-17zM305 115l29-11 27 9-22 26-18-9z" fill="#536484"/>
+  <path d="M38 99L65 86l32 8-21 7zM305 115l29-11 25 8-27 6z" fill="#578f90"/>
+  <path d="M73 122l57-44 66-8 71 29 44 31-37 25-44 16-40 24-39-22-47-10z" fill="url(#islandStone)"/>
+  <path d="M73 122l58-44 66-8 70 29 44 31-48 12-55 0-30 20-40-18z" fill="url(#islandGrass)"/>
+  <path d="M106 119c32-5 40-28 68-22 27 6 16 24 48 30 25 4 41-13 57-9" fill="none" stroke="#ffe0a2" stroke-width="5" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <path d="M122 87l9-19 10 18zM144 76l9-19 10 18zM261 112l9-19 10 18z" fill="#193e4d"/>
+  <g transform="translate(189 99)"><path d="M-7 12l1-13 12 0 3 13-7 4z" fill="#367b82"/><rect x="-11" y="0" width="6" height="10" rx="2" fill="#cb8b4a"/><circle cy="-5" r="7" fill="#f3bd8f"/><path d="M-7-6a7 7 0 0 1 14 0l-2 2-6-2z" fill="#2c2539"/><circle cx="12" cy="8" r="5" fill="#ffd47d"/></g>
+  <g fill="#f7db9e" stroke="#18283c" stroke-width="2"><circle cx="110" cy="118" r="5"/><circle cx="222" cy="128" r="5"/><circle cx="279" cy="118" r="5"/></g>
+  </svg>`}
+function bindMapNavigation(){
+  $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
+  $$('[data-islands]').forEach(b=>b.onclick=()=>{islandsSet(b.dataset.islands==='on');renderMap();window.scrollTo(0,0)});
+  $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(i<0||(!unlocked(i)&&!parentMode)){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go})
+}
+function renderIslandMap(curI){
+  const current=NODES[curI];
+  const rows=NODES.flatMap((n,i)=>{if(!n.en)return [];const open=unlocked(i)||parentMode,done=isDone(n.key);
+    return `<li><button type="button" class="i-stop" data-go="${n.key}" ${i===curI?'data-current aria-current="step"':''} ${open?'':'disabled'}><span class="i-index" aria-hidden="true">${done?'✓':n.nr}</span><span><b>${escT(n.em.tema)}</b><small class="i-sub">${islandCount(n)} din ${partsOf(n).length} secțiuni${n.em.test?' · Mini-test':''}</small></span><span class="i-sub">${open?(i===curI?'Acum':'›'):'Blocată'}</span></button></li>`}).join('');
+  $('#app').innerHTML=`<div class="island-ui" id="islandMap">
+  <div class="island-tabs" aria-label="Alege lumea"><button class="i-ghost" data-track="mate" type="button">Matematică</button><button class="i-ghost" data-track="en" aria-pressed="true" type="button">Engleză</button><button class="i-ghost" data-islands="off" type="button">Vedere clasică</button></div>
+  <section class="island-hero"><span class="i-kick">Expediția Olimp</span><h1>Insula Engleză</h1><p>Alege următoarea oprire.</p>${islandHeroArt()}</section>
+  ${current?`<section class="i-card"><span class="i-kick">Următoarea oprire</span><h2>Misiunea ${current.nr}</h2><p>${escT(current.em.tema)}</p><p class="i-sub">${islandCount(current)} din ${partsOf(current).length} secțiuni</p><button class="i-hot i-wide" data-go="${current.key}" type="button">Continuă misiunea</button></section>`:''}
+  <h2>Misiuni</h2><ol class="i-list">${rows}</ol><details class="i-card i-details"><summary>Jurnal și instrumente</summary><div id="dailyCard"></div><div id="badgeStrip"></div>${EN.ref?'<button class="i-ghost" data-go="gramatica" type="button">Gramatica pe scurt</button>':''}<p><a href="ghid/">Ghidul exploratorului</a></p></details><p class="sync" id="sync"></p></div>`;
+  bindMapNavigation();loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')
+}
+function islandTrail(n){
+  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false);
+  return `<section class="i-card" id="islandTrail"><span class="i-kick">Traseul misiunii</span><h2>${done.filter(Boolean).length} din ${pr.length} secțiuni parcurse</h2>
+  ${next>=0?`<button type="button" class="i-hot i-wide" data-island-section="${next+1}">Continuă cu secțiunea ${next+1}</button>`:''}
+  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop" type="button" data-island-section="${i+1}" ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
+  <details class="i-details"><summary>Stelele misiunii</summary><p>${m.gold||0} aurii · ${m.silver||0} argintii</p></details></section>`
+}
+function islandSectionNav(n,section,count){
+  return `<div class="i-card i-pager" id="islandProbe"><div><span class="i-kick">Misiunea ${n.nr}</span><b>Secțiunea ${section+1} din ${count}</b></div><div class="island-actions">
+  ${section>0?`<button type="button" class="i-ghost" data-island-section="${section}">← Anterioara</button>`:''}
+  ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}">Următoarea →</button>`:''}</div></div>`
+}
+
 function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
   const curI=NODES.findIndex((n,i)=>inT(n)&&unlocked(i)&&!isDone(n.key));
+  if(TRACK==='en'&&islandsOn)return renderIslandMap(curI);
   let h=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>${TRACK==='en'?'Engleză: de la B1 spre B2, câte o misiune de 40–60 de minute.':C.planets.length+' planete, 26 de misiuni și 3 stații de control până la olimpiadă.'}</p></div></section>`;
   if(EN)h+=`<div class="tabs" role="tablist"><button data-track="mate" class="${TRACK==='mate'?'on':''}" role="tab">Matematică</button><button data-track="en" class="${TRACK==='en'?'on':''}" role="tab">Engleză</button></div>`;
+  if(TRACK==='en')h+='<div class="island-actions"><button class="ghost" data-islands="on" type="button">Încearcă harta nouă</button></div>';
   if(curI>=0){const n=NODES[curI];h+=`<button class="pri next" style="width:100%" data-go="${n.key}">Continuă: ${n.en?'Engleză '+n.nr+' · '+escT(n.em.tema):n.type==='boss'?escT(n.boss.titlu):'Misiunea '+n.nr+' · '+escT(C.fise[n.nr].tema)}</button>`}
   else h+=`<p class="note next">Toate misiunile sunt îndeplinite. Bravo, ${escT(S.name||'explorator')}!</p>`;
   h+=`<div id="dailyCard"></div><div id="badgeStrip"></div><a class="guide" href="ghid/">📖 Ghidul exploratorului: regulile jocului, pe scurt</a><p class="sync" id="sync"></p><div class="path">`;
   let lastPl=-1;
   if(TRACK==='en'){h+=`<div class="planet"><div class="ph"><span class="orb" style="background:#7ad3ff"></span><span><b>Insula Engleză</b><small>B1 Preliminary → B2 First · 2 misiuni pe săptămână</small></span></div>`+(EN.ref?`<button class="ghost" data-go="gramatica" style="width:100%;margin:4px 0 8px">📘 Gramatica pe scurt: timpuri, verbe neregulate, reguli</button>`:'');
     NODES.forEach((n,i)=>{if(!n.en)return;const m=S.m[n.key],ok=unlocked(i);
-      h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}"><span class="n">${n.nr}</span><span class="t"><b>${escT(n.em.tema)}</b><small>${n.em.test?'<span class="tag">mini-test</span> · ':''}${n.em.probs.length} secțiuni · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${proofWaiting(m)?' · <span class="tag">compunerea așteaptă nota</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,21)}</span>`:''}</span></button>`});
+      h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}"><span class="n">${n.nr}</span><span class="t"><b>${escT(n.em.tema)}</b><small>${n.em.test?'<span class="tag">mini-test</span> · ':''}${n.em.probs.length} secțiuni · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${proofWaiting(m)?' · <span class="tag">compunerea așteaptă nota</span>':''}</small>${m&&m.done?`<span class="i-sub">${m.gold||0} ★ aurii · ${m.silver||0} ★ argintii</span>`:''}</span></button>`});
     h+='</div>'}
   NODES.forEach((n,i)=>{if(TRACK==='en'||n.en)return;const pl=C.planets[n.pl];if(n.pl!==lastPl){if(lastPl>=0)h+='</div>';lastPl=n.pl;
       h+=`<div class="planet"><div class="ph"><span class="orb" style="background:${COLORS[n.pl%COLORS.length]}"></span><span><b>Planeta ${escT(pl.name)}</b><small>Săptămâna ${pl.w} · ${escT(pl.sub)}</small></span></div>`}
@@ -351,9 +434,7 @@ function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRA
     else{const f=C.fise[n.nr];h+=`<button class="mis ${ok?'':'lock'} ${i===curI?'cur':''}" data-go="${n.key}">
       <span class="n">${n.nr}</span><span class="t"><b>${escT(f.tema)}</b><small>${n.type==='grid'?'Grilă · 12 întrebări':'3 probe'} · ${ok?(m&&m.done?'Îndeplinită':'Disponibilă'):'Blocată'}${openTwins(n.key)?' · <span class="tag">geamănă de rezolvat</span>':''}${m&&m.done&&m.silver?' · <span class="tag">cu ajutor</span>':''}${proofWaiting(m)?' · <span class="tag">așteaptă confirmarea părintelui</span>':''}</small>${m&&m.done?`<span class="stars mstars">${starsHTML(m.gold||0,m.silver||0,9)}${m.solo?' <span class="solo">SOLO</span>':''}</span>`:''}</span></button>`}});
   h+=TRACK==='en'?'</div>':'</div></div>';$('#app').innerHTML=h;loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
-  $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
-  $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(!unlocked(i)&&!parentMode){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go});
-  const cur=$('.mis.cur');if(cur&&window.scrollY<10)setTimeout(()=>{},0)}
+  bindMapNavigation()}
 
 /* ---------- cronometru ---------- */
 function stopTick(){if(tick){clearInterval(tick);tick=null;touch()}}
@@ -366,16 +447,24 @@ const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60)
 /* ---------- misiune ---------- */
 function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(unlocked(i)||parentMode)){location.hash='harta';return}
   curKey=key;const n=NODES[i],m=ms(key),d=nodeData(n),boss=n.type==='boss',limit=boss?10800:3600;
-  let h=`<div class="mhead"><button class="back" data-back>← Harta</button>
+  const island=n.en&&islandsOn&&!parentMode, parsed=island&&parseIsland(),candidate=parsed&&parsed.key===key?parsed.section:null;
+  const section=Number.isInteger(candidate)&&candidate>=0&&candidate<d.probs.length?candidate:null;
+  let h=`${island?'<div class="island-ui">':''}<div class="mhead"><button class="back" data-back>${island&&section!==null?'← Traseu':'← Harta'}</button>
    <small>${n.en?'Engleză · Misiunea '+n.nr:boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
    <h2>${escT(boss?d.titlu:d.tema)}</h2>${boss?`<p class="note">${escT(d.sub)}</p>`:''}</div>
    <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
   if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
      ${d.link?`<p><a href="${d.link}" target="_blank" rel="noopener">Deschide subiectul oficial (PDF)</a></p>`:''}</div>`}
-  else if(n.en)h+=(d.test&&d.intro?`<div class="card"><p style="margin:0">⏱️ ${d.intro}</p></div>`:'')+`<p class="note">Lucrează în ordine: citește regula din fiecare secțiune, apoi răspunde. Butonul „Răspunsurile” arată soluțiile secțiunii, dar după el întrebările nerezolvate nu mai aduc cristale. Ascultarea o poți porni de cel mult două ori. La variante, ca la examen, contează prima alegere: a doua încercare aduce jumătate, a treia nimic. Compunerea o trimiți părintelui.</p><div class="steps">Înainte să trimiți ceva scris, recitește-l: litere mari (I, English, Monday), apostroful (don't, it's, I'm) și ortografia. La examen, greșelile de atenție costă puncte.</div>`;
+  else if(n.en)h+=(d.test&&d.intro&&(!island||section===null)?`<div class="card"><p style="margin:0">⏱️ ${d.intro}</p></div>`:'')+`<p class="note">Lucrează în ordine: citește regula din fiecare secțiune, apoi răspunde. Butonul „Răspunsurile” arată soluțiile secțiunii, dar după el întrebările nerezolvate nu mai aduc cristale. Ascultarea o poți porni de cel mult două ori. La variante, ca la examen, contează prima alegere: a doua încercare aduce jumătate, a treia nimic. Compunerea o trimiți părintelui.</p><div class="steps">Înainte să trimiți ceva scris, recitește-l: litere mari (I, English, Monday), apostroful (don't, it's, I'm) și ortografia. La examen, greșelile de atenție costă puncte.</div>`;
   else if(n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. La întrebările cu variante gândește înainte să apeși: a doua încercare aduce jumătate, a treia nimic. Probleme în plus: ${escT(d.sursa)}.</p><div class="steps">Ca la concurs: pe foaie scrii toți pașii, nu doar rezultatul. Și o rezolvare parțială primește puncte, iar un rezultat scris fără pași poate pierde puncte, chiar dacă e corect. Pașii te feresc și de greșelile de neatenție.</div>`;
-  if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
-  h+=`<p class="sync" id="sync"></p>`;$('#app').innerHTML=h;math($('#app'));bindMission(n);if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
+  if(island){if(section===null){h+=islandTrail(n)}else{h+=islandSectionNav(n,section,d.probs.length)+probHTML(n,d.probs[section],section,m,boss)}}
+  else if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
+  h+=`<p class="sync" id="sync"></p>${island?'</div>':''}`;$('#app').innerHTML=h;math($('#app'));bindMission(n);
+  if(island){
+    $('[data-back]').onclick=()=>tryQuickNav(()=>{location.hash=section===null?'harta':key});
+    $$('[data-island-section]').forEach(b=>b.onclick=()=>tryQuickNav(()=>{location.hash=key+'/proba/'+b.dataset.islandSection}));
+  }
+  if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
 
 function unitTools(n,pr,pi,p,u,boss,multi){const idx=uHints(pr,u),seen=Math.min(idx.length,uSeen(p,u)),L=multi?uLbl(u):'';
   let h=idx.length?`<div class="hints">${idx.slice(0,seen).map((i,k)=>`<div class="hint"><b>Indiciul ${k+1}${L}.</b> ${pr.hints[i]}</div>`).join('')}</div>`:'',b='';
@@ -657,7 +746,7 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoc
   $$('[data-model]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.model);if(playClip(g.part.demo,()=>{b.disabled=false}))b.disabled=true});
   $$('[data-recsend]').forEach(b=>b.onclick=()=>recSend(n,b.dataset.recsend,get(b.dataset.recsend),rr,b));
   $$('[data-recagain]').forEach(b=>b.onclick=()=>{removeRecDraft(n.key+':'+b.dataset.recagain);rr()});
-  $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);
+  $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;touch();
     const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max;
     const coach=$('#wcoach_'+t.dataset.wdraft.replace(/:/g,'_'));if(coach)coach.innerHTML=writingAdvice(g.part,t.value)});
   $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;g.st.grade=null;
@@ -1023,6 +1112,7 @@ function showQuickNav(){
   const prior=history.state&&history.state.olimpUI;
   if(!prior||prior.hash!==hash)history.replaceState({...history.state,olimpUI:{hash,canBack:previous!==null&&previous!==hash}},'');
   uiRoute=hash;$('#olimpNav').hidden=!hash||hash==='#harta';
+  $('#olimpBack').textContent=islandsOn&&!parentMode&&parseIsland()?.section!=null?'← Traseu':'← Înapoi';
 }
 function restoreQuickScroll(result,hash,epoch,y){if(y===undefined)return;Promise.resolve(result).then(()=>requestAnimationFrame(()=>{
     if(stillOn(epoch,hash))window.scrollTo(0,y)})).catch(()=>{})}
@@ -1032,6 +1122,8 @@ function tryQuickNav(go){
   go()
 }
 $('#olimpBack').onclick=()=>tryQuickNav(()=>{
+  const en=islandsOn&&!parentMode&&parseIsland();
+  if(en){location.hash=en.section===null?'harta':en.key;return}
   const state=history.state&&history.state.olimpUI;
   if(state&&state.canBack)history.back();else location.hash='harta'
 });
@@ -1039,7 +1131,8 @@ $('#olimpHome').onclick=()=>tryQuickNav(()=>{location.hash='harta'});
 function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
   const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
-  if(h==='parinte')result=renderParent();else if(h==='zilnic')result=renderDaily();else if(h==='caiet')result=renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)result=renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))result=renderMission(h);else result=renderMap();
+  if(h==='parinte')result=renderParent();else if(h==='zilnic')result=renderDaily();else if(h==='caiet')result=renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)result=renderGrammar();else if(/^e\d+\/proba\/[1-9][0-9]{0,2}$/.test(h)){if(!parentMode){TRACK='en'}result=renderMission(h.split('/')[0])}
+  else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h)){if(/^e\d+$/.test(h)&&islandsOn&&!parentMode)TRACK='en';result=renderMission(h)}else result=renderMap();
   renderTop();restoreQuickScroll(result,hash,epoch,y)}
 /* ---------- „Gramatica pe scurt” (planul A3): timpurile pe axa timpului, verbele neregulate, regulile din misiuni; se poate printa ---------- */
 const TL={habit:['dots','dots','dots'],now:['','dot',''],past:['dot','',''],past_span:['on','',''],past_now:['on','on',''],before_past:['dot','',''],future:['','','dot'],past_habit:['dots','','']};
@@ -1058,7 +1151,7 @@ function renderGrammar(){curKey=null;if(tick){clearInterval(tick);tick=null}cons
 addEventListener('hashchange',route);
 $('#cryBtn').onclick=showCry;
 $('#btnParent').onclick=parentGate;
-document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();flush();return}
+document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();return}if(dirty&&!writing){flush();return}
   if(location.hash==='#parinte'){refreshParent();return}
   const epoch=routeEpoch,hash=location.hash,app=$('#app');
   if(RECNOW||activeClip||mediaBusy(app)||editing(app)||$('#modalRoot').innerHTML)return;
