@@ -40,19 +40,23 @@ async def main():
             assert not await page.locator("#atlas-zone-0").is_visible()
             assert await page.locator("[data-atlas-zone='1']").get_attribute("aria-pressed")=="true"
             assert await avatar.get_attribute("style")!=starting
-            assert await page.locator("#atlas-zone-1 [data-go]").first.is_disabled()
+            assert await page.locator("#atlas-zone-1 ol [data-go]").first.is_disabled()
             await page.locator("[data-atlas-zone='0']").tap()
             assert await page.locator("#atlas-zone-0").is_visible()
             if os.environ.get("OLIMP_SHOTS") and width==390:
                 await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-harta.png",animations="disabled")
             assert "11 secțiuni" in await page.locator("#islandMap .i-card").first.inner_text()
+            assert not await page.locator("#atlas-zone-0 .map-other").evaluate("(el)=>el.open")
+            assert not await page.locator("#islandMap").get_by_text("10 pe zi").count()
+            await page.locator("#atlas-zone-0 .map-other summary").tap()
             await page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
-            await page.locator("#olimpMapTop").wait_for()
-            up_box=await page.locator("#olimpMapTop").bounding_box()
-            assert 0<up_box["y"]<740 and up_box["height"]>=44
-            await page.locator("#olimpMapTop").tap()
-            await page.wait_for_function("window.scrollY===0")
+            if await page.evaluate("scrollY>100"):
+                await page.locator("#olimpMapTop").wait_for()
+                up_box=await page.locator("#olimpMapTop").bounding_box()
+                assert 0<up_box["y"]<740 and up_box["height"]>=44
+                await page.locator("#olimpMapTop").tap()
+                await page.wait_for_function("window.scrollY===0")
             assert not await page.locator("#olimpMapTop").is_visible()
             assert not await page.locator("#olimpBack").is_visible()
             assert await page.locator('#islandMap li [data-go=e2]').is_disabled()
@@ -145,6 +149,12 @@ async def main():
                     await other.locator("#guideUp").tap()
                     await other.wait_for_function("window.scrollY===0")
                 await other.close()
+            await page.locator("#who").tap()
+            assert await page.locator("#modalRoot [data-profile-route=zilnic]").is_visible()
+            assert await page.locator("#modalRoot [data-profile-route=caiet]").is_visible()
+            if os.environ.get("OLIMP_SHOTS") and width==390:
+                await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/profil-explorator.png",animations="disabled")
+            await page.locator("#profileView summary").tap()
             await page.locator("[data-islands=off]").click()
             await page.wait_for_selector("[data-islands=on]")
             assert await page.locator("#islandMap").count()==0
@@ -172,7 +182,7 @@ async def main():
         await page.goto(BASE+"#harta")
         await page.locator("[data-track=en]").click()
         await page.locator("[data-islands=on]").click()
-        await page.locator("#atlas-zone-0 [data-go=e1]").click()
+        await page.locator("#atlas-zone-0 [data-map-focus][data-go=e1]").click()
         await page.locator("#islandTrail li [data-island-section='1']").click()
         answers=json.loads((Path(__file__).resolve().parents[1]/"server/english_answers.json").read_text())["e1"]["probs"][0]["parts"]
         for j,q in enumerate(answers):

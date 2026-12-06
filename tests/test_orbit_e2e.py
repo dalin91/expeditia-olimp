@@ -38,13 +38,16 @@ async def main():
             assert await page.locator("[data-planet]").count()==3
             await page.locator('[data-orbit-sector="0"]').tap()
             assert await page.locator('#orbitMissions [data-go=f2]').is_disabled()
+            assert not await page.locator('#orbitMissions .map-other').evaluate("(el)=>el.open")
+            assert await page.locator("#orbitMap [data-map-focus]").count()==1
+            assert not await page.locator("#orbitMap").get_by_text("10 pe zi").count()
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1")
             if os.environ.get("OLIMP_SHOTS") and width==390:
                 await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/observator-harta.png",animations="disabled")
             await page.evaluate("location.hash='f2/proba/1'")
             await page.wait_for_url("**/#harta")
-            await page.locator("#orbitMissions [data-go=f1]").tap()
+            await page.locator("#orbitMissions [data-map-focus][data-go=f1]").tap()
             await page.locator("#mathTrail").wait_for()
             assert await page.locator("#mathTrail li").count()==3
             assert await page.locator('[id^="pr"].card').count()==0
@@ -78,6 +81,14 @@ async def main():
             await page.locator("#islandMap [data-track=mate]").tap()
             await page.locator("#orbitMap").wait_for()
             assert await get_theme()=="#221622"
+            await page.locator("#who").tap()
+            await page.locator("[data-profile-route=caiet]").tap()
+            await page.wait_for_url("**/#caiet")
+            await page.get_by_role("heading",name="📒 Caietul de greșeli").wait_for()
+            await page.locator("#olimpBack").tap()
+            await page.locator("#orbitMap").wait_for()
+            await page.locator("#who").tap()
+            await page.locator("#profileView summary").tap()
             await page.locator("[data-math-ui=off]").tap()
             await page.locator("[data-math-ui=on]").wait_for()
             await page.locator(".mis[data-go=f1]").tap()
