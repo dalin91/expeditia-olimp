@@ -148,6 +148,14 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 .back{background:transparent;padding:8px 6px;font-weight:800}
 .sync{font-size:12px;color:var(--mute)}
 @media(max-width:420px){.hero .txt{max-width:70%}.mis{margin-left:44px;width:calc(100% - 44px)}}
+/* Navigarea păstrează rutele și regulile existente. */
+#olimpNav{max-width:680px;margin:0 auto;padding:0 16px 6px;display:flex;gap:8px;align-items:center}
+#olimpNav[hidden]{display:none}
+#olimpNav button{font-size:.875rem;min-height:44px;padding:4px 12px}
+#olimpNav .nav-end{margin-inline-start:auto}
+.wcoach{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+.wcoach summary{cursor:pointer;color:var(--acc2);font-weight:800;min-height:32px}
+@media print{#olimpNav,.wcoach{display:none!important}}
 </style>
 </head>
 <body>
@@ -159,7 +167,10 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
   <span class="pill" title="Stele">★ <span id="starTot">0</span></span>
   <button class="pill cry" id="cryBtn" title="Cristalele tale" aria-label="Cristalele tale">💎 <span id="cryTot">0</span></button>
   <button class="ghost" id="btnParent" aria-label="Zona părintelui" style="padding:8px 12px;font-size:14px;font-weight:800">Părinte</button>
-</div></header>
+</div><nav id="olimpNav" aria-label="Navigare în joc" hidden>
+  <button class="ghost" type="button" id="olimpBack">← Înapoi</button>
+  <button class="ghost nav-end" type="button" id="olimpHome">Hartă</button>
+</nav></header>
 <main class="wrap" id="app"><p class="note" style="padding-top:30px">Se încarcă harta stelară…</p></main>
 <div id="modalRoot"></div>
 <script>
@@ -526,13 +537,26 @@ function playClip(url,onend,onstart){if(activeClip)return false;const a=new Audi
   a.onplaying=()=>{if(activeClip!==a||started)return;started=true;if(onstart)onstart()};
   a.onended=()=>fin();a.onerror=()=>fin('Înregistrarea nu s-a putut reda. Verifică legătura cu serverul.');
   a.play().catch(()=>fin('Apasă din nou pe „Ascultă”.'));return true}
+function writingAdvice(part,text){
+  const words=(String(text||'').match(/[A-Za-z']+/g)||[]).length;
+  if(!words)return '<p class="note">Scrie câteva propoziții, apoi verifică ce poți îmbunătăți.</p>';
+  const items=lintEN(text).slice(0,3);
+  const length=words<part.min?'Mai dezvoltă o idee cu un exemplu.':words>part.max?'Caută o propoziție repetată sau un detaliu pe care îl poți scurta.':'';
+  return (length?'<p class="note">'+length+'</p>':'')+(items.length?lintHTML(items):'<p class="note">Nu am găsit greșeli dintre cele pe care le verific automat.</p>')+
+    '<p class="note">Recitește cerința: am răspuns la fiecare punct? Ideile sunt în ordine? Sugestiile nu sunt o notă.</p>';
+}
+function writingCoach(part,text,id=''){
+  return `<details class="wcoach"><summary>Sugestii pentru compunere</summary><div${id?' id="'+id+'"':''}>${writingAdvice(part,text)}</div></details>`;
+}
 function writeHTML(pi,sc,part,j,st,key){const wc=t=>(String(t||'').match(/[A-Za-z']+/g)||[]).length;
-  if(st.sub&&st.grade!==0){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'')+noteHTML(st);
-    return `<div class="pstat wait">Trimisă părintelui · așteaptă nota. Uită-te la model și la lista de verificare de mai jos.</div>`}
+  const submittedCoach=st.sub&&(st.text||st.draft)?writingCoach(part,st.text||st.draft):'';
+  if(st.sub&&st.grade!==0){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'')+noteHTML(st)+submittedCoach;
+    return `<div class="pstat wait">Trimisă părintelui · așteaptă nota. Uită-te la model și la lista de verificare de mai jos.</div>`+submittedCoach}
   const redo=st.sub&&st.grade===0?`<div class="pstat fb no">Părintele a cerut să o scrii din nou.</div>`+noteHTML(st):'';
-  const n=wc(st.draft);
+  const n=wc(st.draft),node=NODES.find(x=>x.key===curKey),isTest=node&&nodeData(node).test;
+  const coach=!parentMode&&!isTest?writingCoach(part,st.draft||'','wcoach_'+key.replace(/:/g,'_')):'';
   return redo+`<textarea class="wr" id="wr_${key.replace(/:/g,'_')}" data-wdraft="${key}" autocapitalize="sentences" spellcheck="false" placeholder="Scrie aici (${part.min}–${part.max} de cuvinte)">${escT(st.draft||'')}</textarea>
-   <p class="wc note" id="wc_${key.replace(/:/g,'_')}">${n} cuvinte · cerut ${part.min}–${part.max}</p><div class="row"><button class="pri" data-wsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button></div>`}
+   <p class="wc note" id="wc_${key.replace(/:/g,'_')}">${n} cuvinte · cerut ${part.min}–${part.max}</p>${coach}<div class="row"><button class="pri" data-wsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button></div>`}
 const PHOTOS={};   // poza aleasă, până la trimitere (doar în memorie)
 const GRADE_TXT={3:'Complet',2:'Jumătate',0:'Nu e încă bună'};
 function proofHTML(pi,sc,part,j,st,solShown,key){const c=part.c,cs=st.c||{},cid=`p${pi}${sc}c_${j}`,ckey=`${pi}:${sc}c:${j}`,cres=cs.ok||cs.gave,cpend=cs.pend!=null&&!cs.ok;
@@ -634,7 +658,8 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoc
   $$('[data-recsend]').forEach(b=>b.onclick=()=>recSend(n,b.dataset.recsend,get(b.dataset.recsend),rr,b));
   $$('[data-recagain]').forEach(b=>b.onclick=()=>{removeRecDraft(n.key+':'+b.dataset.recagain);rr()});
   $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);
-    const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max});
+    const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max;
+    const coach=$('#wcoach_'+t.dataset.wdraft.replace(/:/g,'_'));if(coach)coach.innerHTML=writingAdvice(g.part,t.value)});
   $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;g.st.grade=null;
     if(!txt){toast('Scrie întâi compunerea.');return}
     const issues=lintEN(txt);if(g.st.lint0==null){g.st.lint0=issues.length;touch()}
@@ -990,9 +1015,32 @@ function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibi
       toast('Gata! Acum deschide aceeași adresă pe telefonul copilului și adaugă jocul pe ecranul principal.')}catch(e){$('#sE').textContent=e.message}}}
 
 /* ---------- rutare ---------- */
+let uiRoute=null;const uiScroll=new Map();
+if('scrollRestoration' in history)history.scrollRestoration='manual';
+addEventListener('scroll',()=>{if(uiRoute===location.hash)uiScroll.set(uiRoute,window.scrollY)},{passive:true});
+function showQuickNav(){
+  const hash=location.hash,previous=uiRoute;
+  const prior=history.state&&history.state.olimpUI;
+  if(!prior||prior.hash!==hash)history.replaceState({...history.state,olimpUI:{hash,canBack:previous!==null&&previous!==hash}},'');
+  uiRoute=hash;$('#olimpNav').hidden=!hash||hash==='#harta';
+}
+function restoreQuickScroll(result,hash,epoch,y){if(y===undefined)return;Promise.resolve(result).then(()=>requestAnimationFrame(()=>{
+    if(stillOn(epoch,hash))window.scrollTo(0,y)})).catch(()=>{})}
+function tryQuickNav(go){
+  if(RECNOW){toast('Oprește întâi înregistrarea. Pentru vorbire, ciorna rămâne disponibilă în probă.');return}
+  if(parentMode&&$('#app [data-dirty="1"]')){confirmBox('Părăsești pagina?','Ai modificări nesalvate în Zona Părinte.','Părăsește pagina',go);return}
+  go()
+}
+$('#olimpBack').onclick=()=>tryQuickNav(()=>{
+  const state=history.state&&history.state.olimpUI;
+  if(state&&state.canBack)history.back();else location.hash='harta'
+});
+$('#olimpHome').onclick=()=>tryQuickNav(()=>{location.hash='harta'});
 function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
+  const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
-  if(h==='parinte')renderParent();else if(h==='zilnic')renderDaily();else if(h==='caiet')renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
+  if(h==='parinte')result=renderParent();else if(h==='zilnic')result=renderDaily();else if(h==='caiet')result=renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)result=renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))result=renderMission(h);else result=renderMap();
+  renderTop();restoreQuickScroll(result,hash,epoch,y)}
 /* ---------- „Gramatica pe scurt” (planul A3): timpurile pe axa timpului, verbele neregulate, regulile din misiuni; se poate printa ---------- */
 const TL={habit:['dots','dots','dots'],now:['','dot',''],past:['dot','',''],past_span:['on','',''],past_now:['on','on',''],before_past:['dot','',''],future:['','','dot'],past_habit:['dots','','']};
 function renderGrammar(){curKey=null;if(tick){clearInterval(tick);tick=null}const R=EN.ref;
