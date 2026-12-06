@@ -179,20 +179,37 @@ function clearTok(){try{sessionStorage.removeItem(TK);localStorage.removeItem(TK
 async function api(method,path,body,auth){const h={'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+getTok();
   const r=await fetch(path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(j.error||('Eroare '+r.status));e.status=r.status;throw e}return j}
+let syncBase={}, syncMutation=0;
+const cloneProgress=m=>JSON.parse(JSON.stringify(m||{}));
+const mapValue=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+function progressPatch(base,next,path=[],out=[]){
+  for(const k of Object.keys(next)){const a=base[k],b=next[k],at=[...path,k];
+    if(mapValue(b)){progressPatch(mapValue(a)?a:{},b,at,out);continue}
+    if(JSON.stringify(a)!==JSON.stringify(b))out.push([at,b]);}
+  return out}
 function loadCache(){try{return JSON.parse(localStorage.getItem('olimp-cache')||'null')}catch(e){return null}}
-function cache(){try{localStorage.setItem('olimp-cache',JSON.stringify({m:S.m,dirty,set:SET}))}catch(e){}}
+function cache(){try{localStorage.setItem('olimp-cache',JSON.stringify({m:S.m,dirty:dirty||writing,set:SET,base:syncBase}))}catch(e){}}
 function saveLocal(){cache()}
-function touch(){dirty=true;cache();clearTimeout(saveTimer);saveTimer=setTimeout(flush,1200)}
+function scheduleSave(delay){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;flush()},delay)}
+function touch(){syncMutation++;dirty=true;cache();scheduleSave(1200)}
 async function flush(){if(writing||!dirty)return;writing=true;dirty=false;cache();
-  try{await api('PUT','/api/progress',{progress:{m:S.m}});setSync('Progresul este salvat pe server')}
-  catch(e){dirty=true;cache();setSync('Serverul nu răspunde. Progresul se păstrează pe acest telefon și se trimite când revine legătura.');clearTimeout(saveTimer);saveTimer=setTimeout(flush,15000)}
-  writing=false;if(dirty&&!saveTimer){saveTimer=setTimeout(flush,1200)}}
+  let delay=1200;const sent=cloneProgress(S.m),patch=progressPatch(syncBase,sent);
+  try{if(patch.length)await api('PUT','/api/progress',{patch});syncBase=sent;setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')}
+  catch(e){dirty=true;delay=15000;setSync(e.status===409?'Redeschide aplicația ca să încarci ultima versiune.':'Salvarea pe server nu a reușit. Progresul se păstrează pe acest telefon; aplicația va reîncerca.')}
+  finally{writing=false;cache();if(dirty)scheduleSave(delay)}}
 function recomputeAll(){Object.keys(S.m).forEach(k=>{const n=NODES.find(x=>x.key===k);if(n)recompute(n)})}
 function applyState(st){SET=st.settings||SET;ROBO=!!st.robo;if(st.cv&&X.cv!==st.cv){X.sol={};X.tw={};X.cv=st.cv;saveX()}const loc=loadCache();
-  if(loc&&loc.dirty){S.m=loc.m||{};dirty=true;flush()}else S.m=(st.progress&&st.progress.m)||{};
+  if(loc&&loc.dirty){S.m=loc.m||{};syncBase=loc.base||{};dirty=true;flush()}else{S.m=(st.progress&&st.progress.m)||{};syncBase=cloneProgress(S.m)}
   S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll();cache()}
-async function pull(){if(dirty||writing)return false;try{applyState(await api('GET','/api/state'));processPending();loadCry();return true}catch(e){setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');return false}}
+async function pull(){if(dirty||writing)return false;try{const version=syncMutation,st=await api('GET','/api/state');if(dirty||writing||syncMutation!==version)return false;applyState(st);processPending();loadCry();return true}catch(e){setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');return false}}
 function setSync(t){const el=$('#sync');if(el)el.textContent=t}
+function keepInput(scope,el){const k='olimp-input:'+scope+':'+el.id;if(!el.disabled){try{const v=localStorage.getItem(k);if(v!==null)el.value=v}catch(e){}}
+  el.addEventListener('input',()=>{try{localStorage.setItem(k,el.value)}catch(e){}});
+  return ()=>{try{localStorage.removeItem(k)}catch(e){}}}
+let routeEpoch=0;
+function stillOn(epoch,hash){return routeEpoch===epoch&&location.hash===hash}
+function mediaBusy(el){return !!el&&Array.from(el.querySelectorAll('audio,video')).some(a=>!a.ended&&(!a.paused||a.currentTime>0))}
+function editing(el){const a=document.activeElement;return !!(el&&a&&el.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 function ms(key){return S.m[key]||(S.m[key]={p:{},done:false,t:0,stars:0})}
 function ps(m,i){return m.p[i]||(m.p[i]={h:0,ai:0,sol:false,parts:{}})}
 function pt(p,j){return p.parts[j]||(p.parts[j]={ok:false,tries:0,gave:false,self:null,val:''})}
@@ -452,6 +469,19 @@ async function readToggle(n,key,g,rr){const id=n.key+':'+key;
     if(el)el.textContent='● 0:'+String(Math.floor(RECNOW.secs)).padStart(2,'0');if(RECNOW.secs>15)RECNOW.mr.stop()},250);
   mr.start(500);rr()}
 const RECS={},READBUSY={};let RECNOW=null;
+const recDrafts=(()=>{let db;
+  function open(){if(!db)db=new Promise((ok,no)=>{const r=indexedDB.open('olimp-audio-drafts',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('records');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return db}
+  async function step(mode,op){const cx=await open();return new Promise((ok,no)=>{const t=cx.transaction('records',mode),r=op(t.objectStore('records'));
+    t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})}
+  return {put:(id,blob)=>step('readwrite',o=>o.put({blob,ts:Date.now()},id)),remove:id=>step('readwrite',o=>o.delete(id)),
+    list:()=>step('readonly',o=>o.getAllKeys()).then(keys=>Promise.all(keys.map(id=>step('readonly',o=>o.get(id)).then(r=>[id,r]))))};
+})();
+function removeRecDraft(id){if(RECS[id])URL.revokeObjectURL(RECS[id].url);delete RECS[id];recDrafts.remove(id).catch(()=>{})}
+async function restoreRecDrafts(){try{const rows=await recDrafts.list();for(const [id,r] of rows){
+    if(!r||!r.blob||Date.now()-r.ts>7*86400000){recDrafts.remove(id).catch(()=>{});continue}
+    if(!RECS[id])RECS[id]={blob:r.blob,url:URL.createObjectURL(r.blob)};
+  }}catch(e){}}
 const GRADE_EN={3:'Foarte bun',2:'Bun, cu de lucru',0:'De refăcut'};
 const noteHTML=st=>st.note?`<div class="steps"><b>Mesaj de la părinte:</b> ${escT(st.note)}</div>`:'';
 const speakSecs=(part,st)=>st&&st.partner&&/Partea 3/.test(part.q||'')?180:part.secs;   // modul cu partener: partea 3 ține cât la examen
@@ -479,7 +509,7 @@ async function recToggle(n,key,g,rr){const id=n.key+':'+key;
   const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];RECNOW={key:id,mr,secs:0,t0:Date.now()};
   mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(RECNOW.tm);const blob=new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]});
-    RECNOW=null;if(blob.size<1000){toast('Înregistrarea e prea scurtă. Încearcă din nou.');rr();return}RECS[id]={blob,url:URL.createObjectURL(blob)};rr()};
+    RECNOW=null;if(blob.size<1000){toast('Înregistrarea e prea scurtă. Încearcă din nou.');rr();return}RECS[id]={blob,url:URL.createObjectURL(blob)};recDrafts.put(id,blob).catch(()=>toast('Ciorna audio rămâne doar în această pagină. Trimite-o înainte de a închide.'));rr()};
   RECNOW.tm=setInterval(()=>{if(!RECNOW)return;RECNOW.secs=(Date.now()-RECNOW.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
     const tg=speakSecs(g.part,g.st),f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
     if(el)el.textContent='● '+f(RECNOW.secs)+' / ~'+f(tg);if(RECNOW.secs>tg+30)RECNOW.mr.stop()},250);
@@ -487,12 +517,15 @@ async function recToggle(n,key,g,rr){const id=n.key+':'+key;
   mr.start();rr()}
 async function recSend(n,key,g,rr,b){const r=RECS[n.key+':'+key];if(!r)return;b.disabled=true;
   const data=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(r.blob)});
-  try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,audio:data});g.st.sub=true;g.st.grade=null;delete RECS[n.key+':'+key];afterChange(n,rr);
+  try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,audio:data});g.st.sub=true;g.st.grade=null;removeRecDraft(n.key+':'+key);afterChange(n,rr);
     toast('Am trimis înregistrarea părintelui. Primești nota când o ascultă.')}
   catch(e){b.disabled=false;toast(e.status?e.message:'Nu am putut trimite: nu e legătură cu serverul. Înregistrarea e păstrată; încearcă din nou.')}}
-function playClip(url,onend){const a=new Audio(url);let done=false,tm=null;const fin=()=>{if(done)return;done=true;clearTimeout(tm);onend&&onend()};
-  a.onloadedmetadata=()=>{if(isFinite(a.duration))tm=setTimeout(fin,(a.duration+4)*1000)};   // siguranță dacă „ended” nu vine
-  a.onended=fin;a.onerror=()=>{toast('Înregistrarea nu s-a putut porni. Verifică legătura cu serverul.');fin()};a.play().catch(()=>{toast('Apasă din nou pe „Ascultă”.');fin()})}
+let activeClip=null;
+function playClip(url,onend,onstart){if(activeClip)return false;const a=new Audio(url);activeClip=a;let started=false;
+  const fin=(msg)=>{if(activeClip!==a)return;activeClip=null;if(msg)toast(msg);onend&&onend()};
+  a.onplaying=()=>{if(activeClip!==a||started)return;started=true;if(onstart)onstart()};
+  a.onended=()=>fin();a.onerror=()=>fin('Înregistrarea nu s-a putut reda. Verifică legătura cu serverul.');
+  a.play().catch(()=>fin('Apasă din nou pe „Ascultă”.'));return true}
 function writeHTML(pi,sc,part,j,st,key){const wc=t=>(String(t||'').match(/[A-Za-z']+/g)||[]).length;
   if(st.sub&&st.grade!==0){if(st.grade!=null)return `<div class="pstat fb ok">Notată de părinte: ${({3:'Foarte bună',2:'Bună, cu de lucru'})[st.grade]} · ${starStr(st.grade,3)}</div>`+(st.miss?`<div class="steps">Ideile sunt bune, dar sunt greșeli de scriere (majuscule, apostrof, ortografie). La examen contează, așa că recitește înainte să trimiți.</div>`:'')+noteHTML(st);
     return `<div class="pstat wait">Trimisă părintelui · așteaptă nota. Uită-te la model și la lista de verificare de mai jos.</div>`}
@@ -539,9 +572,10 @@ function preview(part,a,el){const P=part.p||{};if(!el)return;
     for(let i=0;i<R;i++){t+='<tr>';let s=0;for(let j=0;j<Cc;j++){const v=a[i*Cc+j];s+=v||0;t+=`<td>${v??''}</td>`}t+=part.k!=='cols'?`<td style="border:0;color:#b9b4e6">= ${s}</td>`:'';t+='</tr>'}
     if(part.k==='cols'){t+='<tr class="sum">';for(let j=0;j<Cc;j++){let s=0;for(let i=0;i<R;i++)s+=a[i*Cc+j]||0;t+=`<td>${s}</td>`}t+='</tr>'}el.innerHTML=t+'</table>'}}
 
-function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
+function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoch,hash=location.hash;const rr=()=>{if(!stillOn(epoch,hash))return;const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
   $('[data-back]').onclick=()=>location.hash='harta';
   if(n.type==='grid'){bindGrid(n,m);return}
+  const drafts=new Map($$('input[id^=in_]').map(el=>[el.id,keepInput(n.key,el)]));
   const get=key=>{const[a,sc0,b]=key.split(':'),pi=+a,j=+b,p=ps(m,pi),pr=probs[pi],sc=sc0[0];
     const base=sc==='t'?{part:twData(pr).parts[j],st:tpt(p,j)}:{part:pr.parts[j],st:pt(p,j)};
     if(sc0.length>1){base.st.c=base.st.c||{ok:false,tries:0,gave:false,val:''};return{pi,sc:sc0,j,p,pr,part:base.part.c,st:base.st.c,proof:base.st}}   // pasul de control
@@ -553,7 +587,7 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
     if(r.ok){g.st.ok=true;if(r.why)g.st.why=r.why;afterChange(n,rr)}
     else{btns.forEach(x=>x.disabled=false);const f=$(fbId(g));if(f){f.className='fb no';f.textContent=r.msg}onNo&&onNo();touch();
       if(!n.en&&g.sc==='o'&&g.st.tries===3&&g.p.h<3)toast('Ai încercat de 3 ori. Recitește enunțul și verifică fiecare pas înainte să ceri un indiciu.')}};
-  $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);send(g,inp.value,[b])});
+  $$('[data-chk]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.chk),inp=$('#in_p'+g.pi+g.sc+'_'+g.j);const val=inp.value;const clear=drafts.get(inp.id);if(clear)clear();send(g,val,[b])});
   $$('input[id^=in_]').forEach(inp=>{inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=inp.parentElement.querySelector('[data-chk]');if(b&&!b.disabled)b.click()}};
     const mm=inp.id.match(/^in_p(\d+)([ot])_(\d+)$/);if(!mm)return;const g=get(mm[1]+':'+mm[2]+':'+mm[3]);if(g.part.t==='arr'){const pv=$('#pv_p'+mm[1]+mm[2]+'_'+mm[3]);const up=()=>preview(g.part,nums(inp.value),pv);inp.oninput=up;up()}});
   $$('[data-pick]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.pick),all=$$('[data-pick="'+b.dataset.pick+'"]');
@@ -588,15 +622,17 @@ function bindMission(n){const m=ms(n.key),probs=partsOf(n);const rr=()=>{const y
   $$('[data-tgive]').forEach(b=>b.onclick=()=>{const p=ps(m,+b.dataset.tgive);confirmBox('Renunți la geamănă?','Stelele probei nu se mai recuperează.','Renunț',()=>{ensureTw(p).gave=true;afterChange(n,rr)})});
   $$('[data-self]').forEach(b=>b.onclick=()=>{const k=b.dataset.self.split(':'),g=get(k.slice(0,3).join(':'));g.st.self=+k[3];afterChange(n,rr)});
   $$('[data-selfdone]').forEach(b=>b.onclick=()=>{get(b.dataset.selfdone).st.self=3;afterChange(n,rr)});
-  $$('[data-play]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.play,p=ps(m,pi),pr=probs[pi];if(!parentMode){if((p.plays||0)>=2)return;p.plays=(p.plays||0)+1;touch()}
-    b.disabled=true;b.textContent='🔊 Ascultă cu atenție…';playClip(pr.audio,()=>rr())});
-  $$('[data-iplay]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.iplay);if(!parentMode){if((g.st.plays||0)>=2)return;g.st.plays=(g.st.plays||0)+1;touch()}
-    b.disabled=true;b.textContent='🔊 Ascultă…';playClip(g.part.audio,()=>rr())});
+  const listen=(b,url,st)=>{const count=!parentMode;if(count&&(st.plays||0)>=2)return;
+    const epoch=routeEpoch,hash=location.hash;
+    if(playClip(url,()=>{if(stillOn(epoch,hash))rr()},()=>{if(count){st.plays=(st.plays||0)+1;touch()}})){
+      b.disabled=true;b.textContent='🔊 Ascultă…'}};
+  $$('[data-play]').forEach(b=>b.onclick=()=>{const pi=+b.dataset.play;listen(b,probs[pi].audio,ps(m,pi))});
+  $$('[data-iplay]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.iplay);listen(b,g.part.audio,g.st)});
   $$('[data-rec]').forEach(b=>b.onclick=()=>recToggle(n,b.dataset.rec,get(b.dataset.rec),rr));
   $$('[data-read]').forEach(b=>b.onclick=()=>readToggle(n,b.dataset.read,get(b.dataset.read),rr));
-  $$('[data-model]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.model);b.disabled=true;playClip(g.part.demo,()=>{b.disabled=false})});
+  $$('[data-model]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.model);if(playClip(g.part.demo,()=>{b.disabled=false}))b.disabled=true});
   $$('[data-recsend]').forEach(b=>b.onclick=()=>recSend(n,b.dataset.recsend,get(b.dataset.recsend),rr,b));
-  $$('[data-recagain]').forEach(b=>b.onclick=()=>{delete RECS[n.key+':'+b.dataset.recagain];rr()});
+  $$('[data-recagain]').forEach(b=>b.onclick=()=>{removeRecDraft(n.key+':'+b.dataset.recagain);rr()});
   $$('[data-wdraft]').forEach(t=>t.oninput=()=>{const g=get(t.dataset.wdraft);g.st.draft=t.value;cache();clearTimeout(t._tm);t._tm=setTimeout(touch,1500);
     const c=$('#wc_'+t.dataset.wdraft.replace(/:/g,'_'));if(c)c.textContent=(t.value.match(/[A-Za-z']+/g)||[]).length+' cuvinte · cerut '+g.part.min+'–'+g.part.max});
   $$('[data-wsend]').forEach(b=>b.onclick=()=>{const g=get(b.dataset.wsend),txt=(g.st.draft||'').trim(),w=(txt.match(/[A-Za-z']+/g)||[]).length;g.st.grade=null;
@@ -699,10 +735,10 @@ function dCard(it){const st=it.st||{};
    <details ${it.subj==='mate'?'open':''}><summary class="note">${it.subj==='mate'?'Enunțul':'Textul și regula secțiunii'}</summary><div class="stmt">${it.ctx||''}</div></details>
    ${it.audio?`<audio controls preload="none" src="${it.audio}" style="width:100%;margin:6px 0"></audio>`:''}${it.iaudio?`<audio controls preload="none" src="${it.iaudio}" style="width:100%;margin:6px 0"></audio>`:''}
    <div class="q" style="margin:8px 0"><b>${it.q}</b></div>${dInput(it)}${fb}</section>`}
-async function renderDaily(){curKey=null;stopTick();$('#app').innerHTML='<p class="note">Se încarcă…</p>';let D;
-  try{D=await api('GET','/api/daily')}catch(e){$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>⚡ 10 pe zi</h2></div><p class="note">„10 pe zi” are nevoie de legătura cu serverul. Încearcă din nou puțin mai târziu.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
-  DAILY=D;drawDaily()}
-function drawDaily(){const D=DAILY,y=window.scrollY,nb=D.notebook||{};
+async function renderDaily(){const epoch=routeEpoch,hash=location.hash;curKey=null;stopTick();$('#app').innerHTML='<p class="note">Se încarcă…</p>';let D;
+  try{D=await api('GET','/api/daily')}catch(e){if(!stillOn(epoch,hash))return;$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>⚡ 10 pe zi</h2></div><p class="note">„10 pe zi” are nevoie de legătura cu serverul. Încearcă din nou puțin mai târziu.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
+  if(stillOn(epoch,hash)){DAILY=D;drawDaily()}}
+function drawDaily(){const epoch=routeEpoch,hash=location.hash,D=DAILY,y=window.scrollY,nb=D.notebook||{};
   let h=`<div class="mhead"><button class="back" data-back>← Harta</button><small>${new Date(D.date+'T12:00').toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'})}</small><h2>⚡ 10 pe zi</h2>
    <p class="note">5–7 minute. Întâi întrebările din caietul de greșeli care trebuie repetate azi, apoi câteva recapitulări. Ai două încercări; după a doua vezi răspunsul. Când le termini pe toate: +0,25 💎 și seria crește.${parentMode?' <b>Ca părinte doar vezi setul; îl rezolvă Robert.</b>':''}</p></div>`;
   h+=`<div class="card"><b>Azi: ${D.done} din ${D.total}</b>${D.completed?' · ✅ gata!':''}<div class="goal" style="display:block;margin:6px 0"><i style="width:${D.total?D.done/D.total*100:0}%"></i></div>
@@ -711,15 +747,18 @@ function drawDaily(){const D=DAILY,y=window.scrollY,nb=D.notebook||{};
   h+=D.items.map(dCard).join('');
   if(D.completed)h+=`<p class="fb ok" style="text-align:center;margin:12px 0 24px">Gata pe azi! Bravo! Revino mâine pentru setul următor.</p>`;
   $('#app').innerHTML=h;math($('#app'));$('[data-back]').onclick=()=>location.hash='harta';window.scrollTo(0,y);
-  const send=async(i,val,btns)=>{if(parentMode)return;btns.forEach(b=>b.disabled=true);let r;
+  const send=async(i,val,btns,clear)=>{if(parentMode)return;btns.forEach(b=>b.disabled=true);let r;
     try{r=await api('POST','/api/daily/check',{i,val})}catch(e){btns.forEach(b=>b.disabled=false);toast(e.status?e.message:'Nu e legătură cu serverul. Încearcă din nou.');return}
+    if(clear)clear();if(!stillOn(epoch,hash)||DAILY!==D)return;
     const it=DAILY.items.find(x=>x.i===i);it.st=r.st;DAILY.done=DAILY.items.filter(x=>x.st&&x.st.done).length;DAILY.completed=r.completed;
-    if(r.newly){toast('Gata pe azi! +0,25 💎');loadCry();try{const D=await api('GET','/api/daily');DAILY=D}catch(e){}}
-    drawDaily();if(!r.ok&&!r.st.done){const f=$('#dfb'+i);if(f){f.className='fb no';f.textContent=r.msg||'Mai încearcă.'}}};
-  $$('[data-dchk]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dchk,inp=$('#d'+i);if(!inp.value.trim())return;send(i,inp.value,[b])});
+    if(r.newly){toast('Gata pe azi! +0,25 💎');loadCry();try{const next=await api('GET','/api/daily');if(!stillOn(epoch,hash))return;DAILY=next}catch(e){}}
+    if(!stillOn(epoch,hash))return;drawDaily();if(!r.ok&&!r.st.done){const f=$('#dfb'+i);if(f){f.className='fb no';f.textContent=r.msg||'Mai încearcă.'}}};
+  $$('[data-dchk]').forEach(b=>{const i=+b.dataset.dchk,inp=$('#d'+i),clear=keepInput('zilnic:'+D.date,inp);
+    b.onclick=()=>{if(!inp.value.trim())return;send(i,inp.value,[b],clear)}});
   $$('[data-dpick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dpick;send(i,b.dataset.v,$$(`[data-dpick="${i}"]`))})}
-async function renderNotebook(){curKey=null;stopTick();let N;
-  try{N=await api('GET','/api/notebook')}catch(e){$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>📒 Caietul de greșeli</h2></div><p class="note">Caietul are nevoie de legătura cu serverul.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
+async function renderNotebook(){const epoch=routeEpoch,hash=location.hash;curKey=null;stopTick();let N;
+  try{N=await api('GET','/api/notebook')}catch(e){if(!stillOn(epoch,hash))return;$('#app').innerHTML=`<div class="mhead"><button class="back" data-back>← Harta</button><h2>📒 Caietul de greșeli</h2></div><p class="note">Caietul are nevoie de legătura cu serverul.</p>`;$('[data-back]').onclick=()=>location.hash='harta';return}
+  if(!stillOn(epoch,hash))return;
   const c=N.counts,row=x=>`<div class="card" style="padding:10px 12px;margin:6px 0"><p class="note" style="margin:0">${x.subj==='mate'?'🧮':'🇬🇧'} ${escT(x.mission)} · ${escT(x.label)}</p><div style="margin:4px 0">${x.q}</div>
     <p class="note" style="margin:0">${x.done?'✅ învățată':x.today?'De repetat azi, în „10 pe zi”':'Revine pe '+new Date(x.due+'T12:00').toLocaleDateString('ro-RO',{day:'numeric',month:'long'})} · repetarea ${Math.min(x.box,3)} din 3</p></div>`;
   const open=N.items.filter(x=>!x.done),done=N.items.filter(x=>x.done);
@@ -875,8 +914,12 @@ function writePf(x,i){const id=`pf${i}`;return `<div class="pf" id="${id}"><b>${
     ${x.check?`<p class="note" style="margin:8px 0 2px"><b>Verifică:</b></p><ul class="note" style="margin:0;padding-left:20px">${x.check.map(c=>`<li>${escT(c)}</li>`).join('')}</ul>`:''}
     ${x.sol?`<details><summary class="note">Model</summary><div class="sol">${x.sol}</div></details>`:''}
     ${gradeBox(x,i,'Greșeli de scriere: majuscule, apostrof, ortografie (Robert primește un mesaj)')}</div>`}
-async function loadProofs(){try{const r=await api('GET','/api/proofs',null,true);PROOFS=r.proofs}catch(e){PROOFS=PROOFS||[]}
-  const el=$('#proofsList');if(!el)return;el.innerHTML=proofsHTML();bindProofs()}
+function proofBusy(el){return !!(el&&(el.dataset.dirty||editing(el)||mediaBusy(el)))}
+async function loadProofs({refresh=false}={}){const el=$('#proofsList');if(!el||(refresh&&proofBusy(el)))return;
+  let next;try{next=(await api('GET','/api/proofs',null,true)).proofs}catch(e){return}
+  if(el!==$('#proofsList')||(refresh&&proofBusy(el)))return;
+  if(refresh&&JSON.stringify(next)===JSON.stringify(PROOFS))return;
+  PROOFS=next;el.innerHTML=proofsHTML();bindProofs()}
 function bindProofs(){(PROOFS||[]).forEach((x,i)=>{const box=$(`#pf${i}ph`);if(!box||!x.photo)return;const pid=`${x.key}:${x.pi}:${x.sc}:${x.j}:${x.submitted}`;
     const show=u=>{box.innerHTML=`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="foaia lui Robert"></a>`};
     if(PHURL[pid])return show(PHURL[pid]);
@@ -894,7 +937,7 @@ async function refreshParent(){if(location.hash!=='#parinte'||document.hidden)re
   if(await pull())drawParent(true);
   const busy=id=>{const el=$('#'+id);if(!el)return true;const a=document.activeElement;
     return !!(el.dataset.dirty||(a&&el.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||el.querySelector('details[open]'))};
-  if(!busy('proofsList'))loadProofs();if(!busy('cryPar'))loadCry().then(bindCryPar);if(!busy('weekPar'))loadWeekPar();
+  loadProofs({refresh:true});if(!busy('cryPar'))loadCry().then(bindCryPar);if(!busy('weekPar'))loadWeekPar();
   if(!busy('repPar'))loadRepPar();if(!busy('dailyPar'))loadDailyPar();if(!busy('roboPar'))loadRoboPar()}
 function drawParent(onlyTable){
   let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
@@ -929,7 +972,7 @@ function drawParent(onlyTable){
   $('#plRes').onclick=()=>{location.href='placement/#parinte'};
   $('#plOpen').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.href='placement/'};
   $('#out').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.hash='harta'};
-  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar();loadRepPar()}
+  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};syncBase={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar();loadRepPar()}
 
 /* ---------- prima pornire ---------- */
 function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibility='hidden';
@@ -947,7 +990,7 @@ function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibi
       toast('Gata! Acum deschide aceeași adresă pe telefonul copilului și adaugă jocul pe ecranul principal.')}catch(e){$('#sE').textContent=e.message}}}
 
 /* ---------- rutare ---------- */
-function route(){const h=location.hash.slice(1);closeModal();if(!C)return;
+function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
   if(h==='parinte')renderParent();else if(h==='zilnic')renderDaily();else if(h==='caiet')renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)renderGrammar();else if(/^(f\d+|e\d+|s-[a-z]+)$/.test(h))renderMission(h);else renderMap();renderTop()}
 /* ---------- „Gramatica pe scurt” (planul A3): timpurile pe axa timpului, verbele neregulate, regulile din misiuni; se poate printa ---------- */
@@ -968,7 +1011,10 @@ addEventListener('hashchange',route);
 $('#cryBtn').onclick=showCry;
 $('#btnParent').onclick=parentGate;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();flush();return}
-  if(await pull()){const y=window.scrollY;if(!$('#modalRoot').innerHTML){route();window.scrollTo(0,y)}}});
+  if(location.hash==='#parinte'){refreshParent();return}
+  const epoch=routeEpoch,hash=location.hash,app=$('#app');
+  if(RECNOW||activeClip||mediaBusy(app)||editing(app)||$('#modalRoot').innerHTML)return;
+  if(await pull()&&stillOn(epoch,hash)&&!RECNOW&&!activeClip&&!mediaBusy(app)&&!editing(app)&&!$('#modalRoot').innerHTML){const y=window.scrollY;route();window.scrollTo(0,y)}});
 addEventListener('online',()=>{if(dirty)flush();processPending()});
 
 /* ---------- pornire ---------- */
@@ -978,8 +1024,8 @@ addEventListener('online',()=>{if(dirty)flush();processPending()});
   buildNodes();
   let st=null;try{st=await api('GET','/api/state')}catch(e){}
   if(st&&!st.setup){renderSetup(st);return}
-  if(st){applyState(st);processPending();loadCry()}else{const loc=loadCache()||{};S.m=loc.m||{};dirty=!!loc.dirty;SET=loc.set||SET;S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll()}
-  route();if(!st)setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');
+  if(st){applyState(st);processPending();loadCry()}else{const loc=loadCache()||{};S.m=loc.m||{};syncBase=loc.base||{};dirty=!!loc.dirty;SET=loc.set||SET;S.name=SET.name||'';S.unlockAll=!!SET.unlockAll;recomputeAll()}
+  await Promise.race([restoreRecDrafts(),new Promise(ok=>setTimeout(ok,800))]);route();if(!st)setSync('Serverul nu răspunde. Lucrezi pe copia de pe acest telefon.');
   if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }

@@ -43,7 +43,7 @@ async def main():
         # 2) telefonul nu poate pretinde „corect”
         _, s = api('GET', '/api/state'); m = s['progress']['m']
         m['f1']['p']['0']['parts']['1'] = {'ok': True, 'tries': 1, 'gave': False, 'self': None, 'val': '100'}
-        api('PUT', '/api/progress', {'progress': {'m': m}})
+        api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in (m).items()]})
         _, s2 = api('GET', '/api/state')
         ok(s2['progress']['m']['f1']['p']['0']['parts']['1']['ok'] is False, 'un „ok” trimis fără verificare e respins de server')
         ok(s2['progress']['m']['f1']['p']['0']['parts']['0']['ok'] is True, 'răspunsul verificat rămâne corect pe server')

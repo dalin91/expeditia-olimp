@@ -61,7 +61,7 @@ async def main():
         _, s = api('GET', '/api/state'); m = s['progress']['m']
         st2 = m['f1']['p']['0']['parts']['2']; ok(st2.get('sub') and st2.get('grade') is None and st2['c']['ok'], 'pe server: trimisă, nevalidată, pas de control corect')
         st2['grade'] = 3; m['f1']['p']['0']['parts']['3'] = {'c': {'ok': True}, 'sub': True, 'grade': 3}
-        api('PUT', '/api/progress', {'progress': {'m': m}})
+        api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in (m).items()]})
         _, s = api('GET', '/api/state'); m = s['progress']['m']['f1']['p']['0']['parts']
         ok(m['2']['grade'] is None and m['3']['grade'] is None and m['3']['c']['ok'] is False and m['3']['sub'] is False, 'nota și pasul de control nu pot fi inventate de telefon')
         # 4) părintele: lista, poza, nota
@@ -88,7 +88,7 @@ async def main():
         ok('Răspunsul pasului de control: 40' in (await pg.text_content('#p0o_3')), 'apare răspunsul pasului de control')
         ok(await pg.locator('#pr0 .twin input[id^="in_p0tc_"]').count() == 1, 'geamăna punctului c) are propriul pas de control')
         # 6) misiune terminată → notificare părinte
-        api('PUT', '/api/progress', {'progress': {'m': dict(api('GET', '/api/state')[1]['progress']['m'], f2={'p': {}, 'done': True, 'gold': 7, 'silver': 2, 't': 2400, 'stars': 9})}})
+        api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in (dict(api('GET', '/api/state')[1]['progress']['m'], f2={'p': {}, 'done': True, 'gold': 7, 'silver': 2, 't': 2400, 'stars': 9})).items()]})
         await pg.wait_for_timeout(1500)
         ok(any(m['topic'] == 'olimp-parinte' and 'Misiune îndeplinită' in m['title'] for m in SENT), 'ntfy: misiune îndeplinită → părintele')
         ok(not errs, 'fără erori JavaScript: ' + '; '.join(errs[:3]))

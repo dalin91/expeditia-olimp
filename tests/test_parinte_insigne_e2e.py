@@ -28,7 +28,7 @@ async def main():
         _, c = api('GET', '/api/crystals', tok=tok); ok((c.get('badgeMsgs') or {}).get('c25') == 'Bravo, Robert! Prima insignă!', 'mesajul s-a salvat pentru insigna de 25')
         # reîmprospătarea: progresul se schimbă, cardurile trebuie să rămână încărcate, iar ce scrie părintele să nu se piardă
         await pp.fill('#spR', 'test nesalvat')
-        api('PUT', '/api/progress', {'progress': {'m': {'f1': {'p': {}, 'done': False, 't': 7, 'stars': 0}}}})
+        api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in ({'f1': {'p': {}, 'done': False, 't': 7, 'stars': 0}}).items()]})
         await pp.wait_for_timeout(23000)
         stuck = [i for i in ('dailyPar', 'roboPar', 'weekPar', 'repPar') if 'Se încarcă' in (await pp.text_content('#' + i))]
         ok(not stuck, f'după reîmprospătare (20 s) niciun card nu rămâne pe „Se încarcă…” {stuck}')

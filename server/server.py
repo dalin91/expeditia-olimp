@@ -2257,12 +2257,32 @@ class H(BaseHTTPRequestHandler):
         except Exception:
             return self.send(400, {"error": "cerere invalidă"})
         if p == "/api/progress":
-            prog = b.get("progress")
-            if not isinstance(prog, dict) or not isinstance(prog.get("m", {}), dict):
-                return self.send(400, {"error": "format greșit"})
-            old, _ = kv_get("progress", {"m": {}})
-            new = sanitize_progress({"m": prog.get("m", {})})
-            upd = kv_set("progress", new)
+            patch = b.get("patch") if isinstance(b, dict) else None
+            if not isinstance(patch, list):
+                return self.send(409, {"error": "Aplicația a fost actualizată. Redeschide-o pentru a sincroniza progresul."})
+            if len(patch) > 40000:
+                return self.send(400, {"error": "Prea multe modificări."})
+            with LOCK, db() as con:
+                row = con.execute("SELECT v, updated FROM kv WHERE k='progress'").fetchone()
+                old = json.loads(row[0]) if row else {"m": {}}
+                merged = json.loads(json.dumps(old["m"]))
+                try:
+                    for path, value in patch:
+                        if (not isinstance(path, list) or not 1 <= len(path) <= 16 or
+                                any(not isinstance(k, str) or not 1 <= len(k) <= 100 for k in path)):
+                            raise ValueError
+                        dst = merged
+                        for k in path[:-1]:
+                            if not isinstance(dst.get(k), dict):
+                                dst[k] = {}
+                            dst = dst[k]
+                        dst[path[-1]] = value
+                    new = sanitize_progress({"m": merged})
+                except (TypeError, ValueError, AttributeError, IndexError, KeyError):
+                    return self.send(400, {"error": "Modificări de progres invalide."})
+                upd = max(int(time.time() * 1000), (row[1] + 1) if row else 0)
+                con.execute("INSERT INTO kv(k,v,updated) VALUES('progress',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated=excluded.updated",
+                            (json.dumps(new, ensure_ascii=False), upd))
             try:
                 notify_done(old.get("m") or {}, new["m"])
             except Exception as e:
