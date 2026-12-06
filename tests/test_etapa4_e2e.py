@@ -96,6 +96,8 @@ async def main():
         await pp.goto(URL); await pp.wait_for_timeout(700); await pp.click('#btnParent'); await pp.fill('#pw', 'luna2027'); await pp.click('#pwOk'); await pp.wait_for_timeout(1800)
         t = await pp.text_content('#cryPar')
         ok('11,5' in t and 'Acordă o recompensă' in t, 'zona Părinte: soldul și recompensa')
+        await pp.locator('[data-parent-tab=progress]').click()
+        await pp.locator('#weekPar details summary').click()
         w = await pp.text_content('#weekPar')
         ok('Săptămâna asta' in w and 'Sâmbătă, ora' in w and 'Pauză' in w, 'zona Părinte: săptămâna, orele mementourilor, pauza')
         await pp.screenshot(path='/tmp/cristale_parinte.png', full_page=False)

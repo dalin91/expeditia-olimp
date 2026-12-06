@@ -25,20 +25,22 @@ async def main():
             await page.locator("#orbitMap").wait_for()
             get_theme=lambda: page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
             assert await get_theme()=="#221622"
-            assert await page.locator("[data-planet]").count()==6
-            assert await page.locator('[data-planet="0"]').get_attribute("aria-pressed")=="true"
+            assert await page.locator("[data-math-star]").count()==29
+            assert not await page.locator("[data-orbit-sector]").count()
+            assert await page.locator('[data-math-star="f1"]').get_attribute("aria-pressed")=="true"
             assert await page.locator(".orbit-dash").evaluate("(el)=>getComputedStyle(el).animationName")=="orbit-track"
             await page.emulate_media(reduced_motion="reduce")
             assert await page.locator(".orbit-dash").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
-            await page.locator('[data-orbit-sector="1"]').tap()
-            assert await page.locator("[data-planet]").count()==5
-            assert await page.locator("#orbitMissions ol button").first.is_disabled()
-            await page.locator('[data-orbit-sector="2"]').tap()
-            assert await page.locator("[data-planet]").count()==3
-            await page.locator('[data-orbit-sector="0"]').tap()
-            assert await page.locator('#orbitMissions [data-go=f2]').is_disabled()
-            assert not await page.locator('#orbitMissions .map-other').evaluate("(el)=>el.open")
-            assert await page.locator("#orbitMap [data-map-focus]").count()==1
+            await page.locator('[data-math-star="f2"]').tap()
+            await page.get_by_text("Termină misiunea anterioară",exact=False).wait_for()
+            assert not await page.locator("[data-orbit-probe]").count()
+            await page.locator('[data-math-star="f1"]').tap()
+            assert await page.locator('#orbitMissions [data-orbit-probe]').count()==3
+            # Every pin can be tapped at its own center on a narrow phone.
+            assert await page.locator('.orbit-pin').evaluate_all("""pins=>{
+              const rects=pins.map(p=>p.getBoundingClientRect());
+              return rects.every((a,i)=>rects.every((b,j)=>i===j||!((a.x+a.width/2)>b.left&&(a.x+a.width/2)<b.right&&(a.y+a.height/2)>b.top&&(a.y+a.height/2)<b.bottom)));
+            }""")
             assert not await page.locator("#orbitMap").get_by_text("10 pe zi").count()
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1")
             if os.environ.get("OLIMP_SHOTS") and width==390:
@@ -46,11 +48,7 @@ async def main():
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/observator-harta.png",animations="disabled")
             await page.evaluate("location.hash='f2/proba/1'")
             await page.wait_for_url("**/#harta")
-            await page.locator("#orbitMissions [data-map-focus][data-go=f1]").tap()
-            await page.locator("#mathTrail").wait_for()
-            assert await page.locator("#mathTrail li").count()==3
-            assert await page.locator('[id^="pr"].card').count()==0
-            await page.locator('#mathTrail li [data-math-section="1"]').tap()
+            await page.locator('#orbitMissions [data-orbit-probe="1"]').tap()
             await page.wait_for_url("**/#f1/proba/1")
             await page.locator("#pr0").wait_for()
             assert await get_theme()=="#221622"
@@ -89,7 +87,8 @@ async def main():
             await page.locator("#who").tap()
             assert await page.locator("#profileView").count()==0
             await page.locator("#profileClose").tap()
-            await page.locator("#orbitMissions [data-map-focus][data-go=f1]").tap()
+            await page.locator('[data-math-star="f1"]').tap()
+            assert await page.locator('#orbitMissions [data-orbit-probe]').count()==3
             assert await page.locator('[id^="pr"].card').count()==0
             assert (await (await page.request.get(BASE+"api/crystals")).json())["balance"]==before
             assert not errors,errors[:4]
@@ -113,7 +112,8 @@ async def main():
         assert r.ok
         await page.goto(BASE)
         await page.reload()
-        await page.evaluate("location.hash='f20'")
+        await page.locator('[data-math-star="f20"]').tap()
+        await page.locator('#orbitMissions [data-go="f20"]').tap()
         await page.locator('[data-gc="0"]').wait_for()
         assert await page.locator('[data-gc]').count()==12
         assert await page.locator("#mathTrail").count()==0
@@ -122,7 +122,10 @@ async def main():
         await page.locator('[data-gc="0"]').click()
         await page.locator('section.card').first.locator(".sol").wait_for()
         content=await (await page.request.get(BASE+"content.json")).json()
-        await page.evaluate("(key)=>{location.hash=key}","s-"+content["bosses"][0]["id"])
+        await page.locator("#olimpHome").tap()
+        station="s-"+content["bosses"][0]["id"]
+        await page.locator(f'[data-math-star="{station}"]').tap()
+        await page.locator(f'#orbitMissions [data-go="{station}"]').tap()
         await page.get_by_text("Cum se joacă stația",exact=True).wait_for()
         assert await page.locator("#mathTrail").count()==0
         assert "3 ore" in await page.locator(".tbar").inner_text()

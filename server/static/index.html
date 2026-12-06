@@ -370,9 +370,6 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 :root[data-math-space] .probe-meter i[data-cleared]{background:var(--ok)}
 :root[data-math-space] .probe-meter i[data-here]{background:var(--acc)}
 :root[data-math-space] .atlas-meter{background:#2b1d2c}.mathdeck .atlas-meter span,.mathtrail .atlas-meter span{background:linear-gradient(90deg,#c8836b,#ffd8a9)}
-.math-sector-select{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.math-sector-select button{flex:1;min-width:85px;padding:4px 6px;font-size:.81rem}
-.math-sector-select button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
 .orbit-map{position:relative;isolation:isolate;overflow:hidden;border:1px solid #bc826e;border-radius:20px;aspect-ratio:380/305;background:#302138;margin:8px 0 10px}
 .orbit-map svg.orbit-art{position:absolute;inset:0;width:100%;height:100%}
 .orbit-map .campaign-sky h1{color:#ffdbad}.orbit-map .campaign-sky .i-kick{color:#fbd7cb}
@@ -391,7 +388,19 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 .math-rules{margin:10px 0;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .math-rules summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.9rem;font-weight:750;color:var(--acc2)}
 .math-rules p,.math-rules .steps{font-size:.87rem}
-@media(min-width:650px){.orbit-pin .body-mark{width:53px;height:53px}}
+
+.orbit-map{aspect-ratio:var(--orbit-ratio,380/477)}
+.orbit-map .campaign-sky{top:2.1%}
+.orbit-map .campaign-sky h1{font-size:clamp(1.13rem,5.25vw,1.9rem)}
+.orbit-pin{width:clamp(44px,15%,72px);max-width:16%;font-size:.74rem;gap:0;line-height:1.04}
+.orbit-pin .body-mark{position:relative;width:clamp(23px,7vw,36px);height:clamp(23px,7vw,36px);font-size:clamp(.84rem,3.8vw,1.15rem)}
+.orbit-pin[data-state=locked] .body-mark{color:#d8b6c8;box-shadow:none;background:#493349}
+.orbit-pin[data-state=current] .body-mark{background:#ffcf91;box-shadow:0 0 16px #fbb484a6}
+.orbit-pin[aria-pressed=true] .body-mark{outline-offset:1px}
+.orbit-pin[aria-pressed=true] .body-mark::after{top:0;width:4px;height:4px;transform-origin:0 13px}
+.orbit-pin[data-kind=boss] .body-mark,.orbit-pin[data-kind=grid] .body-mark{border-radius:8px}
+#orbitMissions h2{scroll-margin-top:100px}
+.orbit-probes{margin-bottom:0}
 @media(prefers-reduced-motion:reduce){.orbit-pin .body-mark::after,.orbit-dash{animation:none!important}}
 
 .parent-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 7px}.parent-head h2{color:var(--ink);font-size:clamp(1.23rem,6vw,1.7rem)}
@@ -415,6 +424,26 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 #awardForm>label{font-size:.88rem;color:var(--mute)}
 #awardSave{width:100%;margin-top:4px}#awardMsg{min-height:1.2em;margin:4px 0}
 
+
+.parent-nav{grid-template-columns:1.28fr 1fr 1fr 1fr}
+.parent-nav button{min-width:0;font-size:clamp(.7rem,2.4vw,.85rem)}
+.parent-report{padding:12px}
+.parent-report h4{margin:0;color:var(--ink);font-size:.92rem}
+.report-week-title{display:flex;align-items:center;justify-content:space-between;margin:9px 0 6px}
+.report-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 10px}
+.report-numbers div{display:flex;min-width:0;flex-direction:column-reverse;justify-content:center;text-align:center;padding:7px 3px;border:1px solid var(--line);border-radius:11px;background:var(--bg)}
+.report-numbers dt,.report-topics small{display:block;color:var(--mute);font-size:.72rem;line-height:1.2}
+.report-numbers dd{margin:0 0 4px;color:var(--acc2);font-weight:850;font-size:clamp(.87rem,4vw,1.3rem);line-height:1.2}
+.report-fold{border-top:1px solid var(--line);margin:2px 0}
+.report-fold summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:780;font-size:.88rem}
+.report-fold summary small{color:var(--mute);margin-left:3px}
+.report-topics{margin:0 0 6px;padding:0;list-style:none}
+.report-topics li{padding:6px 0;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;border-bottom:1px solid var(--line);font-size:.83rem}
+.report-topics strong{color:var(--acc2)}
+.report-strength{margin:8px 0;font-size:.83rem;color:var(--ok)}
+.parent-report .rep td:first-child{width:53%}
+.parent-report .rep td,.parent-report .rep th{font-size:.77rem;padding:5px 3px}
+@media(min-width:650px){#orbitMap .orbit-map,#orbitMap .mathdeck{max-width:510px;margin-inline:auto}}
 </style>
 </head>
 <body>
@@ -874,52 +903,58 @@ function islandSectionNav(n,section,count){
   ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}" ${open(section+1)?'':'disabled data-locked'}>${open(section+1)?'Următoarea →':'🔒 Următoarea'}</button>`:''}</div><div class="probe-meter" aria-hidden="true">${partsOf(n).map((_,i)=>`<i ${i===section?'data-here':''} ${islandSectionDone(n,i)?'data-cleared':''}></i>`).join('')}</div></div>`
 }
 
-const mathSectors=[{name:'Fundamente',from:0,to:6},{name:'Strategii',from:6,to:11},{name:'Provocări',from:11,to:14}];
 const mathSymbols=['x²','0–9','x','mod','◉','x³','Σ','∑','aₙ','≋','✓','÷','r','½'];
-const mathOrbits=[[71,101],[197,83],[304,119],[82,223],[196,208],[302,245]];
-let orbitPlanet=null;
-function mathPlanets(){
-  return C.planets.map((pl,index)=>{
-    const nodes=NODES.flatMap((n,i)=>!n.en&&n.pl===index?[{n,i}]:[]);
-    const done=nodes.filter(({n})=>isDone(n.key)).length;
-    return {pl,index,nodes,done,state:nodes.length===done?'done':nodes.some(({i})=>unlocked(i))?'open':'locked'};
-  });
+let orbitKey=null;
+function mathStars(){
+  const nodes=NODES.flatMap((n,i)=>n.en?[]:[{n,i}]),cols=5;
+  const height=Math.ceil(nodes.length/cols)*69+63;
+  return {height,stars:nodes.map(({n,i},j)=>{
+    const row=Math.floor(j/cols),col=row%2?cols-1-j%cols:j%cols;
+    return {n,i,x:46+72*col+[-5,4,-3,6,0][(row+col)%5],y:91+69*row+[0,-5,2,-4,4][(row+2*col)%5]};
+  })};
 }
-function orbitScene(){return `<svg class="orbit-art" aria-hidden="true" focusable="false" viewBox="0 0 380 305">
- <defs><radialGradient id="orbitSky" cx=".62" cy=".38" r=".78"><stop stop-color="#6b4257"/><stop offset="1" stop-color="#291d31"/></radialGradient><pattern id="orbitGrid" width="21" height="21" patternUnits="userSpaceOnUse"><path d="M21 0H0V21" fill="none" stroke="#f0b79a" stroke-opacity=".14" stroke-width="1"/></pattern></defs>
- <rect width="380" height="305" fill="url(#orbitSky)"/><rect width="380" height="305" fill="url(#orbitGrid)"/>
- <g fill="#f3c9a7" opacity=".63"><circle cx="23" cy="85" r="1.6"/><circle cx="72" cy="62" r="1"/><circle cx="350" cy="33" r="1.7"/><circle cx="330" cy="181" r="2"/><circle cx="144" cy="150" r="1.5"/><circle cx="255" cy="177" r="1.5"/><circle cx="131" cy="264" r="1"/><circle cx="37" cy="256" r="1.8"/><circle cx="219" cy="272" r="1"/></g>
- <g fill="none" stroke="#eeb394" stroke-width="1" opacity=".43"><ellipse cx="187" cy="163" rx="157" ry="70" transform="rotate(-12 187 163)"/><ellipse cx="190" cy="165" rx="167" ry="109" transform="rotate(13 190 165)"/><path d="M61 257l113-110 54 74 64-96m-142 36h55m-25-28v57M266 52l34-30 30 33z"/></g>
- <path class="orbit-dash" d="M71 101Q130 63 197 83T304 119Q245 160 194 155T82 223Q130 203 196 208T302 245" fill="none" stroke="#f3b88f" stroke-width="1.5" stroke-dasharray="2 5" opacity=".7"/>
- <g fill="#f2bc9e" opacity=".45" font-family="system-ui,sans-serif"><text x="44" y="167" font-size="17">π</text><text x="255" y="77" font-size="14">√</text><text x="222" y="276" font-size="16">∑</text><text x="325" y="205" font-size="14">x²</text></g>
- <path d="M168 151l16-12 21 3 12 13-14 17-28-3z" fill="#795369" stroke="#f8be94" stroke-opacity=".45"/><path d="m177 156 14-10 15 9-14 10z" fill="#c68e79" opacity=".64"/>
- </svg>`}
+function orbitScene(stars,height){
+  const trail=stars.map(({x,y},i)=>`${i?'L':'M'}${x} ${y}`).join(' ');
+  return `<svg class="orbit-art" aria-hidden="true" focusable="false" viewBox="0 0 380 ${height}">
+ <defs><radialGradient id="orbitSky" cx=".68" cy=".34" r=".84"><stop stop-color="#74465a"/><stop offset="1" stop-color="#291d31"/></radialGradient><pattern id="orbitGrid" width="19" height="19" patternUnits="userSpaceOnUse"><path d="M19 0H0V19" fill="none" stroke="#f0b79a" stroke-opacity=".14"/></pattern></defs>
+ <rect width="380" height="${height}" fill="url(#orbitSky)"/><rect width="380" height="${height}" fill="url(#orbitGrid)"/>
+ <g fill="none" stroke="#eeb394" stroke-width="1" opacity=".26"><ellipse cx="190" cy="${height*.55}" rx="168" ry="${height*.38}" transform="rotate(-22 190 ${height*.55})"/><ellipse cx="190" cy="${height*.55}" rx="153" ry="${height*.39}" transform="rotate(24 190 ${height*.55})"/></g>
+ <path class="orbit-dash" d="${trail}" fill="none" stroke="#ffc896" stroke-width="1.7" stroke-linejoin="round" stroke-dasharray="2 5" opacity=".65"/>
+ <g fill="#f2bc9e" opacity=".6" font-family="system-ui,sans-serif">${['π','√','∑','x²','½','≈'].map((v,i)=>`<text x="${[19,115,279,352,57,310][i]}" y="${i<3?40+10*i:height-16-3*(i-3)}" font-size="13">${v}</text>`).join('')}</g>
+ </svg>`;
+}
 function mathBanner(n){const sym=mathSymbols[n.pl]||'∑';return '<svg viewBox="0 0 140 86" aria-hidden="true" focusable="false"><ellipse cx="91" cy="45" rx="45" ry="18" transform="rotate(-18 91 45)" fill="none" stroke="#edb38c" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="91" cy="45" r="25" fill="#a96c72" stroke="#e7b292" stroke-width="2"/><path d="M69 51q25-13 47-8" stroke="#e7b292" stroke-width="2" fill="none"/><circle class="campaign-lantern" cx="118" cy="21" r="6" fill="#ffdcaa"/><text x="91" y="49" text-anchor="middle" fill="#fff0d7" font-size="16" font-family="system-ui,sans-serif">'+sym+'</text></svg>'}
 function renderOrbitMap(curI){
-  const planets=mathPlanets(),current=NODES[curI],initial=current?.pl??planets.at(-1)?.index??0;
-  let active=orbitPlanet??initial,sector=Math.max(0,mathSectors.findIndex(s=>active>=s.from&&active<s.to));
-  const settled=planets.filter(p=>p.state==='done').length;
-  $('#app').innerHTML=`<div class="island-ui" id="orbitMap">${campaignTabs("mate")}
-  <div class="math-sector-select" aria-label="Constelații">${mathSectors.map((s,i)=>`<button class="i-ghost" data-orbit-sector="${i}" type="button">${s.name}</button>`).join('')}</div>
-  <section class="orbit-map" aria-label="Alege o planetă">${orbitScene()}<div class="campaign-sky"><span class="i-kick">Campania Olimp</span><h1>Observatorul Matematicii</h1></div><div id="orbitPins"></div></section>
-  <section class="i-card mathdeck" aria-label="Planeta selectată"><div class="atlas-hud"><b>${settled} din ${planets.length} planete parcurse</b></div><div class="atlas-meter" role="progressbar" aria-label="Planete parcurse" aria-valuemin="0" aria-valuemax="${planets.length||1}" aria-valuenow="${settled}"><span style="width:${planets.length?settled*100/planets.length:0}%"></span></div><div id="orbitMissions"></div></section>
+  const {stars,height}=mathStars(),done=stars.filter(({n})=>isDone(n.key)).length;
+  const first=stars.find(g=>g.n.key===orbitKey)||stars.find(g=>g.i===curI)||stars.at(-1);
+  const title=n=>n.type==='boss'?nodeData(n).titlu:nodeData(n).tema;
+  const open=i=>unlocked(i)||parentMode;
+  const pins=stars.map(({n,i,x,y})=>{
+    const state=isDone(n.key)?'done':open(i)?i===curI?'current':'open':'locked';
+    const label=n.type==='boss'?'Simulare':n.type==='grid'?'Grilă':'Misiunea '+n.nr;
+    return `<button type="button" class="orbit-pin" data-math-star="${n.key}" data-state="${state}" data-kind="${n.type}" aria-controls="orbitMissions" aria-pressed="false" aria-label="${escT(label+': '+title(n)+(state==='locked'?', blocată':state==='done'?', parcursă':state==='current'?', de continuat':''))}" style="--x:${x/380*100}%;--y:${y/height*100}%"><span class="body-mark" aria-hidden="true">${state==='done'?'✓':n.type==='grid'?'▦':n.type==='boss'?'◆':'★'}</span><span aria-hidden="true">${n.type==='boss'?'Simulare':n.nr}</span></button>`;
+  }).join('');
+  $('#app').innerHTML=`<div class="island-ui" id="orbitMap">${campaignTabs('mate')}
+  <section class="orbit-map" aria-label="Harta matematicii" style="--orbit-ratio:${380}/${height}">${orbitScene(stars,height)}<div class="campaign-sky"><span class="i-kick">Campania Olimp</span><h1>Observatorul Matematicii</h1></div><div id="orbitPins">${pins}</div></section>
+  <section class="i-card mathdeck" aria-label="Misiunea selectată"><div class="atlas-hud"><b>${done} din ${stars.length} misiuni parcurse</b></div><div class="atlas-meter" role="progressbar" aria-label="Misiuni parcurse" aria-valuemin="0" aria-valuemax="${stars.length||1}" aria-valuenow="${done}"><span style="width:${stars.length?done*100/stars.length:0}%"></span></div><div id="orbitMissions"></div></section>
   <p class="sync" id="sync"></p></div>`;
-  const select=()=>{
-    orbitPlanet=active;
-    const s=mathSectors[sector],cluster=planets.slice(s.from,s.to),p=planets[active];
-    $$('[data-orbit-sector]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.orbitSector)===sector)));
-    $('#orbitPins').innerHTML=cluster.map((g,i)=>{const [x,y]=mathOrbits[i];
-      return `<button class="orbit-pin" type="button" data-planet="${g.index}" data-state="${g.state}" aria-controls="orbitMissions" aria-pressed="${g.index===active}" aria-label="${escT(g.pl.name)}: ${g.state==='locked'?'blocată':g.state==='done'?'parcursă':'accesibilă'}" style="--x:${x/380*100}%;--y:${y/305*100}%"><span class="body-mark" aria-hidden="true">${g.state==='done'?'✓':g.state==='locked'?'🔒':mathSymbols[g.index]||'∑'}</span><span>${escT(g.pl.name)}</span></button>`
-    }).join('');
-    $('#orbitMissions').innerHTML=`<h2>${escT(p.pl.name)}</h2><p class="math-route-status">${escT(p.pl.sub)} · ${p.done}/${p.nodes.length} etape</p>${campaignFocus(p.nodes,curI)}<details class="map-other"><summary>Toate misiunile de pe planetă</summary><ol class="i-list">${p.nodes.map(({n,i})=>{
-      const ok=unlocked(i),done=isDone(n.key),d=nodeData(n),kind=n.type==='grid'?'Grilă · 12 întrebări':n.type==='boss'?'Simulare de concurs':partsOf(n).length+' probe';
-      return `<li><button type="button" class="i-stop" data-go="${n.key}" ${i===curI?'data-current aria-current="step"':''} ${ok?'':'disabled data-locked'}><span class="i-index" aria-hidden="true">${done?'✓':n.type==='boss'?'◆':n.nr}</span><span><b>${escT(n.type==='boss'?d.titlu:d.tema)}</b><small class="i-sub">${kind}${proofWaiting(S.m[n.key])?' · Așteaptă evaluarea':openTwins(n.key)?' · Geamănă de rezolvat':''}</small></span><span class="i-sub">${ok?(i===curI?'Acum':'›'):'Blocată'}</span></button></li>`
-    }).join('')}</ol></details>`;
+  function select(g,interactive=false){
+    if(!g)return;
+    const {n,i}=g,ok=open(i),pr=partsOf(n),marks=n.type==='mis'&&pr.map((_,j)=>islandSectionDone(n,j)),next=marks?marks.indexOf(false):-1;
+    orbitKey=n.key;
+    $$('[data-math-star]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mathStar===n.key)));
+    const subtitle=n.type==='boss'?'Simulare de concurs':n.type==='grid'?'Grilă · 12 întrebări':escT(C.planets[n.pl].name)+' · '+marks.filter(Boolean).length+'/'+pr.length+' probe parcurse';
+    const body=!ok?'<p class="note">🔒 Termină misiunea anterioară ca să o deblochezi.</p>':n.type!=='mis'?
+      `<button class="i-hot i-wide" type="button" data-go="${n.key}">${n.type==='grid'?'Deschide grila':'Deschide simularea'}</button>`:
+      `<ol class="i-list orbit-probes">${pr.map((_,j)=>`<li><button class="i-stop${j===next?' atlas-current':''}" type="button" data-orbit-probe="${j+1}" ${j===next?'aria-current="step"':''}><span class="i-index" aria-hidden="true">${marks[j]?'✓':j+1}</span><span><b>Proba ${j+1}</b><small class="i-sub">${marks[j]?'Parcursă':j===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>`;
+    $('#orbitMissions').innerHTML=`<h2 tabindex="-1">${escT(title(n))}</h2><p class="math-route-status">${subtitle}</p>${body}`;
     bindMapNavigation();
-    $$('[data-planet]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.planet);active=i;select();$('[data-planet="'+i+'"]')?.focus({preventScroll:true})});
-  };
-  $$('[data-orbit-sector]').forEach(b=>b.onclick=()=>{sector=Number(b.dataset.orbitSector);const s=mathSectors[sector];active=initial>=s.from&&initial<s.to?initial:s.from;select()});
-  select();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
+    if(ok&&marks)$$('[data-orbit-probe]').forEach(b=>b.onclick=()=>{if(open(i))tryQuickNav(()=>{location.hash=n.key+'/proba/'+b.dataset.orbitProbe})});
+    if(interactive){const heading=$('#orbitMissions h2');heading.focus({preventScroll:true});
+      heading.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+  }
+  $$('[data-math-star]').forEach((b,j)=>b.onclick=()=>select(stars[j],true));
+  select(first);renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server');
 }
 function mathTrail(n){
   const pr=partsOf(n),done=pr.map((_,i)=>islandSectionDone(n,i)),cleared=done.filter(Boolean).length,next=done.indexOf(false);
@@ -982,7 +1017,7 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
     $$('[data-island-section]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.islandSection)-1;if(englishSectionAccess(n).open(i))tryQuickNav(()=>{location.hash=key+'/proba/'+(i+1)})});
   }
   if(orbit){
-    orbitPlanet=n.pl;
+    orbitKey=n.key;
     $('[data-back]').onclick=()=>tryQuickNav(()=>{location.hash=inProbe?key:'harta'});
     $$('[data-math-section]').forEach(b=>b.onclick=()=>tryQuickNav(()=>{location.hash=key+'/proba/'+b.dataset.mathSection}));
   }
@@ -1463,10 +1498,9 @@ function campaignCelebrate(n){
   $('#cel',md).onclick=()=>{closeModal();location.hash='harta'};
 }
 function mathCelebrate(n){
-  const m=S.m[n.key],planet=mathPlanets()[n.pl],complete=planet?.state==='done';
-  const label=complete?'Planetă parcursă!':n.type==='boss'?'Stație de control terminată!':'Misiune îndeplinită!';
-  const md=modal('<div class="campaign-win">'+mathBanner(n)+'<h2>'+label+'</h2><p>'+escT(complete?planet.pl.name:n.type==='boss'?n.boss.titlu:C.fise[n.nr].tema)+'</p><p class="note">'+(m.gold||0)+' stele aurii · '+(m.silver||0)+' argintii'+(m.solo?' · SOLO':'')+'</p><button class="pri" style="width:100%" id="cel">Înapoi la Observator</button></div>');
-  $('#cel',md).onclick=()=>{closeModal();location.hash='harta'};
+  const m=S.m[n.key],label=n.type==='boss'?'Stație de control terminată!':n.type==='grid'?'Grilă terminată!':'Stea cucerită!';
+  const md=modal('<div class="campaign-win">'+mathBanner(n)+'<h2>'+label+'</h2><p>'+escT(n.type==='boss'?n.boss.titlu:C.fise[n.nr].tema)+'</p><p class="note">'+(m.gold||0)+' stele aurii · '+(m.silver||0)+' argintii'+(m.solo?' · SOLO':'')+'</p><button class="pri" style="width:100%" id="cel">Înapoi la Observator</button></div>');
+  $('#cel',md).onclick=()=>{orbitKey=null;closeModal();location.hash='harta'};
 }
 function celebrate(n){if(n.en&&!parentMode)return campaignCelebrate(n);if(!n.en&&!parentMode)return mathCelebrate(n);const m=S.m[n.key],boss=n.type==='boss',mx=n.en?21:boss?12:9;
   const md=modal(`<h2 style="text-align:center">${boss?'Stație cucerită!':'Misiune îndeplinită!'}</h2><div class="big-stars">${starsHTML(m.gold||0,m.silver||0,mx)}</div>
@@ -1489,7 +1523,7 @@ function leaveParent(){parentMode=false;clearInterval(parentPoll);parentPoll=nul
 async function parentCall(fn){try{return await fn()}catch(e){if(e.status===401){clearTok();leaveParent();toast('Sesiunea de părinte a expirat. Intră din nou.');location.hash='harta'}else toast(e.message);throw e}}
 async function renderParent(){if(!parentMode&&getTok()){try{await api('PUT','/api/settings',{},true);parentMode=true}catch(e){if(e.status===401)clearTok()}}
   if(!parentMode){location.hash='harta';return}stopTick();curKey=null;await pull();
-  if(!parentPoll)parentPoll=setInterval(refreshParent,20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadWeekPar();loadRepPar();loadRoboPar();loadDailyPar()}
+  if(!parentPoll)parentPoll=setInterval(refreshParent,20000);drawParent();loadProofs();loadCry().then(bindCryPar);loadRoboPar();loadDailyPar()}
 /* ---------- progresul pe teme (îmbunătățirea 4) ---------- */
 async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=await api('GET','/api/robo',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
   if(!R.active){el.innerHTML=`<p class="note">Robo e oprit: în <code>server/.env</code> nu există cheia ${R.provider==='openrouter'?'<code>OPENROUTER_API_KEY</code>':'<code>ANTHROPIC_API_KEY</code> sau <code>OPENROUTER_API_KEY</code>'}.</p>`;return}
@@ -1500,31 +1534,40 @@ async function loadRoboPar(){const el=$('#roboPar');if(!el)return;let R;try{R=aw
    ${R.blocked_day?`<p class="note" style="color:var(--bad)">${escT(R.blocked_day.reason)}</p>`:''}${R.blocked?`<p class="note" style="color:var(--bad)">${escT(R.blocked.reason)}</p>`:R.over&&!R.blocked_day?'<p class="note" style="color:var(--bad)">Plafonul lunii e atins: Robo nu mai apare în joc până pe 1 ale lunii viitoare.</p>':''}
    ${free?`<p class="note">Furnizor: OpenRouter · model gratuit ${escT(R.model)}${(R.fallbacks||[]).length?' (rezervă: '+R.fallbacks.map(escT).join(', ')+')':''}. Nu costă nimic: contul OpenRouter fără credit nu poate plăti alte modele. Limita modelelor gratuite: cam 50 de întrebări pe zi; și răspunsurile pot fi mai slabe decât la Claude.</p>`
    :`<p class="note">${R.provider==='openrouter'?'Furnizor: OpenRouter · ':''}Model: ${escT(R.model)}. Când costul ajunge la plafon, butonul lui Robo dispare din joc până pe 1 ale lunii (ora României 2–3 noaptea). Plafonul se schimbă cu <code>ROBO_MONTHLY_USD</code> în <code>server/.env</code>; pune și la furnizor (Anthropic Console → Spend limits sau limita cheii OpenRouter) o limită lunară de 1 $.</p>`}`}
-async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=await api('GET','/api/report',null,true)}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+async function loadRepPar(){const el=$('#repPar');if(!el)return;let R;try{R=await api('GET','/api/report',null,true)}catch(e){if(el.isConnected)el.innerHTML='<p class="note">Raport indisponibil momentan.</p>';return}
+  if(!el.isConnected||el.querySelector('details[open]'))return;
   const pct=x=>Math.round(x*100)+'%';
-  const row=(name,v)=>{const d=v.done||0,first=v.first||0,al=Math.max(0,(v.alone||0)-first);
-    return `<div class="prow"><b>${escT(name)}</b> <small>${v.score!=null?pct(v.score)+' · ':''}${d} rezolvate${first?`, ${first} singur din prima`:''}${al?`, ${al} singur după greșeli`:''}${v.help?`, ${v.help} cu ajutor`:''}${v.sol?`, ${v.sol} după soluție`:''}${v.grades&&v.grades.length?` · ${v.grades.length} notate de tine`:''}</small></div>
-     ${d?`<div class="pbar"><i class="a" style="width:${(v.alone||0)/d*100}%"></i><i class="h" style="width:${(v.help||0)/d*100}%"></i><i class="s" style="width:${(v.sol||0)/d*100}%"></i></div>`:'<div style="height:8px"></div>'}`};
-  const M=Object.entries(R.math),E=Object.entries(R.english);
-  el.innerHTML=(R.weak.length?`<div class="steps"><b>De lucrat:</b> ${R.weak.map(w=>`${escT(w.name)} (${pct(w.score)})`).join(', ')}${R.strong?`<br><b>Cel mai bine:</b> ${escT(R.strong.name)} (${pct(R.strong.score)})`:''}</div>`:'')+
-   (R.cambridge?`<p style="margin:8px 0"><b>Engleză, estimare orientativă:</b> ${R.cambridge.scale} pe scala Cambridge — ${escT(R.cambridge.band)}<br><span class="note">Din exercițiile din aplicație, nu dintr-un test oficial. B1 Preliminary: 140 = Pass, 153 = Merit, 160 = Distinction (B2).</span></p>`:'<p class="note">Estimarea Cambridge apare după ce sunt destule exerciții la citire, ascultare, scriere și vorbire.</p>')+
-   `<p class="note" style="margin:4px 0">Verde = singur, galben = cu indicii sau Robo, roșu = după soluție. Procentul = rezolvate singur din prima (și notele tale, unde e cazul).</p>`+
-   (E.length?`<h4 style="margin:10px 0 4px">Engleză</h4>${E.map(([k,v])=>row(k,v)).join('')}`:'')+
-   (M.length?`<h4 style="margin:10px 0 4px">Matematică</h4>${M.map(([k,v])=>row(k,v)).join('')}`:'<p class="note">Încă nu sunt exerciții rezolvate la matematică.</p>')}
+  const weak=R.weak.filter(w=>w.score<1).slice(0,2);
+  const row=([name,v])=>{const count=[v.first&&v.first+' din prima',v.alone>v.first&&(v.alone-v.first)+' singur după greșeli',v.help&&v.help+' cu ajutor',v.sol&&v.sol+' după soluție',v.grades.length&&v.grades.length+' evaluate',!v.n&&v.wrong&&v.wrong+' încercări'].filter(Boolean).join(' · ');
+    return `<li><div><b>${escT(name)}</b><small>${count||'Fără rezultate'}</small></div><strong>${v.score!=null?pct(v.score):'–'}</strong></li>`};
+  const subject=(name,stats,extra='')=>{const items=Object.entries(stats);return `<details class="report-fold"><summary>${name}${items.length?` <small>${items.length}</small>`:''}</summary>
+    ${items.length?`<ul class="report-topics">${items.map(row).join('')}</ul><p class="note">Procent: răspunsuri corecte din prima și evaluările tale, unde există.</p>`:'<p class="note">Încă nu sunt rezultate.</p>'}${extra}</details>`};
+  el.innerHTML=`${weak.length?`<h4>De exersat</h4><ul class="report-topics report-next">${weak.map(w=>`<li><b>${escT(w.name)}<small>${w.subject==='mate'?'Matematică':'Engleză'}</small></b><strong>${pct(w.score)}</strong></li>`).join('')}</ul>`:''}
+  ${R.strong&&!weak.some(w=>w.name===R.strong.name)?`<p class="report-strength">✓ Punct forte: <b>${escT(R.strong.name)}</b> · ${pct(R.strong.score)}</p>`:''}
+  ${!weak.length&&!R.strong?'<p class="note">Recomandările apar după ce există suficiente răspunsuri.</p>':''}
+  ${subject('Matematică',R.math)}${subject('Engleză',R.english,R.cambridge?`<p class="note">Cambridge: ${R.cambridge.scale} · ${escT(R.cambridge.band)} (estimare, nu rezultat oficial).</p>`:'')}`;
+}
 /* ---------- săptămâna în zona părintelui (etapa 4) ---------- */
-async function loadWeekPar(){const el=$('#weekPar');if(!el)return;let W;try{W=await api('GET','/api/week')}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
-  if(!el.isConnected)return;   // părintele a ieșit din zonă cât timp se încărca
+async function loadWeekPar(keepOpen=false){const el=$('#weekPar');if(!el)return;let W;try{W=await api('GET','/api/week')}catch(e){el.innerHTML='<p class="note">Nu se poate încărca.</p>';return}
+  if(!el.isConnected||(!keepOpen&&(el.dataset.dirty||editing(el)||el.querySelector('details[open]'))))return;
   const s=W.settings,t=s.times||{},day=[['0','Luni'],['3','Joi'],['5','Sâmbătă']];
-  el.innerHTML=weekHTML(W)+(W.mate.missions.length?`<p class="note" style="margin:0">Misiuni terminate săptămâna asta: ${W.mate.missions.map(escT).join(', ')}</p>`:'')+
-   `<p class="note">Robert primește un memento luni, joi și sâmbătă, adaptat la cât a lucrat, cât mai are și cât timp a rămas. Sâmbătă, dacă ținta nu e atinsă, primești și tu o alertă. O ședință de matematică = o misiune terminată; la engleză, până există traseul, contează testul de plasare.</p>
+  const e=W.engleza;
+  const stat=(title,value)=>`<div><dt>${title}</dt><dd>${value}</dd></div>`;
+  const num=x=>x.target?x.done+'/'+x.target:String(x.done);
+  el.innerHTML=`<div class="report-week-title"><h4>Săptămâna asta</h4>${W.pause?'<span class="tag">Pauză</span>':''}</div>
+   <dl class="report-numbers">${stat('Matematică',num(W.mate))}${stat('Engleză',!e.ready&&e.target?e.done?'Test gata':'Test de nivel':num(e))}${stat('Cristale câștigate','+'+fmtC(W.crystalsWeek))}</dl>
+   <details class="report-fold" ${keepOpen?'open':''}><summary>Ținte și mementouri</summary>
+   ${W.pace&&W.need>0?`<p class="note">Ritm pentru obiectiv: ${fmtC(W.pace)} cristale pe săptămână.</p>`:''}
+   ${W.mate.missions.length||e.missions.length?`<p class="note">Misiuni încheiate: ${[...W.mate.missions,...e.missions].map(escT).join(', ')}</p>`:''}
+   <p class="note">Setează țintele săptămânale și orele notificărilor.</p>
    <div class="rules">${day.map(([d,n])=>`<span>${n}, ora</span><input data-wt="${d}" value="${escT(t[d]||'')}" placeholder="HH:MM">`).join('')}
     <span>Raportul de vineri pentru tine, ora</span><input id="wR" value="${escT(s.report||'')}" placeholder="HH:MM">
     <span>Misiuni de matematică pe săptămână</span><input id="wM" inputmode="numeric" value="${s.mate}"><span>Ședințe de engleză pe săptămână</span><input id="wE" inputmode="numeric" value="${s.engleza}"></div>
    <label class="row" style="flex-wrap:nowrap;margin-top:8px"><input type="checkbox" id="wP" ${s.pause?'checked':''} style="width:22px;min-height:22px;flex:none"> Pauză (teze, concurs, vacanță): fără mementouri</label>
    <label class="row" style="flex-wrap:nowrap"><input type="checkbox" id="wA" ${s.parentAlert?'checked':''} style="width:22px;min-height:22px;flex:none"> Alertă pentru mine sâmbătă, dacă ținta nu e atinsă</label>
-   <div class="row" style="margin-top:8px"><button id="wSave">Salvează</button>${day.map(([d,n])=>`<button class="ghost" data-wtest="${d}">Probă ${n.toLowerCase()}</button>`).join('')}<button class="ghost" data-wtest="raport">Probă raport</button></div>`;
+   <div class="row" style="margin-top:8px"><button id="wSave">Salvează</button>${day.map(([d,n])=>`<button class="ghost" data-wtest="${d}">Probă ${n.toLowerCase()}</button>`).join('')}<button class="ghost" data-wtest="raport">Probă raport</button></div></details>`;
   $('#wSave').onclick=async()=>{const times={};$$('[data-wt]').forEach(i=>{if(i.value.trim())times[i.dataset.wt]=i.value.trim()});
-    await parentCall(()=>api('POST','/api/week/settings',{times,report:$('#wR').value.trim(),mate:+$('#wM').value,engleza:+$('#wE').value,pause:$('#wP').checked,parentAlert:$('#wA').checked},true));toast('Salvat.');loadWeekPar()};
+    await parentCall(()=>api('POST','/api/week/settings',{times,report:$('#wR').value.trim(),mate:+$('#wM').value,engleza:+$('#wE').value,pause:$('#wP').checked,parentAlert:$('#wA').checked},true));toast('Salvat.');loadWeekPar(true)};
   $$('[data-wtest]').forEach(b=>b.onclick=async()=>{const r=await parentCall(()=>api('POST','/api/week/test',{slot:b.dataset.wtest==='raport'?'raport':+b.dataset.wtest},true));toast(`Probă trimisă ție pe ntfy: „${r.title}” — ${r.body}`)})}
 /* ---------- cristale în zona părintelui (etapa 4) ---------- */
 function cryParHTML(){const c=CRY;if(!c)return '<p class="note">Se încarcă…</p>';const g=c.goal;
@@ -1643,12 +1686,13 @@ async function refreshParent(){if(location.hash!=='#parinte'||document.hidden)re
   if(await pull())drawParent(true);
   const busy=id=>{const el=$('#'+id);if(!el)return true;const a=document.activeElement;
     return !!(el.dataset.dirty||(a&&el.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||el.querySelector('details[open]'))};
-  loadProofs({refresh:true});if(!busy('cryPar'))loadCry().then(()=>{if(!busy('cryPar'))bindCryPar()});if(!busy('weekPar'))loadWeekPar();
-  if(!busy('repPar'))loadRepPar();if(!busy('dailyPar'))loadDailyPar();if(!busy('roboPar'))loadRoboPar()}
+  loadProofs({refresh:true});if(!busy('cryPar'))loadCry().then(()=>{if(!busy('cryPar'))bindCryPar()});if(!$('[data-parent-panel=progress]')?.hidden){if(!busy('weekPar'))loadWeekPar();if(!busy('repPar'))loadRepPar();}
+ if(!busy('dailyPar'))loadDailyPar();if(!busy('roboPar'))loadRoboPar()}
 function chooseParentPanel(panel){
   $$('[data-parent-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.parentTab===panel)));
   $$('[data-parent-panel]').forEach(el=>{el.hidden=el.dataset.parentPanel!==panel});
   if(panel==='awards'&&!PARENT_AWARDS)loadParentAwards();
+  if(panel==='progress'){if(!$('#weekPar details[open]')&&!$('#weekPar').dataset.dirty)loadWeekPar();if(!$('#repPar details[open]'))loadRepPar();}
 }
 let PARENT_AWARDS=null;
 function parentAwardSelection(key,pi){
@@ -1716,7 +1760,7 @@ function bindParentAwards(){
       try{
         const r=await api('POST','/api/probe-awards',payload,true);
         PARENT_AWARDS=r;PROBE_STARS=r.probeStars||{};
-        recomputeAll();renderTop();loadCry();
+        recomputeAll();renderTop();loadCry();if(form.isConnected)drawParent(true);
         if(form.isConnected&&form.dataset.dirty===stamp){delete form.dataset.dirty;refreshAwardFields()}
         if(msg.isConnected)msg.textContent='Punctaj salvat.';
       }catch(e){if(msg.isConnected)msg.textContent=e.message||'Nu s-a salvat. Încearcă din nou.'}
@@ -1725,15 +1769,17 @@ function bindParentAwards(){
   }
 }
 function drawParent(onlyTable){
-  let rows='',tot=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
+  let rows='',tot=0,worked=0;NODES.forEach(n=>{const m=S.m[n.key]||{},d=nodeData(n);let hints=0,tries=0,ai=0,sols=0,twT=0,twW=0;
     if(n.type!=='grid')(partsOf(n)||[]).forEach((pr,i)=>{const p=(m.p||{})[i];if(!p)return;hints+=p.h||0;ai+=p.ai||0;if(p.solAid)sols++;Object.values(p.parts||{}).forEach(x=>tries+=x.tries||0);
       if(p.tw&&p.tw.on){twT++;if(twinState(pr,p)==='won')twW++}});
     if(m.g)hints+=Object.keys(m.g.hint||{}).length;tot+=m.stars||0;
+    if(!(m.done||m.stars||m.t||hints||tries||ai||sols||twT||proofWaiting(m)))return;
+    worked++;
     rows+=`<tr><td>${n.en?'Engleză '+n.nr+'. '+escT(d.tema):n.type==='boss'?escT(d.titlu):n.nr+'. '+escT(d.tema)}${m.done?' <span style="color:var(--ok)">✓</span>':''}${m.solo?' <span class="solo">SOLO</span>':''}<br><small class="note">${tries} ${tries===1?'încercare':'încercări'}${sols?' · '+sols+' soluții văzute':''}${twT?' · gemene '+twW+'/'+twT:''}${ai?' · '+ai+' întrebări Robo':''}</small></td><td class="r"><span class="sg">${m.gold||0}</span>${m.silver?' + <span class="ss">'+m.silver+'</span>':''}</td><td class="r">${hints}</td><td class="r">${m.t?fmt(m.t):'–'}</td></tr>`});
-  const tab=`<table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p>`;
-  if(onlyTable&&$('#misTab')){$('#misTab').innerHTML=tab;return}
+  const tab=worked?`<table class="rep"><tr><th>Misiune</th><th>★</th><th>Indicii</th><th>Timp</th></tr>${rows}</table><p class="note">Total: ${tot} stele. Aurii = fără ajutor, argintii = cu indicii, Robo sau soluție.</p>`:'<p class="note">Nu există misiuni începute.</p>';
+  if(onlyTable&&$('#misTab')){$('#misTab').innerHTML=tab;$('#missionReportCount').textContent=String(worked);return}
   $('#app').innerHTML=`<div class="parent-head"><h2>Zona Părinte</h2><button class="back" data-back>← Harta</button></div>
-  <nav class="parent-nav" aria-label="Zona Părinte"><button type="button" data-parent-tab="queue" aria-pressed="true">De evaluat <span id="parentQueueCount" class="parent-count" hidden></span></button><button type="button" data-parent-tab="awards" aria-pressed="false">Punctaj</button><button type="button" data-parent-tab="more" aria-pressed="false">Mai mult</button></nav>
+  <nav class="parent-nav" aria-label="Zona Părinte"><button type="button" data-parent-tab="queue" aria-pressed="true">De evaluat <span id="parentQueueCount" class="parent-count" hidden></span></button><button type="button" data-parent-tab="awards" aria-pressed="false">Punctaj</button><button type="button" data-parent-tab="progress" aria-pressed="false">Progres</button><button type="button" data-parent-tab="more" aria-pressed="false">Mai mult</button></nav>
   <section class="parent-section" data-parent-panel="queue"><span class="parent-kick">Ce te așteaptă</span><h3>De evaluat</h3><div id="proofsList">${proofsHTML()}</div></section>
   <section class="parent-section card" data-parent-panel="awards" hidden><span class="parent-kick">Corecție manuală</span><h3>Punctaj pe probă</h3>
    <form id="awardForm"><label for="awardMission">Misiune</label><select id="awardMission"></select><label for="awardProbe">Probă</label><select id="awardProbe"></select>
@@ -1742,12 +1788,15 @@ function drawParent(onlyTable){
     <p class="note">Scrie totalul dorit. Lasă câmpul gol ca să revii la calculul automat.</p>
     <button id="awardSave" class="pri" type="submit" disabled>Salvează punctajul</button><button id="awardRetry" type="button" class="link">Reîncarcă punctajul</button><p class="note" role="status" id="awardMsg"></p>
    </form></section>
+  <section class="parent-section card parent-report" data-parent-panel="progress" hidden>
+   <h3>Progres și rapoarte</h3>
+   <div id="weekPar"><p class="note">Se încarcă săptămâna…</p></div>
+   <div id="repPar"><p class="note">Se încarcă temele…</p></div>
+   <details class="report-fold" id="missionReport"><summary>Istoric pe misiuni <small id="missionReportCount">${worked}</small></summary>
+    <div id="misTab" style="overflow-x:auto">${tab}</div></details>
+  </section>
   <section class="parent-section" data-parent-panel="more" hidden><span class="parent-kick">Instrumente</span>
-   <details class="parent-drawer"><summary>Progres și rapoarte</summary>
-   <div class="card"><h3>Progres pe teme</h3><div id="repPar"><p class="note">Se încarcă…</p></div></div>
-   <div class="card"><h3>Săptămâna și mementourile</h3><div id="weekPar"><p class="note">Se încarcă…</p></div></div>
-   <div class="card" id="misTab" style="overflow-x:auto">${tab}</div></details>
-   <details class="parent-drawer"><summary>Cristale, insigne și recompense</summary><div id="cryPar">${cryParHTML()}</div></details>
+  <details class="parent-drawer"><summary>Cristale, insigne și recompense</summary><div id="cryPar">${cryParHTML()}</div></details>
    <details class="parent-drawer"><summary>Activități și testul de nivel</summary>
    <div class="card"><h3>⚡ 10 pe zi și caietul de greșeli</h3><div id="dailyPar"><p class="note">Se încarcă…</p></div></div>
    <div class="card"><h3>🤖 Robo</h3><div id="roboPar"><p class="note">Se încarcă…</p></div></div>
@@ -1771,7 +1820,7 @@ function drawParent(onlyTable){
   $('#plRes').onclick=()=>{location.href='placement/#parinte'};
   $('#plOpen').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.href='placement/'};
   $('#out').onclick=async()=>{try{await api('POST','/api/logout',{},true)}catch(e){}clearTok();leaveParent();location.hash='harta'};
-  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};syncBase={};PROBE_STARS={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar();loadWeekPar();loadRepPar()}
+  $('#rst').onclick=()=>confirmBox('Resetezi progresul?','Toate stelele, răspunsurile și timpii se șterg (serverul face înainte un backup). Numele și parola rămân.','Resetează',async()=>{await parentCall(()=>api('DELETE','/api/progress',null,true));S.m={};syncBase={};PROBE_STARS={};dirty=false;cache();drawParent();renderTop()});bindProofs();bindCryPar()}
 
 /* ---------- prima pornire ---------- */
 function renderSetup(st){const needName=!st.hasName;syncAtlasTheme();$('#btnParent').style.visibility='hidden';

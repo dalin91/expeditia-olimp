@@ -34,6 +34,9 @@ async def main():
         await pp.locator('#spR').evaluate("(el)=>el.blur()")
         api('PUT', '/api/progress', {'patch': [[[key], value] for key, value in ({'f1': {'p': {}, 'done': False, 't': 7, 'stars': 0}}).items()]})
         await pp.wait_for_timeout(23000)
+        await pp.locator('[data-parent-tab=progress]').click()
+        await pp.locator('#repPar details').first.wait_for()
+        await pp.locator('#weekPar details').wait_for()
         stuck = [i for i in ('dailyPar', 'roboPar', 'weekPar', 'repPar') if 'Se încarcă' in (await pp.text_content('#' + i))]
         ok(not stuck, f'după reîmprospătare (20 s) niciun card nu rămâne pe „Se încarcă…” {stuck}')
         ok(await pp.input_value('#spR') == 'test nesalvat', 'textul nesalvat din cardul Cristale nu s-a pierdut la reîmprospătare')

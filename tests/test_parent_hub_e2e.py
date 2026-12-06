@@ -38,6 +38,29 @@ async def main():
         await page.get_by_text("Nu ai nimic de evaluat acum.",exact=True).wait_for()
         proof_result=(await (await page.request.get(BASE+"api/proofs",headers=auth)).json())["proofs"][0]
         assert proof_result["grade"]==3 and proof_result["note"]=="Good structure. Revise your punctuation."
+        await page.locator('[data-parent-tab="progress"]').tap()
+        await page.get_by_role('heading',name="Progres și rapoarte").wait_for()
+        await page.locator('#repPar details').first.wait_for()
+        assert await page.locator('.report-numbers dd').count()==3
+        assert not await page.locator('#misTab').is_visible()
+        assert not await page.locator('#wSave').is_visible()
+        assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth+1")
+        assert await page.locator('#repPar details[open]').count()==0
+        await page.locator('#repPar details summary').first.tap()
+        assert await page.locator('#repPar details[open]').count()==1
+        await page.locator('#missionReport summary').tap()
+        await page.locator('#misTab table').wait_for()
+        assert await page.locator('#misTab tr').count()<10
+        await page.locator('#weekPar details summary').tap()
+        assert await page.locator('#wSave').is_visible()
+        original=(await (await page.request.get(BASE+"api/week")).json())["settings"]["mate"]
+        await page.locator('#wM').fill(str(original+1))
+        async with page.expect_response(lambda r:r.url.endswith('/api/week/settings') and r.request.method=='POST') as info:
+            await page.locator('#wSave').tap()
+        assert (await info.value).ok
+        await page.wait_for_function("(goal)=>document.querySelector('.report-numbers dd')?.textContent.endsWith('/'+goal)",arg=original+1)
+        assert await page.locator('#wSave').is_visible()
+        await page.locator('#tOk').tap()
         await page.locator('[data-parent-tab="awards"]').tap()
         await page.locator("#awardSave").wait_for()
         await page.select_option("#awardMission","f1")
