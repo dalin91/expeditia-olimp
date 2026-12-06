@@ -699,7 +699,7 @@ function showExplorerProfile(){
     <button class="profile-tile" type="button" id="profileCrystals">Cristale și obiectivul săptămânii</button>
     <div id="profileRulesBody"></div>
   </details>
-  <button class="ghost" id="profileClose">Închide</button></div>`);
+  <button class="ghost" id="profileClose">Închide</button><p class="note" style="text-align:center;margin:8px 0 0">Expediția Olimp · v1.0.0</p></div>`);
   const close=$('#profileClose',md),badge=$('#profileBadges',md);
   close.onclick=()=>{closeModal();$('#who').focus()};close.focus({preventScroll:true});
   $$('[data-profile-route]',md).forEach(b=>b.onclick=()=>tryQuickNav(()=>{closeModal();location.hash=b.dataset.profileRoute}));
@@ -988,14 +988,14 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
   const childEnglish=n.en&&!parentMode, island=childEnglish, parsed=childEnglish&&parseIsland(),candidate=parsed&&parsed.key===key?parsed.section:null;
   const allowed=childEnglish?englishSectionAccess(n):null;
   if(Number.isInteger(candidate)&&!allowed.open(candidate)){
-    history.replaceState(history.state,'','#'+key);route();return;
+    replaceUiHash(key);return;
   }
   const section=Number.isInteger(candidate)?candidate:null;
   const sequenceView=island||section!==null;
   const orbit=!n.en&&!parentMode, mathStep=orbit&&n.type==='mis';
   const mathRoute=!n.en&&!parentMode&&parseMath(),viewProbe=mathRoute&&mathRoute.key===key?mathRoute.section:null;
   if(Number.isInteger(viewProbe)&&(!mathStep||viewProbe<0||viewProbe>=d.probs.length)){
-    history.replaceState(history.state,'','#'+key);route();return;
+    replaceUiHash(key);return;
   }
   const inProbe=section!==null||Number.isInteger(viewProbe);
   const region=island?campaignRegion(n):null;if(region)atlasPlace=region.index;
@@ -1061,10 +1061,10 @@ function partHTML(pi,sc,part,j,st,solShown){const id=`p${pi}${sc}_${j}`,key=`${p
   if(part.audio){const left=Math.max(0,2-(st.plays||0));h+=`<div class="row" style="margin:4px 0 6px"><button class="pri" data-iplay="${key}" ${left||parentMode?'':'disabled'}>▶ Ascultă${parentMode?'':` (${left} ${left===1?'dată rămasă':'ori rămase'})`}</button></div>`}
   const dis=(st.ok||st.gave||pend)?'disabled':'';
   if(['num','set','str','pairs'].includes(part.t)){const ph=part.t==='num'?'număr':part.t==='str'?'cifre':part.t==='pairs'?'ex: (2,5), (7,2)':'numere separate prin virgulă';
-    h+=`<div class="row"><input id="in_${id}" inputmode="${part.t==='pairs'?'text':part.t==='num'?'numeric':'decimal'}" autocomplete="off" placeholder="${ph}" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`}
+    h+=`<div class="row"><input id="in_${id}" inputmode="${['num','str'].includes(part.t)?'numeric':'text'}" autocomplete="off" placeholder="${ph}" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`}
   else if(['yn','cmp','mc'].includes(part.t)){const opts=part.t==='yn'?['da','nu']:part.t==='cmp'?['<','=','>']:part.o;
     h+=`<div class="row choice">${opts.map(o=>`<button data-pick="${key}" data-v="${escT(o)}" class="${st.val===o?'sel':''}" ${dis}>${part.t==='yn'?(o==='da'?'Da':'Nu'):escT(o)}</button>`).join('')}</div>`}
-  else if(part.t==='arr'){h+=`<div class="row"><input id="in_${id}" inputmode="decimal" autocomplete="off" placeholder="numere separate prin virgulă" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div><div class="prev" id="pv_${id}"></div>`}
+  else if(part.t==='arr'){h+=`<div class="row"><input id="in_${id}" inputmode="text" autocomplete="off" placeholder="numere separate prin virgulă" value="${escT(st.val||'')}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div><div class="prev" id="pv_${id}"></div>`}
   else if(part.t==='proof')h+=proofHTML(pi,sc,part,j,st,solShown,key);
   else if(part.t==='txt'||part.t==='fix')h+=`<div class="stack"><input id="in_${id}" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${part.t==='fix'?'scrie propoziția corectată':'răspunsul tău'}" value="${escT(st.val!=null&&st.val!==''?st.val:(part.t==='fix'?part.orig:''))}" ${dis}><button class="pri" data-chk="${key}" ${dis}>Verifică</button></div>`;
   else if(part.t==='write')h+=writeHTML(pi,sc,part,j,st,key);
@@ -1109,24 +1109,42 @@ function readHTML(pi,sc,part,j,st,key){const r=st.read,live=RECNOW&&RECNOW.key==
   h+=`</div>`;
   if(r&&!st.ok)h+=`<div class="fb no">Încă nu: cuvintele cu roșu nu s-au înțeles.${r.heard?` Am auzit: „${escT(r.heard)}”.`:' Nu am auzit nimic; vorbește mai aproape de telefon.'} Ascultă modelul și mai încearcă.</div>`;
   return h}
-async function readToggle(n,key,g,rr){const id=n.key+':'+key;
-  if(RECNOW&&RECNOW.key===id){RECNOW.mr.stop();return}
-  if(RECNOW){toast('Oprește întâi cealaltă înregistrare.');return}
-  if(!window.isSecureContext||!navigator.mediaDevices||!window.MediaRecorder){toast('Microfonul merge doar pe adresa sigură (https://…ts.net:8443).');return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Nu am acces la microfon. Pe iPhone: Setări → Safari → Microfon → Permite.');return}
-  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
-  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];RECNOW={key:id,mr,secs:0,t0:Date.now()};
-  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(RECNOW.tm);const secs=(Date.now()-RECNOW.t0)/1000;RECNOW=null;
-    const blob=new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]});if(blob.size<1000){toast('N-am prins nimic. Mai încearcă.');rr();return}
+async function readToggle(n,key,g,rr){const id=n.key+':'+key,rec=await requestRecorder(n,id,'read');if(!rec)return;
+  rec.mr.onstop=async()=>{rec.finish();if(rec.abandoned)return;
+    const secs=(Date.now()-rec.t0)/1000,blob=rec.blob();if(blob.size<1000){toast('N-am prins nimic. Mai încearcă.');rr();return}
     READBUSY[id]=1;rr();const data=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(blob)});
     try{const r=await api('POST','/api/read',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,audio:data,secs});delete READBUSY[id];g.st.tries=(g.st.tries||0)+1;g.st.read={words:r.words,heard:r.heard};
       if(r.ok)g.st.ok=true;afterChange(n,rr)}
     catch(e){delete READBUSY[id];rr();toast(e.message||'Verificarea nu a mers. Încearcă din nou.')}};
-  RECNOW.tm=setInterval(()=>{if(!RECNOW)return;RECNOW.secs=(Date.now()-RECNOW.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
-    if(el)el.textContent='● 0:'+String(Math.floor(RECNOW.secs)).padStart(2,'0');if(RECNOW.secs>15)RECNOW.mr.stop()},250);
-  mr.start(500);rr()}
-const RECS={},READBUSY={};let RECNOW=null;
+  rec.tm=setInterval(()=>{rec.secs=(Date.now()-rec.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
+    if(el)el.textContent='● 0:'+String(Math.floor(rec.secs)).padStart(2,'0');if(rec.secs>15)stopRecorder(rec)},250);
+  beginRecorder(rec,rr,500)
+}
+const RECS={},READBUSY={};let RECNOW=null,RECASK=false;
+function stopRecorder(rec=RECNOW){if(rec?.mr.state!=='inactive')rec?.mr.stop()}
+async function requestRecorder(n,id,kind){
+  if(RECNOW?.key===id){stopRecorder();return}
+  if(RECNOW||RECASK){toast(RECNOW?'Oprește întâi cealaltă înregistrare.':'Aștept accesul la microfon.');return}
+  if(!window.isSecureContext||!navigator.mediaDevices||!window.MediaRecorder){toast('Pentru microfon, deschide aplicația prin adresa HTTPS.');return}
+  const hash=location.hash;let stream;RECASK=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    if(location.hash!==hash||curKey!==n.key||parentMode){stream.getTracks().forEach(t=>t.stop());return}
+    const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported?.(t));
+    const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];
+    const rec={key:id,kind,mr,secs:0,t0:Date.now(),abandoned:false,
+      finish:()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(rec.tm);if(RECNOW===rec)RECNOW=null;renderSync()},
+      blob:()=>new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]})};
+    mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    return RECNOW=rec;
+  }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());
+    if(location.hash===hash)toast(e.name==='NotAllowedError'?'Nu am acces la microfon. Permite accesul în setările browserului.':'Nu am putut porni microfonul. Încearcă din nou.');
+  }finally{RECASK=false}
+}
+function beginRecorder(rec,rr,slice){
+  const fail=()=>{rec.abandoned=true;rec.finish();rr();toast('Înregistrarea s-a oprit. Încearcă din nou.')};
+  rec.mr.onerror=fail;try{slice?rec.mr.start(slice):rec.mr.start();rr()}catch(e){fail()}
+}
 const recDrafts=(()=>{let db;
   function open(){if(!db)db=new Promise((ok,no)=>{const r=indexedDB.open('olimp-audio-drafts',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('records');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});return db}
@@ -1158,21 +1176,19 @@ function speakHTML(pi,sc,part,j,st,key){const mm=s=>Math.floor(s/60)+':'+String(
   else if(r)h+=`<audio controls src="${r.url}"></audio><button class="pri" data-recsend="${key}" ${parentMode?'disabled':''}>Trimite părintelui</button><button class="ghost" data-recagain="${key}">Înregistrează din nou</button>`;
   else h+=`<button class="pri" data-rec="${key}" ${parentMode?'disabled':''}>🎙 Înregistrează</button>`;
   return h+`</div>`}
-async function recToggle(n,key,g,rr){const id=n.key+':'+key;
-  if(RECNOW&&RECNOW.key===id){RECNOW.mr.stop();return}
-  if(RECNOW){toast('Oprește întâi cealaltă înregistrare.');return}
-  if(!window.isSecureContext||!navigator.mediaDevices||!window.MediaRecorder){toast('Microfonul merge doar pe adresa sigură (https://…ts.net:8443), nu pe olimp.lab sau pe IP.');return}
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Nu am acces la microfon. Pe iPhone: Setări → Safari → Microfon → Permite.');return}
-  const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
-  const mr=new MediaRecorder(stream,type?{mimeType:type}:undefined),chunks=[];RECNOW={key:id,mr,secs:0,t0:Date.now()};
-  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(RECNOW.tm);const blob=new Blob(chunks,{type:(mr.mimeType||type||'audio/mp4').split(';')[0]});
-    RECNOW=null;if(blob.size<1000){toast('Înregistrarea e prea scurtă. Încearcă din nou.');rr();return}RECS[id]={blob,url:URL.createObjectURL(blob)};recDrafts.put(id,blob).catch(()=>toast('Ciorna audio rămâne doar în această pagină. Trimite-o înainte de a închide.'));rr()};
-  RECNOW.tm=setInterval(()=>{if(!RECNOW)return;RECNOW.secs=(Date.now()-RECNOW.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
+async function recToggle(n,key,g,rr){const id=n.key+':'+key,rec=await requestRecorder(n,id,'speak');if(!rec)return;
+  rec.mr.onstop=()=>{rec.finish();if(rec.abandoned)return;
+    const blob=rec.blob();if(blob.size<1000){if(curKey===n.key)toast('Înregistrarea e prea scurtă. Încearcă din nou.');rr();return}
+    if(RECS[id])URL.revokeObjectURL(RECS[id].url);
+    RECS[id]={blob,url:URL.createObjectURL(blob)};renderSync();recDrafts.put(id,blob).catch(()=>toast('Ciorna audio rămâne doar în această pagină. Trimite-o înainte de a închide.'));
+    if(curKey===n.key&&(parseIsland()||parseMath())?.section===g.pi)rrCur();
+  };
+  rec.tm=setInterval(()=>{rec.secs=(Date.now()-rec.t0)/1000;const el=$('#rt_'+key.replace(/:/g,'_'));
     const tg=speakSecs(g.part,g.st),f=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-    if(el)el.textContent='● '+f(RECNOW.secs)+' / ~'+f(tg);if(RECNOW.secs>tg+30)RECNOW.mr.stop()},250);
+    if(el)el.textContent='● '+f(rec.secs)+' / ~'+f(tg);if(rec.secs>tg+30)stopRecorder(rec)},250);
   // The preview and upload use the complete recording after stop.
-  mr.start();rr()}
+  beginRecorder(rec,rr)
+}
 async function recSend(n,key,g,rr,b){const r=RECS[n.key+':'+key];if(!r)return;b.disabled=true;
   const data=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(r.blob)});
   try{await api('POST','/api/proof',{key:n.key,pi:g.pi,sc:g.sc,j:g.j,self:null,audio:data});g.st.sub=true;g.st.grade=null;removeRecDraft(n.key+':'+key);afterChange(n,rr);
@@ -1243,7 +1259,7 @@ function preview(part,a,el){const P=part.p||{};if(!el)return;
     for(let i=0;i<R;i++){t+='<tr>';let s=0;for(let j=0;j<Cc;j++){const v=a[i*Cc+j];s+=v||0;t+=`<td>${v??''}</td>`}t+=part.k!=='cols'?`<td style="border:0;color:#b9b4e6">= ${s}</td>`:'';t+='</tr>'}
     if(part.k==='cols'){t+='<tr class="sum">';for(let j=0;j<Cc;j++){let s=0;for(let i=0;i<R;i++)s+=a[i*Cc+j]||0;t+=`<td>${s}</td>`}t+='</tr>'}el.innerHTML=t+'</table>'}}
 
-function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoch,hash=location.hash;const rr=()=>{if(!stillOn(epoch,hash))return;const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
+function bindMission(n){const m=ms(n.key),probs=partsOf(n);const epoch=routeEpoch,hash=location.hash;const rr=()=>{if(!stillOn(epoch,hash))return false;const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y);return true};
   $('[data-back]').onclick=()=>location.hash='harta';
   if(n.type==='grid'){bindGrid(n,m);return}
   const drafts=new Map($$('input[id^=in_]').map(el=>[el.id,keepInput(n.key,el)]));
@@ -1368,7 +1384,7 @@ async function processPending(){if(pendBusy||!C||awaitingState)return;flushHints
         const r=await verifyPart(n.key,{pi:+spi,sc:sc2,j:+sj,st},st.pend);if(r===null)return;done++;if(r.ok){st.ok=true;if(r.why)st.why=r.why;okN++}else st.msg=r.msg}}
     recompute(n)}}
   finally{pendBusy=false;renderSync();if(done){touch();toast(`Am verificat ${done===1?'răspunsul păstrat':done+' răspunsuri păstrate'} cât nu ai avut legătură: ${okN} ${okN===1?'corect':'corecte'}.`);rrCur();renderTop()}}}
-function afterChange(n,rr){const fin=recompute(n);touch();rr();if(fin)celebrate(n);setTimeout(loadCry,600)}
+function afterChange(n,rr){const fin=recompute(n);touch();if(rr()&&fin)celebrate(n);setTimeout(loadCry,600)}
 
 /* ---------- grilă ---------- */
 function gridHTML(n,m){const d=C.fise[n.nr],g=m.g||(m.g={ans:{},hint:{},sub:false,correct:0,res:{}});g.res=g.res||{};g.sel=g.sel||{};
@@ -1386,13 +1402,14 @@ async function gridSend(key,i,k){const id=checkId(key,i,'g',0);activeChecks.add(
   finally{activeChecks.delete(id)}}
 function applyGrid(n,g,i,r){if(g.pend)delete g.pend[i];if(r.error)return;g.ans[i]=r.k;g.res[i]={ok:r.ok,a:r.a,why:r.why};
   const d=C.fise[n.nr];g.correct=Object.values(g.res).filter(x=>x.ok).length;if(Object.keys(g.res).length===d.grid.length)g.sub=true}
-function bindGrid(n,m){const g=m.g,d=C.fise[n.nr],rr=()=>{const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y)};
+function bindGrid(n,m){const g=m.g,epoch=routeEpoch,hash=location.hash;
+  const rr=()=>{if(!stillOn(epoch,hash))return false;const y=window.scrollY;renderMission(n.key);window.scrollTo(0,y);return true};
   $$('[data-g]').forEach(b=>b.onclick=()=>{const[i,k]=b.dataset.g.split(':').map(Number);g.sel[i]=k;$$('[data-g^="'+i+':"]').forEach(x=>x.classList.toggle('sel',x===b));const c=$('[data-gc="'+i+'"]');if(c)c.disabled=false});
   $$('[data-gc]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.gc,k=g.sel[i];if(k==null)return;b.disabled=true;
     g.pend=g.pend||{};g.pend[i]=k;touch();
     const r=await gridSend(n.key,i,k);if(r===null){rr();return}
     if(r.error){delete g.pend[i];touch();b.disabled=false;toast(r.error);return}
-    delete g.sel[i];const was=g.sub;applyGrid(n,g,i,r);recompute(n);touch();rr();if(!was&&g.sub)celebrate(n)});
+    delete g.sel[i];const was=g.sub;applyGrid(n,g,i,r);recompute(n);touch();if(rr()&&!was&&g.sub)celebrate(n)});
   $$('[data-gh]').forEach(b=>b.onclick=()=>{const go=()=>{g.hint[+b.dataset.gh]=1;if(!parentMode)logHint(n.key,+b.dataset.gh,true,1);touch();rr()};if(parentMode||Object.keys(g.hint).length)go();else confirmBox('Folosești un indiciu?','Stelele grilei vor fi argintii și pierzi medalia SOLO.','Da',go)});
   const r=$('[data-gr]');if(r)r.onclick=async()=>{await parentCall(()=>api('POST','/api/reset-mission',{key:n.key},true));delete PROBE_STARS[n.key+':-1'];m.g={ans:{},hint:{},sub:false,correct:0,res:{}};recompute(n);touch();rr()}}
 
@@ -1404,7 +1421,7 @@ function dInput(it){const st=it.st||{},dis=st.done||parentMode?'disabled':'',id=
     return `<div class="row choice">${opts.map(o=>`<button data-dpick="${it.i}" data-v="${escT(o)}" class="${st.val===o?'sel':''}" ${dis}>${it.t==='yn'?(o==='da'?'Da':'Nu'):escT(o)}</button>`).join('')}</div>`}
   const ph=it.t==='num'?'număr':it.t==='str'?'cifre':it.t==='pairs'?'ex: (2,5), (7,2)':it.t==='set'?'numere separate prin virgulă':it.t==='fix'?'scrie propoziția corectată':'răspunsul tău';
   const val=st.val!=null?st.val:(it.t==='fix'?it.orig||'':'');
-  return `<div class="row"><input id="${id}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="${it.t==='num'?'numeric':['set','str'].includes(it.t)?'decimal':'text'}" placeholder="${ph}" value="${escT(val)}" ${dis}><button class="pri" data-dchk="${it.i}" ${dis}>Verifică</button></div>`}
+  return `<div class="row"><input id="${id}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="${['num','str'].includes(it.t)?'numeric':'text'}" placeholder="${ph}" value="${escT(val)}" ${dis}><button class="pri" data-dchk="${it.i}" ${dis}>Verifică</button></div>`}
 function dCard(it){const st=it.st||{};
   let fb=st.ok?`<div class="fb ok">Corect!${st.tries>1?' (din '+st.tries+' încercări)':''}</div>`+(st.why?`<div class="why">💡 ${escT(st.why)}</div>`:''):st.done?`<div class="fb no">Răspunsul corect: ${escT(st.ans||'')}</div>`:`<div class="fb" id="dfb${it.i}"></div>`;
   return `<section class="card" id="dq${it.i}"><p class="note" style="margin:0 0 6px">${it.src==='caiet'?'📒 Din caietul de greșeli':'🔁 Recapitulare'} · ${escT(it.mission)} · ${escT(it.label)}</p>
@@ -1848,10 +1865,21 @@ function syncScrollControls(){
   $('#olimpMapTop').hidden=!map||!scrolled;
 }
 addEventListener('scroll',()=>{if(uiRoute===location.hash)uiScroll.set(uiRoute,window.scrollY);if(uiRoute!==null)syncScrollControls()},{passive:true});
+let uiCanBack=false;
+function replaceUiHash(key){
+  try{history.replaceState(history.state,'','#'+key)}
+  catch(e){location.replace('#'+key);return}
+  route()
+}
 function showQuickNav(){
   const hash=location.hash,previous=uiRoute;
   const prior=history.state&&history.state.olimpUI;
-  if(!prior||prior.hash!==hash)history.replaceState({...history.state,olimpUI:{hash,canBack:previous!==null&&previous!==hash}},'');
+  if(prior?.hash===hash)uiCanBack=prior.canBack;
+  else if(previous!==hash){
+    uiCanBack=previous!==null;
+    // Safari can refuse rapid history state writes. The route itself must still render.
+    try{history.replaceState({...history.state,olimpUI:{hash,canBack:uiCanBack}},'')}catch(e){}
+  }
   uiRoute=hash;
   const map=!hash||hash==='#harta';
   quickNav.toggleAttribute('data-map',map);
@@ -1869,8 +1897,7 @@ $('#olimpBack').onclick=()=>tryQuickNav(()=>{
   const en=!parentMode&&parseIsland();
   if(en){location.hash=en.section===null?'harta':en.key;return}
   const mt=!parentMode&&parseMath();if(mt){location.hash=mt.section===null?'harta':mt.key;return}
-  const state=history.state&&history.state.olimpUI;
-  if(state&&state.canBack)history.back();else location.hash='harta'
+  if(uiCanBack)history.back();else location.hash='harta'
 });
 $('#olimpHome').onclick=()=>tryQuickNav(()=>{location.hash='harta'});
 function quickScrollTop(){
@@ -1878,7 +1905,12 @@ function quickScrollTop(){
   window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
 $('#olimpTop').onclick=$('#olimpMapTop').onclick=quickScrollTop;
-function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C||awaitingState)return;
+function route(){
+  if(uiRoute!==null&&uiRoute!==location.hash){
+    if(RECNOW){if(RECNOW.kind==='read')RECNOW.abandoned=true;stopRecorder()}
+    if(activeClip){const clip=activeClip;activeClip=null;clip.pause()}
+  }
+  routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C||awaitingState)return;
   if(!parentMode){if(parseMath())TRACK='mate';else if(parseIsland()||h==='gramatica')TRACK='en'}syncAtlasTheme();
   const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}

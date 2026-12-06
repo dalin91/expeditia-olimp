@@ -41,6 +41,7 @@ async def main():
         await page.locator('[data-parent-tab="progress"]').tap()
         await page.get_by_role('heading',name="Progres și rapoarte").wait_for()
         await page.locator('#repPar details').first.wait_for()
+        await page.locator('.report-numbers dd').first.wait_for()
         assert await page.locator('.report-numbers dd').count()==3
         assert not await page.locator('#misTab').is_visible()
         assert not await page.locator('#wSave').is_visible()

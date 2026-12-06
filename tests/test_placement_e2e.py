@@ -193,6 +193,7 @@ async def main():
         await pm.locator('#pendingPlacement').click()
         await pm.wait_for_url('**/placement/#parinte')
         await pm.goto(URL + '#parinte')
+        await pm.locator('.parent-nav').wait_for()
         check(await pm.locator('#plRes').count() == 1, 'zona părintelui din joc are și intrarea spre toate rezultatele')
         await pm.locator('[data-parent-tab=more]').click()
         await pm.get_by_text("Activități și testul de nivel",exact=True).click()
