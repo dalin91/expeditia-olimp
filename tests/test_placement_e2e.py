@@ -188,7 +188,14 @@ async def main():
         await overflow(pm, 'rezultate părinte pe telefon'); await pm.screenshot(path=f'{OUT}/pl_parent_phone.png', full_page=True)
         # zona părintelui din joc are legătura spre test
         await pm.goto(URL + '#parinte'); await pm.wait_for_timeout(900)
-        check(await pm.locator('#plRes').count() == 1, 'zona părintelui din joc are butonul spre rezultate')
+        await pm.locator('#pendingPlacement').wait_for()
+        check('1 compunere' in (await pm.locator('[data-parent-panel=queue]').inner_text()), 'compunerea nenotată din test apare imediat în De evaluat')
+        await pm.locator('#pendingPlacement').click()
+        await pm.wait_for_url('**/placement/#parinte')
+        await pm.goto(URL + '#parinte')
+        check(await pm.locator('#plRes').count() == 1, 'zona părintelui din joc are și intrarea spre toate rezultatele')
+        await pm.locator('[data-parent-tab=more]').click()
+        await pm.get_by_text("Activități și testul de nivel",exact=True).click()
         await pm.click('#plRes'); await pm.wait_for_timeout(700)
         check('/placement/#parinte' in pm.url and await pm.locator('[data-a]').count() >= 2, 'butonul duce la rezultate (sesiunea de părinte se păstrează)')
         # ștergere

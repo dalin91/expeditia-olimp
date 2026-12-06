@@ -75,6 +75,7 @@ def init_db():
         # etapa 2: serverul ține evidența răspunsurilor verificate (sursa de adevăr pentru „corect”)
         con.execute("CREATE TABLE IF NOT EXISTS checks (key TEXT NOT NULL, pi INTEGER NOT NULL, sc TEXT NOT NULL, j INTEGER NOT NULL, "
                     "ok INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, val TEXT, ts INTEGER NOT NULL, PRIMARY KEY (key, pi, sc, j))")
+        con.execute("CREATE TABLE IF NOT EXISTS probe_awards (key TEXT NOT NULL, pi INTEGER NOT NULL, stars INTEGER, crystals REAL, updated INTEGER NOT NULL, PRIMARY KEY (key, pi))")
         con.execute("CREATE TABLE IF NOT EXISTS sync_attempts (id TEXT PRIMARY KEY, ts INTEGER NOT NULL)")
         con.execute("CREATE INDEX IF NOT EXISTS sync_attempts_ts ON sync_attempts (ts)")
         con.execute("DELETE FROM sync_attempts WHERE ts < ?", (int(time.time()) - 30 * 86400,))
@@ -551,11 +552,26 @@ def sanitize_progress(prog):
             continue
         parts = p.setdefault("parts", {}) if sc == "o" else p["tw"].setdefault("parts", {})
         parts.setdefault(str(j), {"ok": True, "tries": 1, "gave": False, "self": None, "val": val or ""})
+    # Proba trimisă și nota sunt confirmate în tabelul proofs chiar dacă telefonul
+    # nu mai apucă să sincronizeze starea locală după trimitere.
+    for key, pi, sc, j in pf:
+        if sc != "o" or key not in ANSWERS or "grid" in ANSWERS[key]:
+            continue
+        try:
+            if find_part(key, pi, sc, j)["t"] not in VALIDATED:
+                continue
+        except (ValueError, KeyError, TypeError):
+            continue
+        mk = m.setdefault(key, {"p": {}, "done": False, "t": 0, "stars": 0})
+        p = mk.setdefault("p", {}).setdefault(str(pi), {"h": 0, "ai": 0, "sol": False, "parts": {}})
+        p.setdefault("parts", {}).setdefault(str(j), {})
     def fix_proof(st, key, pi, sc, j):
         c = st.get("c") if isinstance(st.get("c"), dict) else {}
         c["ok"] = bool(ver.get((key, pi, sc + "c", j), (0,))[0]); st["c"] = c
         r = pf.get((key, pi, sc, j))
-        st["sub"] = bool(r); st["grade"] = r[1] if r else None; st["miss"] = bool(r and r[2])
+        st["sub"] = bool(r); st["grade"] = r[1] if r else None; st["miss"] = bool(r and r[2]); st["note"] = r[5] if r else None
+        if r:
+            st["self"] = r[0]
     for key, mk in m.items():
         if not isinstance(mk, dict):
             continue
@@ -821,6 +837,24 @@ def pub_part_q(key, pi, sc, j):
     except Exception:
         return None
 
+def placement_pending_count():
+    with db() as con:
+        rows = con.execute("SELECT data FROM placement").fetchall()
+    count = 0
+    for (raw,) in rows:
+        try:
+            a = json.loads(raw)
+            w = a.get("writing") or {}
+            review = (a.get("review") or {}).get("writing") or {}
+            if a.get("finished") and not w.get("skipped") and (w.get("text") or "").strip() and not all(
+                type(review.get(k)) is int for k in ("c", "o", "l")
+            ):
+                count += 1
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return count
+
+
 def proof_list(include_graded_days=7):
     cut = int(time.time()) - include_graded_days * 86400
     out = []
@@ -984,9 +1018,34 @@ def crystal_settings():
     goal = dict(DEFAULT_GOAL); goal.update(st.get("goal") or {})
     return rules, goal
 
-def crystals():
+def probe_award_rows():
+    with db() as con:
+        return con.execute("SELECT key, pi, stars, crystals, updated FROM probe_awards").fetchall()
+
+
+def probe_star_awards():
+    return {f"{key}:{pi}": stars for key, pi, stars, _, _ in probe_award_rows() if stars is not None}
+
+
+def probe_limits(key, pi):
+    node = ANSWERS[key]
+    if "grid" in node:
+        if pi != -1:
+            raise ValueError
+        return 9
+    if pi < 0 or pi >= len(node.get("probs") or []):
+        raise ValueError
+    return 3
+
+
+def crystals(with_probes=False):
     rules, goal = crystal_settings()
     earned = []   # (ts, delta, materie, motiv)
+    probe_totals = {}
+    def earn_probe(key, pi, ts, delta, subject, reason):
+        earned.append((ts, delta, subject, reason))
+        code = f"{key}:{pi}"
+        probe_totals[code] = probe_totals.get(code, 0) + delta
     with db() as con:
         ev = con.execute("SELECT ts, kind, key, pi, sc, j, u, val, ok FROM events WHERE parent=0 ORDER BY ts, rowid").fetchall()
         proofs = con.execute("SELECT key, pi, sc, j, grade, graded, audio IS NOT NULL FROM proofs WHERE grade IS NOT NULL").fetchall()
@@ -1022,7 +1081,7 @@ def crystals():
         lbl = mission_label(key)
         if sc == "g":
             r = "grid_help" if was_helped else "grid"
-            earned.append((ts, rules[r], "mate", f"{lbl} · întrebarea {pi + 1}: {RULE_TXT[r]}"))
+            earn_probe(key, -1, ts, rules[r], "mate", f"{lbl} · întrebarea {pi + 1}: {RULE_TXT[r]}")
             continue
         try:
             part = find_part(key, pi, sc, j)
@@ -1034,25 +1093,36 @@ def crystals():
         fac, why = try_factor(part, nwrong, rules)
         if key.startswith("e"):
             if not after_sol:
-                earned.append((ts, round(rules["en_ok"] * fac, 3), "engleza", f"{where}: răspuns corect{why}"))
+                earn_probe(key, pi, ts, round(rules["en_ok"] * fac, 3), "engleza", f"{where}: răspuns corect{why}")
             continue
         if sc == "t":
-            earned.append((ts, round(rules["twin"] * fac, 3), "mate", f"{where}: {RULE_TXT['twin']}{why}"))
+            earn_probe(key, pi, ts, round(rules["twin"] * fac, 3), "mate", f"{where}: {RULE_TXT['twin']}{why}")
             continue
         if after_sol:
             continue   # după soluție: 0 cristale
         r = "ok" if not was_helped else "ok_help1" if was_helped == 1 else "ok_help"
-        earned.append((ts, round(rules[r] * fac, 3), "mate", f"{where}: {RULE_TXT[r]}{why}"))
+        earn_probe(key, pi, ts, round(rules[r] * fac, 3), "mate", f"{where}: {RULE_TXT[r]}{why}")
     for key, pi, sc, j, grade, graded, is_rec in proofs:
         en = key.startswith("e")
         r = ({3: "en_speak3", 2: "en_speak2"} if en and is_rec else {3: "en_write3", 2: "en_write2"} if en else {3: "proof3", 2: "proof2"}).get(grade)
         if r:
-            earned.append((graded or 0, rules[r], "engleza" if en else "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}"))
+            earn_probe(key, pi, graded or 0, rules[r], "engleza" if en else "mate", f"{mission_label(key)} · {part_label(key, pi, sc, j)[0]}: {RULE_TXT[r]}")
     done = sorted(json.loads(d[0]).get("finishedAt") or json.loads(d[0]).get("updated", 0) // 1000 for d in pls if json.loads(d[0]).get("finished"))
     if done:
         earned.append((int(done[0]), rules["placement"], "engleza", RULE_TXT["placement"]))
     with db() as con:
         spend = con.execute("SELECT id, ts, amount, reason FROM crystal_spend ORDER BY ts").fetchall()
+    adjustments = {}
+    for key, pi, stars, amount, ts in probe_award_rows():
+        code = f"{key}:{pi}"
+        base = probe_totals.get(code, 0)
+        adjustments[code] = {"stars": stars, "crystals": amount}
+        if amount is not None:
+            label = "grilă" if pi == -1 else f"proba {pi + 1}"
+            delta = round(amount - base, 6)
+            if delta:
+                earned.append((ts, delta, "engleza" if key.startswith("e") else "mate",
+                               f"{mission_label(key)} · {label}: ajustare părinte"))
     tot_e = round(sum(x[1] for x in earned), 2)
     tot_s = round(sum(x[2] for x in spend), 2)
     journal = [{"ts": ts, "delta": d, "subject": sub, "reason": why} for ts, d, sub, why in earned if d] + \
@@ -1061,8 +1131,12 @@ def crystals():
     by_sub = {}
     for _, d, sub, _ in earned:
         by_sub[sub] = round(by_sub.get(sub, 0) + d, 2)
-    return {"balance": round(tot_e - tot_s, 2), "earned": tot_e, "spent": tot_s, "bySubject": by_sub,
-            "goal": goal, "rules": rules, "ruleText": RULE_TXT, "journal": journal}
+    result = {"balance": round(tot_e - tot_s, 2), "earned": tot_e, "spent": tot_s, "bySubject": by_sub,
+              "goal": goal, "rules": rules, "ruleText": RULE_TXT, "journal": journal}
+    if with_probes:
+        result["probeTotals"] = {key: round(amount, 2) for key, amount in probe_totals.items()}
+        result["probeOverrides"] = adjustments
+    return result
 
 
 
@@ -1701,7 +1775,7 @@ class H(BaseHTTPRequestHandler):
             progress, upd = kv_get("progress", {"m": {}})
             progress = sanitize_progress(progress)
             return self.send(200, {"setup": bool(auth), "hasName": bool(settings.get("name")), "settings": settings,
-                                   "progress": progress, "updatedAt": upd, "robo": bool(API_KEY) and not robo_over(), "cv": CONTENT_VERSION},
+                                   "progress": progress, "updatedAt": upd, "probeStars": probe_star_awards(), "robo": bool(API_KEY) and not robo_over(), "cv": CONTENT_VERSION},
                              extra={"Cache-Control": "no-store"})
         if p == "/api/export":
             if not self.need_parent():
@@ -1745,10 +1819,15 @@ class H(BaseHTTPRequestHandler):
             if not valid_session(self.token()):
                 c["journal"] = c["journal"][:60]
             return self.send(200, c, extra={"Cache-Control": "no-store"})
+        if p == "/api/probe-awards":
+            if not self.need_parent():
+                return
+            c = crystals(with_probes=True)
+            return self.send(200, {"totals": c["probeTotals"], "overrides": c["probeOverrides"]})
         if p == "/api/proofs":
             if not self.need_parent():
                 return
-            return self.send(200, {"proofs": proof_list()}, extra={"Cache-Control": "no-store"})
+            return self.send(200, {"proofs": proof_list(), "placementPending": placement_pending_count()}, extra={"Cache-Control": "no-store"})
         if p == "/api/read":
             return self.send(405, {"error": "folosește POST"})
         if p == "/api/recording":
@@ -1964,6 +2043,32 @@ class H(BaseHTTPRequestHandler):
                 u = str(b.get("u") or "")[:2] or None   # punctul (a, b, c sau *); lipsește la grile și în cozile vechi
                 log_event(con, "hint", key, pi, "g" if grid else None, u=None if grid else u, val=b.get("n"), parent=valid_session(self.token()))
             return self.send(200, {"ok": True})
+        if p == "/api/probe-awards":
+            if not self.need_parent():
+                return
+            try:
+                key, pi = str(b.get("key", "")), b.get("pi")
+                if type(pi) is not int:
+                    raise ValueError
+                max_stars = probe_limits(key, pi)
+                stars, amount = b["stars"], b["crystals"]
+                if stars is not None and (type(stars) is not int or not 0 <= stars <= max_stars):
+                    raise ValueError
+                if amount is not None:
+                    if type(amount) not in (int, float) or not 0 <= amount <= 1000:
+                        raise ValueError
+                    amount = round(amount, 2)
+            except (ValueError, KeyError, TypeError):
+                return self.send(400, {"error": "Alege o probă și introdu valori valide pentru stele și cristale."})
+            with LOCK, db() as con:
+                if stars is None and amount is None:
+                    con.execute("DELETE FROM probe_awards WHERE key=? AND pi=?", (key, pi))
+                else:
+                    con.execute("INSERT INTO probe_awards (key, pi, stars, crystals, updated) VALUES (?,?,?,?,?) "
+                                "ON CONFLICT(key, pi) DO UPDATE SET stars=excluded.stars, crystals=excluded.crystals, updated=excluded.updated",
+                                (key, pi, stars, amount, int(time.time())))
+            c = crystals(with_probes=True)
+            return self.send(200, {"totals": c["probeTotals"], "overrides": c["probeOverrides"], "probeStars": probe_star_awards()})
         if p == "/api/crystals/spend":
             if not self.need_parent():
                 return
@@ -2131,6 +2236,7 @@ class H(BaseHTTPRequestHandler):
                 return
             key = str(b.get("key", ""))
             with LOCK, db() as con:
+                con.execute("DELETE FROM probe_awards WHERE key=?", (key,))
                 con.execute("DELETE FROM checks WHERE key=?", (key,))
                 con.execute("DELETE FROM proofs WHERE key=?", (key,))
                 log_event(con, "reset_mission", key, parent=True)
@@ -2323,6 +2429,7 @@ class H(BaseHTTPRequestHandler):
             with LOCK, db() as con:
                 con.execute("DELETE FROM checks")
                 con.execute("DELETE FROM proofs")
+                con.execute("DELETE FROM probe_awards")
                 log_event(con, "reset_all", parent=True)
             return self.send(200, {"ok": True})
         if p == "/api/placement":

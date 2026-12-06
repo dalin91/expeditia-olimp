@@ -41,6 +41,8 @@ async def main():
         row=await pp.evaluate("document.querySelector('table.rep tr:nth-child(2)').innerText")
         print('report row1:', row.replace('\n',' | '))
         # unlock all via settings
+        await pp.locator('[data-parent-tab=more]').click()
+        await pp.get_by_text("Setări, parolă și date",exact=True).click()
         await pp.click('#ua'); await pp.wait_for_timeout(500)
         st=json.loads(urllib.request.urlopen(URL+'api/state').read()); print('settings:',st['settings'],'robo:',st['robo'])
         # child cannot change settings without token

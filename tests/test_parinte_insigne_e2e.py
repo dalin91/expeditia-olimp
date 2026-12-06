@@ -21,6 +21,8 @@ async def main():
         b = await p.chromium.launch(); errs = []
         pp = await (await b.new_context(viewport={'width': 400, 'height': 900})).new_page(); pp.on('pageerror', lambda e: errs.append(str(e)))
         await pp.goto(URL); await pp.wait_for_timeout(700); await pp.click('#btnParent'); await pp.fill('#pw', 'luna2027'); await pp.click('#pwOk'); await pp.wait_for_timeout(2200)
+        await pp.locator('[data-parent-tab=more]').click()
+        await pp.get_by_text("Cristale, insigne și recompense",exact=True).click()
         t = await pp.text_content('#cryPar')
         ok('Insignele lui Robert' in t and await pp.locator('#cryPar .badges .badge').count() >= 8, 'cardul Cristale arată insignele la vedere')
         ok(await pp.locator('#nbMsg').count() == 1 and '25 de cristale' in t, 'câmpul pentru mesajul următoarei insigne (25 de cristale) e la vedere')
