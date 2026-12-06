@@ -8,7 +8,8 @@ async def main():
     async with async_playwright() as p:
         browser=await getattr(p,os.environ.get('OLIMP_BROWSER','chromium')).launch()
         for width in (320,390):
-            page=await browser.new_page(viewport={"width":width,"height":740},is_mobile=True,has_touch=True)
+            ctx=await browser.new_context(viewport={"width":width,"height":740},is_mobile=True,has_touch=True)
+            page=await ctx.new_page()
             errors=[]
             page.on("pageerror",lambda e: errors.append(str(e)))
             setup=await page.request.post(BASE+"api/setup",data={"password":"fixture-password","name":"Fixture"})
@@ -46,10 +47,22 @@ async def main():
                 await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-harta.png",animations="disabled")
             assert "11 secțiuni" in await page.locator("#islandMap .i-card").first.inner_text()
+            await page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+            await page.locator("#olimpMapTop").wait_for()
+            up_box=await page.locator("#olimpMapTop").bounding_box()
+            assert 0<up_box["y"]<740 and up_box["height"]>=44
+            await page.locator("#olimpMapTop").tap()
+            await page.wait_for_function("window.scrollY===0")
+            assert not await page.locator("#olimpMapTop").is_visible()
+            assert not await page.locator("#olimpBack").is_visible()
             assert await page.locator('#islandMap li [data-go=e2]').is_disabled()
             await page.locator("#islandMap [data-go=e1]").first.click()
             await page.locator("#islandTrail").wait_for()
             assert await page.locator("#islandTrail li").count()==11
+            assert await page.get_by_role("progressbar",name="Secțiuni parcurse").get_attribute("aria-valuemax")=="11"
+            assert await page.locator(".campaign-banner .campaign-lantern").evaluate("(el)=>getComputedStyle(el).animationName")=="camp-lantern"
+            await page.emulate_media(reduced_motion="reduce")
+            assert await page.locator(".campaign-banner .campaign-lantern").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
             assert await page.locator('#app .card[id^="pr"]').count()==0
             await page.locator("#islandTrail li [data-island-section='1']").click()
             await page.wait_for_url("**/#e1/proba/1")
@@ -62,6 +75,24 @@ async def main():
             assert "nu mai aduc cristale" in await page.locator("#cOk").evaluate("(el) => el.parentElement.parentElement.textContent")
             await page.locator("#cNo").click()
             assert not await page.locator(".campaign-clear").count()
+            assert await page.locator(".probe-meter i").count()==11
+            assert await page.locator(".probe-meter i[data-here]").count()==1
+            await page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+            await page.locator("#olimpTop").wait_for()
+            assert await page.evaluate("scrollY>100")
+            for top_control in ("#olimpTop","#olimpBack"):
+                box=await page.locator(top_control).bounding_box()
+                assert 0<=box["y"]<=740-box["height"] and box["height"]>=44
+            await page.locator("#olimpTop").tap()
+            await page.wait_for_function("window.scrollY===0")
+            await page.wait_for_url("**/#e1/proba/1")
+            await page.locator("#pr0").wait_for()
+            await page.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+            await page.locator("#olimpTop").wait_for()
+            await page.locator("#olimpBack").tap()
+            await page.wait_for_url("**/#e1")
+            await page.locator("#islandTrail li [data-island-section='1']").click()
+            await page.locator("#pr0").wait_for()
             if os.environ.get("OLIMP_SHOTS") and width==390:
                 await page.evaluate("document.activeElement?.blur();window.scrollTo(0,0)")
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/campanie-proba.png",animations="disabled")
@@ -90,13 +121,25 @@ async def main():
             assert await field.input_value()=="This draft must survive navigation."
             await page.locator("#olimpHome").click()
             await page.locator("#islandMap").wait_for()
+            for extra in ("ghid/","placement/"):
+                other=await page.context.new_page()
+                await other.goto(BASE+extra)
+                assert await other.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")==palette
+                if extra=="ghid/":
+                    await other.evaluate("window.scrollTo(0,document.documentElement.scrollHeight)")
+                    await other.locator("#guideUp").wait_for()
+                    back_box=await other.get_by_role("link",name="Înapoi la joc").bounding_box()
+                    assert 0<=back_box["y"]<740
+                    await other.locator("#guideUp").tap()
+                    await other.wait_for_function("window.scrollY===0")
+                await other.close()
             await page.locator("[data-islands=off]").click()
             await page.wait_for_selector("[data-islands=on]")
             assert await page.locator("#islandMap").count()==0
             assert not await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
             assert (await (await c("api/crystals")).json())["balance"]==before
             assert not errors, errors[:4]
-            await page.close()
+            await ctx.close()
         page=await browser.new_page(viewport={"width":390,"height":740},is_mobile=True,has_touch=True)
         await page.goto(BASE+"#harta")
         await page.locator("[data-track=en]").click()
@@ -112,6 +155,7 @@ async def main():
                 await page.locator(f'[data-chk="0:o:{j}"]').click()
             await page.locator(f"#p0o_{j} .fb.ok").wait_for()
         await page.locator(".campaign-clear[data-new]").wait_for()
+        assert await page.locator(".probe-meter i[data-here][data-cleared]").count()==1
         await page.emulate_media(reduced_motion="reduce")
         assert await page.locator(".campaign-clear").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
         await page.reload()

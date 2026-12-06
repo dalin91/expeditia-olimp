@@ -26,7 +26,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%}
 h1,h2,h3,.disp{font-family:"Baloo 2",Nunito,system-ui,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
 h1{font-size:clamp(30px,7vw,44px)}h2{font-size:26px}h3{font-size:20px}
-.wrap{max-width:680px;margin:0 auto;padding:0 16px 48px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 48px}#app:focus{outline:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:44px;padding:10px 16px;background:var(--card2)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 button.pri{background:var(--acc);color:#1a0d08;font-weight:800}
@@ -153,6 +153,12 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 #olimpNav[hidden]{display:none}
 #olimpNav button{font-size:.875rem;min-height:44px;padding:4px 12px}
 #olimpNav .nav-end{margin-inline-start:auto}
+#olimpNav #olimpTop{visibility:hidden}
+#olimpNav[data-scrolled] #olimpTop{visibility:visible}
+#olimpNav[data-scrolled] button{border-width:1px;border-radius:12px}
+#olimpMapTop{position:fixed;z-index:6;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));padding:4px 12px;font-size:.875rem;border-width:1px;background:var(--bg);box-shadow:0 3px 8px #08162688}
+#olimpMapTop[hidden]{display:none}
+@media print{#olimpMapTop{display:none!important}}
 .wcoach{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .wcoach summary{cursor:pointer;color:var(--acc2);font-weight:800;min-height:32px}
 @media print{#olimpNav,.wcoach{display:none!important}}
@@ -184,10 +190,19 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 @media print{.island-tabs,.island-actions,.i-pager,.i-art{display:none!important}}
 
 /* Atlas: o singură paletă pentru toate ecranele, atât timp cât pilotul este activ. */
-:root[data-atlas]{--bg:#101a28;--bg2:#172842;--card:#182b43;--card2:#223c57;--ink:#f2f7ff;--mute:#c3d3e6;--line:#466280;--acc:#ffd082;--acc2:#ffe0a6;--ok:#8cf1d8;--bad:#ff9e9c;--gold:#ffda8e}
+:root[data-atlas]{--harbor:#173247;--harbor-deep:#112133;--harbor-teal:#214249;--harbor-edge:#52939e;--bg:#101a28;--bg2:#172842;--card:#182b43;--card2:#223c57;--ink:#f2f7ff;--mute:#c3d3e6;--line:#466280;--acc:#ffd082;--acc2:#ffe0a6;--ok:#8cf1d8;--bad:#ff9e9c;--gold:#ffda8e}
 :root[data-atlas] body{background:radial-gradient(ellipse at 68% 12%,#25364b 0,transparent 56%),var(--bg)}
 :root[data-atlas] .top{background:rgba(16,26,40,.96)}
-:root[data-atlas] input,:root[data-atlas] textarea{background:#112133}
+:root[data-atlas] input,:root[data-atlas] textarea,:root[data-atlas] select{background:var(--harbor-deep);color:var(--ink)}
+:root[data-atlas] .rule{background:var(--harbor);border-color:var(--ok)}
+:root[data-atlas] .tag{background:var(--card2);color:var(--ink)}
+:root[data-atlas] .tips,:root[data-atlas] .link{color:var(--mute)}
+:root[data-atlas] .goal,:root[data-atlas] .xpbar{background:var(--harbor-deep)}
+:root[data-atlas] .cbar i{background:linear-gradient(90deg,var(--ok),#7ad3ff)}
+:root[data-atlas] .station,:root[data-atlas] .hero{background:radial-gradient(ellipse at 82% 23%,#31526a,transparent 58%),linear-gradient(137deg,#15283c,#1e4750);border:1px solid var(--harbor-edge)}
+:root[data-atlas] .station .t small{color:var(--mute)}
+:root[data-atlas] .twin{background:var(--harbor);border-color:var(--harbor-edge)}
+:root[data-atlas] .modal .box{border:1px solid var(--line)}
 :root[data-atlas] .hint,:root[data-atlas] .steps,:root[data-atlas] .sol,:root[data-atlas] .why{background:#1d3448;border-color:#466280;color:var(--ink)}
 :root[data-atlas] #app .island-ui{--i-line:#466280;--i-muted:#c3d3e6;--i-teal:#8cf1d8;--i-gold:#ffd082}
 :root[data-atlas] .i-card,:root[data-atlas] .island-ui .card{background:var(--card);border-color:var(--line)}
@@ -215,6 +230,30 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 @media(min-width:650px){.atlas-regions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.atlas-scout,.atlas-beacon,.atlas-current .i-index{animation:none!important}}
 
+.campaign-banner{position:relative;isolation:isolate;overflow:hidden;padding:14px 14px 17px;border-radius:20px;margin:0 0 8px;border:1px solid var(--harbor-edge);background:linear-gradient(125deg,#142c40 15%,#1b4755 100%)}
+.campaign-banner small,.campaign-banner h2{position:relative;z-index:1;max-width:83%;color:#e4fffa}
+.campaign-banner h2{color:#ffe5b4;text-shadow:0 2px 6px #0e2634;font-size:clamp(1.38rem,5.9vw,1.9rem)}
+.campaign-banner .back{position:relative;z-index:1;color:var(--ink);margin:-8px 0 1px;padding:4px 5px}
+.campaign-banner svg{position:absolute;inset:auto 0 0 auto;width:min(51%,240px);height:auto;opacity:.72;pointer-events:none}
+.campaign-banner .campaign-lantern{transform-box:fill-box;transform-origin:center;animation:camp-lantern 3.2s ease-in-out infinite alternate}
+@keyframes camp-lantern{to{opacity:.35;transform:scale(.88)}}
+#islandTrail .atlas-meter{margin:8px 0 3px}
+#islandTrail .i-trail{position:relative;border:0;padding-inline-start:0;margin-inline-start:0}
+#islandTrail .i-trail::before{content:'';position:absolute;z-index:1;top:24px;bottom:24px;left:25px;border-inline-start:2px dashed #6a9c9b;pointer-events:none}
+#islandTrail .i-trail .i-index{position:relative;z-index:2;border:1px solid var(--line)}
+#islandTrail .i-stop[data-cleared] .i-index{background:#28594f;color:#bcf5de}
+#islandTrail .i-stop[data-current] .i-index{border-color:var(--i-gold);color:var(--i-gold);background:#173241}
+#islandProbe{gap:4px 12px}
+#islandProbe .island-actions{margin:0}
+#islandProbe .i-kick{letter-spacing:.08em}
+.probe-meter{width:100%;display:flex;gap:3px;margin:3px 0 0}
+.probe-meter i{flex:1;height:5px;border-radius:8px;background:#44617a}
+.probe-meter i[data-cleared]{background:var(--ok)}
+.probe-meter i[data-here]{box-shadow:0 0 0 1px var(--acc2);background:var(--acc)}
+:root[data-atlas] .island-ui [id^="pr"]{border:1px solid var(--line);margin-top:11px}
+:root[data-atlas] .island-ui [id^="pr"] .part{border:1px solid #2d4d62}
+:root[data-atlas] .island-ui [id^="pr"] .part.done{border-color:#639686}
+@media(prefers-reduced-motion:reduce){.campaign-banner .campaign-lantern{animation:none}}
 .campaign-map{position:relative;isolation:isolate;overflow:hidden;border:1px solid #52939e;border-radius:20px;aspect-ratio:380/305;background:#123d53;margin:8px 0 10px}
 .campaign-art{position:absolute;inset:0;width:100%;height:100%;display:block}
 .campaign-sky{position:absolute;top:3%;left:5%;right:5%;pointer-events:none}
@@ -268,8 +307,10 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 </div><nav id="olimpNav" aria-label="Navigare în joc" hidden>
   <button class="ghost" type="button" id="olimpBack">← Înapoi</button>
   <button class="ghost nav-end" type="button" id="olimpHome">Hartă</button>
+  <button class="ghost" type="button" id="olimpTop" aria-label="Mergi sus">↑ Sus</button>
 </nav></header>
-<main class="wrap" id="app"><p class="note" style="padding-top:30px">Se încarcă harta stelară…</p></main>
+<button class="ghost" id="olimpMapTop" type="button" aria-label="Mergi sus" hidden>↑ Sus</button>
+<main class="wrap" id="app" tabindex="-1"><p class="note" style="padding-top:30px">Se încarcă harta stelară…</p></main>
 <div id="modalRoot"></div>
 <script>
 {
@@ -430,7 +471,7 @@ function heroSVG(){return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidY
  <defs><radialGradient id="sh" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120f33" stop-opacity=".55"/></radialGradient></defs></svg>`}
 
 let islandsOn=(()=>{try{return localStorage.getItem('olimp-islands-v1')==='1'}catch(e){return false}})();
-function syncAtlasTheme(){document.documentElement.toggleAttribute('data-atlas',islandsOn)}
+function syncAtlasTheme(){document.documentElement.toggleAttribute('data-atlas',islandsOn);$('meta[name=theme-color]')?.setAttribute('content',islandsOn?'#101a28':'#120f33')}
 function islandsSet(on){islandsOn=on;syncAtlasTheme();try{localStorage.setItem('olimp-islands-v1',on?'1':'0')}catch(e){}}
 function parseIsland(hash=location.hash){
   const m=String(hash).match(/^#(e[0-9]+)(?:\/proba\/([1-9][0-9]{0,2}))?$/);
@@ -520,11 +561,20 @@ function renderIslandMap(curI){
   select(picked);bindMapNavigation();$$('[data-atlas-zone]').forEach(b=>b.onclick=()=>select(regions[Number(b.dataset.atlasZone)]));
   loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')
 }
+function campaignLandscape(i){
+  const landmarks=[
+    '<path d="M56 59V41l17-12 18 12v15z" fill="#c69d6c"/><path d="m51 43 21-18 25 17z" fill="#855660"/><path d="M92 55l-21 25-16-2 23-22" fill="#b1906b"/>',
+    '<g fill="#558b74" stroke="#214958" stroke-width="2"><path d="m48 55 14-30 13 30z"/><path d="m65 52 15-37 16 37z"/><path d="m87 60 15-31 16 31z"/></g>',
+    '<path d="M51 62V34h12v7h10v-7h11v7h10v-7h12v29z" fill="#8da8a9" stroke="#24485b" stroke-width="2"/><path d="M73 63V51q6-10 12 0v12" fill="#24485b"/>',
+    '<path d="m66 54 18-21 13 11 11-7 14 17z" fill="#92abb4"/><path d="m86 54 3-32h11l3 32z" fill="#d2cbb0"/><path d="m85 25 10-9 10 9z" fill="#9c645a"/><path d="m95 27 34-10v20l-34-7z" fill="#f3d9a1" opacity=".52"/>'];
+  return '<svg viewBox="0 0 140 86" aria-hidden="true" focusable="false"><circle class="campaign-lantern" cx="105" cy="21" r="13" fill="#f3d9a1"/><path d="M18 72l18-15 17-5 24-2 26 1 24 10-15 11-51 9-27-4z" fill="#507f76"/><path d="m18 72 16 5 27 4 51-9 15-11-8 15-59 9-27-4z" fill="#294a60"/><g stroke="#7ab9b5" stroke-width="1.5" fill="none" opacity=".7"><path d="M16 49l16-1m-28 15 16-1m94 22 17-2M70 18l7-1"/></g>'+(landmarks[i]||landmarks[0])+'</svg>';
+}
+function campaignRegion(n){return atlasRegions(-1).find(g=>g.missions.some(e=>e.n.key===n.key))}
 function islandTrail(n){
-  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false),sector=atlasRegions(-1).find(g=>g.missions.some(e=>e.n.key===n.key));
-  return `<section class="i-card" id="islandTrail"><span class="i-kick">${sector?escT(sector.name)+' · ':''}Traseul misiunii</span><h2>${done.filter(Boolean).length} din ${pr.length} secțiuni parcurse</h2>
+  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false),sector=campaignRegion(n),cleared=done.filter(Boolean).length;
+  return `<section class="i-card" id="islandTrail"><span class="i-kick">${sector?escT(sector.name)+' · ':''}Traseul misiunii</span><h2>${cleared} din ${pr.length} secțiuni parcurse</h2><div class="atlas-meter" role="progressbar" aria-label="Secțiuni parcurse" aria-valuenow="${cleared}" aria-valuemax="${pr.length||1}" aria-valuemin="0"><span style="width:${pr.length?cleared*100/pr.length:0}%"></span></div>
   ${next>=0?`<button type="button" class="i-hot i-wide" data-island-section="${next+1}">Continuă cu secțiunea ${next+1}</button>`:''}
-  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop ${i===next?'atlas-current':''}" type="button" data-island-section="${i+1}" ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
+  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop ${i===next?'atlas-current':''}" type="button" data-island-section="${i+1}" ${done[i]?'data-cleared':''} ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
   <details class="i-details"><summary>Stelele misiunii</summary><p>${m.gold||0} aurii · ${m.silver||0} argintii</p></details></section>`
 }
 let campaignSectionView=null;
@@ -537,7 +587,7 @@ function campaignSectionNotice(n,section){
 function islandSectionNav(n,section,count){
   return `<div class="i-card i-pager" id="islandProbe"><div><span class="i-kick">Misiunea ${n.nr}</span><b>Secțiunea ${section+1} din ${count}</b></div><div class="island-actions">
   ${section>0?`<button type="button" class="i-ghost" data-island-section="${section}">← Anterioară</button>`:''}
-  ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}">Următoarea →</button>`:''}</div></div>`
+  ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}">Următoarea →</button>`:''}</div><div class="probe-meter" aria-hidden="true">${partsOf(n).map((_,i)=>`<i ${i===section?'data-here':''} ${islandSectionDone(n,i)?'data-cleared':''}></i>`).join('')}</div></div>`
 }
 
 function renderMap(){syncAtlasTheme();curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
@@ -578,8 +628,9 @@ function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(un
   curKey=key;const n=NODES[i],m=ms(key),d=nodeData(n),boss=n.type==='boss',limit=boss?10800:3600;
   const island=n.en&&islandsOn&&!parentMode, parsed=island&&parseIsland(),candidate=parsed&&parsed.key===key?parsed.section:null;
   const section=Number.isInteger(candidate)&&candidate>=0&&candidate<d.probs.length?candidate:null;
-  let h=`${island?'<div class="island-ui">':''}<div class="mhead"><button class="back" data-back>${island&&section!==null?'← Traseu':'← Harta'}</button>
-   <small>${n.en?'Engleză · Misiunea '+n.nr:boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
+  const region=island?campaignRegion(n):null;
+  let h=`${island?'<div class="island-ui">':''}<div class="mhead${island?' campaign-banner':''}">${island?campaignLandscape(region?.index):''}<button class="back" data-back>${island&&section!==null?'← Traseu':'← Harta'}</button>
+   <small>${island&&region?escT(region.name)+' · Misiunea '+n.nr:n.en?'Engleză · Misiunea '+n.nr:boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
    <h2>${escT(boss?d.titlu:d.tema)}</h2>${boss?`<p class="note">${escT(d.sub)}</p>`:''}</div>
    <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
   if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
@@ -1244,12 +1295,22 @@ function renderSetup(st){const needName=!st.hasName;$('#btnParent').style.visibi
 /* ---------- rutare ---------- */
 let uiRoute=null;const uiScroll=new Map();
 if('scrollRestoration' in history)history.scrollRestoration='manual';
-addEventListener('scroll',()=>{if(uiRoute===location.hash)uiScroll.set(uiRoute,window.scrollY)},{passive:true});
+const quickNav=$('#olimpNav');
+function syncScrollControls(){
+  const map=quickNav.hasAttribute('data-map'),scrolled=window.scrollY>100;
+  quickNav.toggleAttribute('data-scrolled',scrolled);
+  quickNav.hidden=map;
+  $('#olimpMapTop').hidden=!map||!scrolled;
+}
+addEventListener('scroll',()=>{if(uiRoute===location.hash)uiScroll.set(uiRoute,window.scrollY);if(uiRoute!==null)syncScrollControls()},{passive:true});
 function showQuickNav(){
   const hash=location.hash,previous=uiRoute;
   const prior=history.state&&history.state.olimpUI;
   if(!prior||prior.hash!==hash)history.replaceState({...history.state,olimpUI:{hash,canBack:previous!==null&&previous!==hash}},'');
-  uiRoute=hash;$('#olimpNav').hidden=!hash||hash==='#harta';
+  uiRoute=hash;
+  const map=!hash||hash==='#harta';
+  quickNav.toggleAttribute('data-map',map);
+  syncScrollControls();
   $('#olimpBack').textContent=islandsOn&&!parentMode&&parseIsland()?.section!=null?'← Traseu':'← Înapoi';
 }
 function restoreQuickScroll(result,hash,epoch,y){if(y===undefined)return;Promise.resolve(result).then(()=>requestAnimationFrame(()=>{
@@ -1266,6 +1327,11 @@ $('#olimpBack').onclick=()=>tryQuickNav(()=>{
   if(state&&state.canBack)history.back();else location.hash='harta'
 });
 $('#olimpHome').onclick=()=>tryQuickNav(()=>{location.hash='harta'});
+function quickScrollTop(){
+  $('#app').focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+$('#olimpTop').onclick=$('#olimpMapTop').onclick=quickScrollTop;
 function route(){syncAtlasTheme();routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
   const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
