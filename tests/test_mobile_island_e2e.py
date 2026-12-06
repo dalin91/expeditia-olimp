@@ -19,6 +19,16 @@ async def main():
             before=(await (await c("api/crystals")).json())["balance"]
             await page.locator("[data-islands=on]").click()
             await page.locator("#islandMap").wait_for()
+            assert await page.locator(".atlas-region").count()==4
+            assert await page.locator(".atlas-region[data-region-status=current]").count()==1
+            assert "0 din 4" in (await page.locator(".atlas-hud").inner_text())
+            assert await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
+            palette=await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+            assert palette=="#101a28"
+            await page.emulate_media(reduced_motion="reduce")
+            assert await page.locator(".atlas-scout").evaluate("(el) => getComputedStyle(el).animationName")=="none"
+            await page.emulate_media(reduced_motion="no-preference")
+            assert await page.locator(".atlas-scout").evaluate("(el) => getComputedStyle(el).animationName")=="atlas-scout"
             for screen in ("#islandMap",):
                 assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"{width}px {screen}"
             assert "11 secțiuni" in await page.locator("#islandMap .i-card").first.inner_text()
@@ -30,6 +40,7 @@ async def main():
             await page.locator("#islandTrail li [data-island-section='1']").click()
             await page.wait_for_url("**/#e1/proba/1")
             await page.locator("#pr0").wait_for()
+            assert await page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")==palette
             assert await page.locator('#app .card[id^="pr"]').count()==1
             assert await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), f"{width}px section"
             await page.wait_for_timeout(1750)
@@ -57,6 +68,7 @@ async def main():
             await page.locator("[data-islands=off]").click()
             await page.wait_for_selector("[data-islands=on]")
             assert await page.locator("#islandMap").count()==0
+            assert not await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
             assert (await (await c("api/crystals")).json())["balance"]==before
             assert not errors, errors[:4]
             await page.close()

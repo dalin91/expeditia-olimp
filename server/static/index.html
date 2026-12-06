@@ -182,6 +182,38 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 .island-ui [id^="pr"] img{max-width:100%;height:auto}.island-ui .stmt,.island-ui .part{overflow-wrap:anywhere}
 @media(min-width:560px){.island-hero{padding-inline:22px}.i-card{padding:18px}}
 @media print{.island-tabs,.island-actions,.i-pager,.i-art{display:none!important}}
+
+/* Atlas: o singură paletă pentru toate ecranele, atât timp cât pilotul este activ. */
+:root[data-atlas]{--bg:#101a28;--bg2:#172842;--card:#182b43;--card2:#223c57;--ink:#f2f7ff;--mute:#c3d3e6;--line:#466280;--acc:#ffd082;--acc2:#ffe0a6;--ok:#8cf1d8;--bad:#ff9e9c;--gold:#ffda8e}
+:root[data-atlas] body{background:radial-gradient(ellipse at 68% 12%,#25364b 0,transparent 56%),var(--bg)}
+:root[data-atlas] .top{background:rgba(16,26,40,.96)}
+:root[data-atlas] input,:root[data-atlas] textarea{background:#112133}
+:root[data-atlas] .hint,:root[data-atlas] .steps,:root[data-atlas] .sol,:root[data-atlas] .why{background:#1d3448;border-color:#466280;color:var(--ink)}
+:root[data-atlas] #app .island-ui{--i-line:#466280;--i-muted:#c3d3e6;--i-teal:#8cf1d8;--i-gold:#ffd082}
+:root[data-atlas] .i-card,:root[data-atlas] .island-ui .card{background:var(--card);border-color:var(--line)}
+:root[data-atlas] .island-ui .i-ghost,:root[data-atlas] .i-stop{background:var(--card2);border-color:var(--line)}
+:root[data-atlas] .i-stop[data-current]{background:#214249;border-color:var(--ok)}
+:root[data-atlas] .island-hero{background:radial-gradient(ellipse at 65% 30%,#3c5573,transparent 59%),linear-gradient(150deg,#142139,#183147 62%,#225058)}
+.atlas-hud{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}
+.atlas-hud b{display:block;color:var(--i-gold)}.atlas-hud small{color:var(--i-muted)}
+.atlas-meter{height:8px;border:1px solid var(--i-line);border-radius:8px;background:#102234;overflow:hidden}
+.atlas-meter span{display:block;height:100%;background:linear-gradient(90deg,#65bda7,#b4f1d2)}
+.atlas-regions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 15px}
+.atlas-region{min-height:54px;text-align:left;overflow-wrap:anywhere;padding:7px 9px;border-radius:12px;font-size:.88rem}
+.atlas-region span{display:block;font-weight:800}.atlas-region small{display:block;color:var(--i-muted);font-size:.77rem}
+.atlas-region[data-region-status="current"]{border:1px solid var(--i-teal)!important;background:#214249!important}
+.atlas-region[data-region-status="done"] small{color:var(--i-teal)}.atlas-region[data-region-status="locked"]{opacity:.68}
+.atlas-sector{margin:18px 0;scroll-margin-top:calc(120px + env(safe-area-inset-top))}
+.atlas-sector h3{margin:0 0 4px;color:var(--i-gold)}.atlas-flags{fill:#7898b3}
+.atlas-flag[data-status="done"]{fill:#8cf1d8}.atlas-flag[data-status="current"]{fill:#ffd082}.atlas-flag[data-status="locked"]{opacity:.55}
+.atlas-scout{animation:atlas-scout 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.atlas-beacon{animation:atlas-beacon 2.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.atlas-current .i-index{animation:atlas-ring 2.6s ease-out 3}
+@keyframes atlas-scout{50%{transform:translateY(-5px)}}
+@keyframes atlas-beacon{0%{opacity:.72;transform:scale(.75)}75%,100%{opacity:0;transform:scale(1.55)}}
+@keyframes atlas-ring{45%{box-shadow:0 0 0 7px rgba(140,241,216,.18)}90%{box-shadow:0 0 0 10px rgba(140,241,216,0)}}
+@media(min-width:650px){.atlas-regions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.atlas-scout,.atlas-beacon,.atlas-current .i-index{animation:none!important}}
 </style>
 </head>
 <body>
@@ -358,7 +390,8 @@ function heroSVG(){return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidY
  <defs><radialGradient id="sh" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#120f33" stop-opacity=".55"/></radialGradient></defs></svg>`}
 
 let islandsOn=(()=>{try{return localStorage.getItem('olimp-islands-v1')==='1'}catch(e){return false}})();
-function islandsSet(on){islandsOn=on;try{localStorage.setItem('olimp-islands-v1',on?'1':'0')}catch(e){}}
+function syncAtlasTheme(){document.documentElement.toggleAttribute('data-atlas',islandsOn)}
+function islandsSet(on){islandsOn=on;syncAtlasTheme();try{localStorage.setItem('olimp-islands-v1',on?'1':'0')}catch(e){}}
 function parseIsland(hash=location.hash){
   const m=String(hash).match(/^#(e[0-9]+)(?:\/proba\/([1-9][0-9]{0,2}))?$/);
   return m?{key:m[1],section:m[2]?Number(m[2])-1:null}:null
@@ -369,40 +402,60 @@ function islandSectionDone(n,i){
   const copy=JSON.parse(JSON.stringify(saved));copy.parts=copy.parts||{};return probResolved(pr,copy)
 }
 function islandCount(n){return partsOf(n).reduce((sum,_,i)=>sum+Number(islandSectionDone(n,i)),0)}
-function islandHeroArt(){return `<svg class="i-art" viewBox="0 0 380 205" aria-hidden="true" focusable="false">
-  <defs><linearGradient id="islandGrass" x2="0" y2="1"><stop stop-color="#57d2be"/><stop offset="1" stop-color="#2a776f"/></linearGradient><linearGradient id="islandStone" x2="0.4" y2="1"><stop stop-color="#465d82"/><stop offset="1" stop-color="#172946"/></linearGradient><radialGradient id="islandMoon"><stop stop-color="#fff5c7"/><stop offset="1" stop-color="#e7ad79"/></radialGradient></defs>
-  <circle cx="277" cy="50" r="44" fill="#ecbb84" opacity=".12"/><circle cx="277" cy="50" r="30" fill="url(#islandMoon)"/>
-  <g fill="#e1edff" opacity=".7"><circle cx="30" cy="47" r="1.5"/><circle cx="107" cy="30" r="1"/><circle cx="164" cy="49" r="1.5"/><circle cx="220" cy="19" r="1"/><circle cx="337" cy="54" r="1.5"/></g>
-  <path d="M37 99l29-13 34 8-19 25-18 15-15-17zM305 115l29-11 27 9-22 26-18-9z" fill="#536484"/>
-  <path d="M38 99L65 86l32 8-21 7zM305 115l29-11 25 8-27 6z" fill="#578f90"/>
-  <path d="M73 122l57-44 66-8 71 29 44 31-37 25-44 16-40 24-39-22-47-10z" fill="url(#islandStone)"/>
-  <path d="M73 122l58-44 66-8 70 29 44 31-48 12-55 0-30 20-40-18z" fill="url(#islandGrass)"/>
-  <path d="M106 119c32-5 40-28 68-22 27 6 16 24 48 30 25 4 41-13 57-9" fill="none" stroke="#ffe0a2" stroke-width="5" stroke-dasharray="2 7" stroke-linecap="round"/>
-  <path d="M122 87l9-19 10 18zM144 76l9-19 10 18zM261 112l9-19 10 18z" fill="#193e4d"/>
-  <g transform="translate(189 99)"><path d="M-7 12l1-13 12 0 3 13-7 4z" fill="#367b82"/><rect x="-11" y="0" width="6" height="10" rx="2" fill="#cb8b4a"/><circle cy="-5" r="7" fill="#f3bd8f"/><path d="M-7-6a7 7 0 0 1 14 0l-2 2-6-2z" fill="#2c2539"/><circle cx="12" cy="8" r="5" fill="#ffd47d"/></g>
-  <g fill="#f7db9e" stroke="#18283c" stroke-width="2"><circle cx="110" cy="118" r="5"/><circle cx="222" cy="128" r="5"/><circle cx="279" cy="118" r="5"/></g>
-  </svg>`}
+
+const atlasNames=['Debarcaderul','Pădurea Ecourilor','Fortul Frazelor','Farul de Nord'];
+const atlasPins=[[63,129],[147,79],[228,127],[316,76]];
+function atlasRegions(curI){
+  const entries=NODES.flatMap((n,i)=>n.en?[{n,i}]:[]), groups=[];
+  for(let i=0;i<entries.length;i+=3){
+    const missions=entries.slice(i,i+3),index=groups.length;
+    const done=missions.filter(({n})=>isDone(n.key)).length;
+    const status=done===missions.length?'done':missions.some(x=>x.i===curI)?'current':missions.some(x=>unlocked(x.i)||parentMode)?'open':'locked';
+    groups.push({missions,index,done,status,name:atlasNames[index]||('Ținutul '+(index+1))});
+  }return groups
+}
+function atlasStatus(g){return {done:'Cucerit',current:'În explorare',open:'Accesibil',locked:'Blocat'}[g.status]}
+function islandHeroArt(regions){
+  const group=regions.find(r=>r.status==='current'), current=group&&atlasPins[group.index], scout=current||[67,126];
+  const flags=regions.slice(0,4).map((g,i)=>{const [x,y]=atlasPins[i];return `<g transform="translate(${x} ${y})">${g.status==='current'?'<circle class="atlas-beacon" r="13" fill="none" stroke="#ffd082" stroke-width="2"/>':''}<circle r="7" stroke="#142139" stroke-width="2" class="atlas-flag" data-status="${g.status}"/><path d="M1 -6v-17l14 3-14 5" stroke="#142139" stroke-width="1.5" class="atlas-flag" data-status="${g.status}"/></g>`}).join('');
+  return `<svg class="i-art atlas-flags" viewBox="0 0 380 205" aria-hidden="true" focusable="false">
+  <defs><linearGradient id="islandGrass" x2="0" y2="1"><stop stop-color="#57d2be"/><stop offset="1" stop-color="#2a776f"/></linearGradient><linearGradient id="islandStone" x2="0.4" y2="1"><stop stop-color="#465d82"/><stop offset="1" stop-color="#172946"/></linearGradient></defs>
+  <circle cx="289" cy="51" r="43" fill="#ecbb84" opacity=".14"/><circle cx="289" cy="51" r="28" fill="#f3d9a8"/>
+  <g fill="#e1edff" opacity=".76"><circle cx="30" cy="47" r="1.5"/><circle cx="107" cy="30" r="1"/><circle cx="164" cy="49" r="1.5"/><circle cx="220" cy="19" r="1"/><circle cx="337" cy="54" r="1.5"/></g>
+  <path d="M29 135l30-18 25-2 23 14-21 25-23 21-19-20zM99 100l30-36 37-1 35 19-28 33-27 21-26-16zM163 145l53-27 42-9 37 26-31 31-31 17-44-11zM275 88l29-30 38-1 27 19-31 39-22 8-24-14z" fill="url(#islandStone)"/>
+  <path d="M29 135l30-18 25-2 23 14-25 13-38 4zM99 100l30-36 37-1 35 19-29 17-26 13-26-4zM163 145l53-27 42-9 37 26-31 19-31 10-44-4zM275 88l29-30 38-1 27 19-31 17-22 8-24-3z" fill="url(#islandGrass)"/>
+  <path d="M61 132c29-1 40-48 83-49 42-1 46 58 86 48 32-8 43-49 85-54" fill="none" stroke="#ffdda6" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <g fill="#244f52"><path d="M120 85l9-19 10 18zM239 138l9-19 10 18zM327 76l9-19 10 18z"/></g>
+  ${flags}<g transform="translate(${scout[0]-15} ${scout[1]-16})"><g class="atlas-scout"><path d="M-7 12l1-13 12 0 3 13-7 4z" fill="#79cbbb"/><rect x="-11" y="0" width="6" height="10" rx="2" fill="#cb8b4a"/><circle cy="-5" r="7" fill="#f3bd8f"/><path d="M-7-6a7 7 0 0 1 14 0l-2 2-6-2z" fill="#2c2539"/><circle cx="12" cy="8" r="5" fill="#ffd47d"/></g></g>
+  </svg>`
+}
 function bindMapNavigation(){
   $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-islands]').forEach(b=>b.onclick=()=>{islandsSet(b.dataset.islands==='on');renderMap();window.scrollTo(0,0)});
   $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(i<0||(!unlocked(i)&&!parentMode)){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go})
 }
+
 function renderIslandMap(curI){
-  const current=NODES[curI];
-  const rows=NODES.flatMap((n,i)=>{if(!n.en)return [];const open=unlocked(i)||parentMode,done=isDone(n.key);
-    return `<li><button type="button" class="i-stop" data-go="${n.key}" ${i===curI?'data-current aria-current="step"':''} ${open?'':'disabled'}><span class="i-index" aria-hidden="true">${done?'✓':n.nr}</span><span><b>${escT(n.em.tema)}</b><small class="i-sub">${islandCount(n)} din ${partsOf(n).length} secțiuni${n.em.test?' · Mini-test':''}</small></span><span class="i-sub">${open?(i===curI?'Acum':'›'):'Blocată'}</span></button></li>`}).join('');
+  const current=NODES[curI],regions=atlasRegions(curI),secured=regions.filter(g=>g.status==='done').length;
+  const rows=regions.map(g=>`<section class="atlas-sector" aria-labelledby="atlas-title-${g.index}" id="atlas-zone-${g.index}"><h3 id="atlas-title-${g.index}">${escT(g.name)}</h3><span class="i-sub">${atlasStatus(g)} · ${g.done} din ${g.missions.length} misiuni</span><ol class="i-list">
+  ${g.missions.map(({n,i})=>{const open=unlocked(i)||parentMode,done=isDone(n.key);
+    return `<li><button type="button" class="i-stop ${i===curI?'atlas-current':''}" data-go="${n.key}" ${i===curI?'data-current aria-current="step"':''} ${open?'':'disabled'}><span class="i-index" aria-hidden="true">${done?'✓':n.nr}</span><span><b>${escT(n.em.tema)}</b><small class="i-sub">${islandCount(n)} din ${partsOf(n).length} secțiuni${n.em.test?' · Mini-test':''}${proofWaiting(S.m[n.key])?' · Așteaptă nota':''}</small></span><span class="i-sub">${open?(i===curI?'Acum':'›'):'Blocată'}</span></button></li>`}).join('')}</ol></section>`).join('');
+  const choices=regions.map(g=>`<button class="i-ghost atlas-region" type="button" data-atlas-zone="${g.index}" data-region-status="${g.status}" aria-label="${escT(g.name)}: ${atlasStatus(g)}"><span>${escT(g.name)}</span><small>${atlasStatus(g)}</small></button>`).join('');
   $('#app').innerHTML=`<div class="island-ui" id="islandMap">
   <div class="island-tabs" aria-label="Alege lumea"><button class="i-ghost" data-track="mate" type="button">Matematică</button><button class="i-ghost" data-track="en" aria-pressed="true" type="button">Engleză</button><button class="i-ghost" data-islands="off" type="button">Vedere clasică</button></div>
-  <section class="island-hero"><span class="i-kick">Expediția Olimp</span><h1>Insula Engleză</h1><p>Alege următoarea oprire.</p>${islandHeroArt()}</section>
+  <section class="island-hero"><span class="i-kick">Campania · Expediția Olimp</span><h1>Insula Engleză</h1><p>Un ținut se colorează când ai parcurs misiunile din el.</p>${islandHeroArt(regions)}</section>
   ${current?`<section class="i-card"><span class="i-kick">Următoarea oprire</span><h2>Misiunea ${current.nr}</h2><p>${escT(current.em.tema)}</p><p class="i-sub">${islandCount(current)} din ${partsOf(current).length} secțiuni</p><button class="i-hot i-wide" data-go="${current.key}" type="button">Continuă misiunea</button></section>`:''}
-  <h2>Misiuni</h2><ol class="i-list">${rows}</ol><details class="i-card i-details"><summary>Jurnal și instrumente</summary><div id="dailyCard"></div><div id="badgeStrip"></div>${EN.ref?'<button class="i-ghost" data-go="gramatica" type="button">Gramatica pe scurt</button>':''}<p><a href="ghid/">Ghidul exploratorului</a></p></details><p class="sync" id="sync"></p></div>`;
-  bindMapNavigation();loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')
+  <section class="i-card" aria-label="Atlasul ținuturilor"><div class="atlas-hud"><div><span class="i-kick">Atlasul insulei</span><b>${secured} din ${regions.length} ținuturi cucerite</b></div></div><div class="atlas-meter" role="progressbar" aria-label="Ținuturi cucerite" aria-valuemin="0" aria-valuemax="${regions.length||1}" aria-valuenow="${secured}"><span style="width:${regions.length?secured*100/regions.length:0}%"></span></div></section>
+  <div class="atlas-regions" aria-label="Sari la un ținut">${choices}</div><h2>Misiuni</h2>${rows}
+  <details class="i-card i-details"><summary>Jurnal și instrumente</summary><div id="dailyCard"></div><div id="badgeStrip"></div>${EN.ref?'<button class="i-ghost" data-go="gramatica" type="button">Gramatica pe scurt</button>':''}<p><a href="ghid/">Ghidul exploratorului</a></p></details><p class="sync" id="sync"></p></div>`;
+  bindMapNavigation();$$('[data-atlas-zone]').forEach(b=>b.onclick=()=>{$('#atlas-zone-'+b.dataset.atlasZone)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+  loadDailyCard();loadBadgeStrip();renderTop();setSync(dirty?'Se trimite progresul pe server…':'Progresul este salvat pe server')
 }
 function islandTrail(n){
-  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false);
-  return `<section class="i-card" id="islandTrail"><span class="i-kick">Traseul misiunii</span><h2>${done.filter(Boolean).length} din ${pr.length} secțiuni parcurse</h2>
+  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false),sector=atlasRegions(-1).find(g=>g.missions.some(e=>e.n.key===n.key));
+  return `<section class="i-card" id="islandTrail"><span class="i-kick">${sector?escT(sector.name)+' · ':''}Traseul misiunii</span><h2>${done.filter(Boolean).length} din ${pr.length} secțiuni parcurse</h2>
   ${next>=0?`<button type="button" class="i-hot i-wide" data-island-section="${next+1}">Continuă cu secțiunea ${next+1}</button>`:''}
-  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop" type="button" data-island-section="${i+1}" ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
+  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop ${i===next?'atlas-current':''}" type="button" data-island-section="${i+1}" ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
   <details class="i-details"><summary>Stelele misiunii</summary><p>${m.gold||0} aurii · ${m.silver||0} argintii</p></details></section>`
 }
 function islandSectionNav(n,section,count){
@@ -411,7 +464,7 @@ function islandSectionNav(n,section,count){
   ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}">Următoarea →</button>`:''}</div></div>`
 }
 
-function renderMap(){curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
+function renderMap(){syncAtlasTheme();curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
   const curI=NODES.findIndex((n,i)=>inT(n)&&unlocked(i)&&!isDone(n.key));
   if(TRACK==='en'&&islandsOn)return renderIslandMap(curI);
   let h=`<section class="hero">${heroSVG()}<div class="txt"><h1>Expediția Olimp</h1><p>${TRACK==='en'?'Engleză: de la B1 spre B2, câte o misiune de 40–60 de minute.':C.planets.length+' planete, 26 de misiuni și 3 stații de control până la olimpiadă.'}</p></div></section>`;
@@ -1128,7 +1181,7 @@ $('#olimpBack').onclick=()=>tryQuickNav(()=>{
   if(state&&state.canBack)history.back();else location.hash='harta'
 });
 $('#olimpHome').onclick=()=>tryQuickNav(()=>{location.hash='harta'});
-function route(){routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
+function route(){syncAtlasTheme();routeEpoch++;const h=location.hash.slice(1);closeModal();if(!C)return;
   const hash=location.hash,epoch=routeEpoch,y=uiScroll.get(hash);showQuickNav();let result;
   if(h!=='parinte'&&parentPoll){clearInterval(parentPoll);parentPoll=null}
   if(h==='parinte')result=renderParent();else if(h==='zilnic')result=renderDaily();else if(h==='caiet')result=renderNotebook();else if(h==='gramatica'&&EN&&EN.ref)result=renderGrammar();else if(/^e\d+\/proba\/[1-9][0-9]{0,2}$/.test(h)){if(!parentMode){TRACK='en'}result=renderMission(h.split('/')[0])}
