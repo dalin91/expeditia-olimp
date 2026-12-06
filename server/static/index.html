@@ -254,6 +254,29 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 :root[data-atlas] .island-ui [id^="pr"] .part{border:1px solid #2d4d62}
 :root[data-atlas] .island-ui [id^="pr"] .part.done{border-color:#639686}
 @media(prefers-reduced-motion:reduce){.campaign-banner .campaign-lantern{animation:none}}
+.i-stop[data-locked]{opacity:.64;background:#142438!important;border-color:#354d64!important}
+.i-stop[data-locked] .i-index{background:#1b2e43;color:var(--mute)}
+.classic-lock{border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+.hud-symbols{position:absolute;pointer-events:none}
+.top .hud{gap:7px;padding-top:5px;padding-bottom:5px}
+.hud button{min-height:44px}
+.hud #who{border:0;background:none;color:var(--ink);padding:0 6px 0 0;text-align:left;gap:8px;min-width:0}
+.hud .hud-avatar{width:44px;height:44px;flex:none}
+.hud-name{flex:1;max-width:160px;min-width:0}
+.hud-name b,.hud-name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-name small{line-height:1.04;font-size:.73rem}
+.hud-name .xpbar{display:block;height:3px;margin-top:3px;max-width:112px}
+.hud-name #xpFill{transition:width .38s ease-out}
+.hud .hud-crystals,.hud .hud-parent{display:flex;align-items:center;justify-content:center;flex:none;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 9px;min-width:44px;font-size:.85rem;font-weight:800}
+.hud .hud-crystals{color:#c6f4fb;font-variant-numeric:tabular-nums}.hud .hud-parent{background:none;color:var(--mute)}
+.hud .hud-parent svg,.hud .hud-crystals svg{width:20px;height:20px;flex:none}
+.hud #cryBtn.gain svg{animation:hud-gem .58s cubic-bezier(.15,.83,.3,1)}
+@keyframes hud-gem{40%{transform:translateY(-3px) rotate(12deg) scale(1.13);filter:drop-shadow(0 0 5px #96e5ef)}}
+@media(max-width:350px){.hud .hud-parent span{display:none}.hud .hud-parent{padding-inline:7px}}
+.hud-profile{text-align:center}.hud-profile svg{width:82px;height:82px}
+.hud-profile .hud-statline{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:10px 0}
+.hud-profile .hud-statline span{color:var(--ink);border:1px solid var(--line);padding:4px 9px;border-radius:12px}
+@media(prefers-reduced-motion:reduce){.hud #cryBtn.gain svg{animation:none}.hud-name #xpFill{transition:none}}
 .campaign-map{position:relative;isolation:isolate;overflow:hidden;border:1px solid #52939e;border-radius:20px;aspect-ratio:380/305;background:#123d53;margin:8px 0 10px}
 .campaign-art{position:absolute;inset:0;width:100%;height:100%;display:block}
 .campaign-sky{position:absolute;top:3%;left:5%;right:5%;pointer-events:none}
@@ -296,14 +319,14 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div class="who" id="who">
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#e9e6ff"/><rect x="9" y="12" width="22" height="15" rx="7" fill="#2b2870"/><rect x="12" y="15" width="10" height="5" rx="2.5" fill="#8fd8ff" opacity=".8"/><circle cx="20" cy="20" r="18" fill="none" stroke="#ff6b4a" stroke-width="3"/></svg>
-    <div style="flex:1"><b id="whoName">Exploratorul</b><small id="whoRank">Cadet</small><div class="xpbar"><i id="xpFill" style="width:0"></i></div></div>
-  </div>
-  <span class="pill" title="Stele">★ <span id="starTot">0</span></span>
-  <button class="pill cry" id="cryBtn" title="Cristalele tale" aria-label="Cristalele tale">💎 <span id="cryTot">0</span></button>
-  <button class="ghost" id="btnParent" aria-label="Zona părintelui" style="padding:8px 12px;font-size:14px;font-weight:800">Părinte</button>
+<svg width="0" height="0" class="hud-symbols" aria-hidden="true" focusable="false"><symbol id="olimp-explorer-portrait" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#204554" stroke="#77b8b2" stroke-width="2"/><path d="M7 47q8-11 24-10 18-1 26 10l-6 10-19 6-20-7z" fill="#203044"/><path d="M10 50q6-10 14-10l-6 16-6-2m43-4q-5-8-12-10l5 15 5-2" fill="#5badaa"/><path d="M19 24q0-9 13-9 14 0 14 9l-1 14q-1 8-13 8t-13-8z" fill="#f3c7a6" stroke="#132b3b" stroke-width="1.5"/><path d="M17 25h5v11h-5m25-11h5v11h-5" fill="#4673df"/><path d="M24 28v2m15-2v2m-13 5q6 6 12 0" fill="none" stroke="#1b2634" stroke-width="2.2" stroke-linecap="round"/><path d="M17 21q0-14 14-16 13-1 18 15l4 4q-15 4-43 0z" fill="#132239" stroke="#0f2431" stroke-width="1.5"/><path d="M17 19q13 2 30-2l2 5q-15 3-34 1z" fill="#5e83f0"/><path d="M43 14l5-9" stroke="#ffd082" stroke-width="1.4"/><path d="m47 5 6 1-2 5-5-2z" fill="#d78585"/><path d="m49 5 4 1-2 5-3-1" fill="#e4f2ee"/><path d="m51 5 2 1-2 5-2-.5" fill="#4a71d1"/><path d="M26 48h12l-1 9-5 3-5-3z" fill="#d2e8e7"/><path d="m28 50 4 3 4-3-1 5-3 3-3-3z" fill="#294556"/><path d="M52 48v10m-3-8h6v7h-6z" stroke="#fdd386" stroke-width="1.6" fill="#b98745" stroke-linecap="round"/></symbol></svg>
+<header class="top"><div class="wrap hud">
+  <button type="button" class="who" id="who" aria-label="Profilul exploratorului"><svg class="hud-avatar" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#olimp-explorer-portrait"/></svg>
+    <span class="hud-name"><b id="whoName">Exploratorul</b><small id="whoRank">Cadet</small><span class="xpbar" aria-hidden="true"><i id="xpFill" style="width:0"></i></span></span>
+  </button>
+  <span id="starTot" hidden>0</span>
+  <button class="hud-crystals" id="cryBtn" title="Cristalele tale" aria-label="Cristalele tale"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 4h12l5 6-11 12L1 10z" fill="#9ceffc" stroke="#223b51" stroke-width="1.5"/><path d="M1 10h22M8 4l-2 6 6 12 6-12-2-6" fill="none" stroke="#45879f" stroke-width="1.35"/></svg><span id="cryTot">0</span></button>
+  <button class="ghost hud-parent" id="btnParent" aria-label="Zona părintelui" title="Zona părintelui"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8 4 6v5c0 4.4 3.2 7.6 8 10.1 4.8-2.5 8-5.7 8-10.1V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2" fill="currentColor"/><path d="M8.6 15q3.4-4.1 6.8 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Părinte</span></button>
 </div><nav id="olimpNav" aria-label="Navigare în joc" hidden>
   <button class="ghost" type="button" id="olimpBack">← Înapoi</button>
   <button class="ghost nav-end" type="button" id="olimpHome">Hartă</button>
@@ -382,7 +405,7 @@ function tpt(p,j){const t=ensureTw(p);return t.parts[j]||(t.parts[j]={ok:false,t
 const X=(()=>{try{const x=JSON.parse(localStorage.getItem('olimp-x')||'{}');x.sol=x.sol||{};x.tw=x.tw||{};return x}catch(e){return{sol:{},tw:{}}}})();
 function saveX(){try{localStorage.setItem('olimp-x',JSON.stringify(X))}catch(e){}}
 const inflight={},failAt={};
-function rrCur(){if(curKey&&(location.hash==='#'+curKey||(islandsOn&&parseIsland()?.key===curKey))){const y=window.scrollY;renderMission(curKey);window.scrollTo(0,y)}else if(location.hash==='#parinte'&&parentMode)drawParent()}
+function rrCur(){if(curKey&&(location.hash==='#'+curKey||(parseIsland()?.key===curKey))){const y=window.scrollY;renderMission(curKey);window.scrollTo(0,y)}else if(location.hash==='#parinte'&&parentMode)drawParent()}
 async function fetchX(kind,id,path,body){if(inflight[id]||(failAt[id]&&Date.now()-failAt[id]<8000))return null;inflight[id]=1;
   try{const r=await api('POST',path,body,parentMode);X[kind][id]=r;saveX();delete failAt[id];return r}catch(e){failAt[id]=Date.now();return null}finally{delete inflight[id]}}
 const unitsOf=pr=>[...new Set(pr.parts.map(x=>x.u))];
@@ -430,9 +453,19 @@ function recompute(n){const m=ms(n.key),was=m.done;
 function totals(){let st=0,xp=0,solo=0;Object.values(S.m).forEach(m=>{st+=m.stars||0;xp+=(m.gold||0)*10+(m.silver||0)*5;if(m.solo)solo++;
   Object.values(m.p||{}).forEach(p=>Object.values(p.parts||{}).forEach(x=>{if(x.ok&&!x.gave)xp+=5}))});return{st,xp,solo}}
 function rank(xp){let r=RANKS[0],nx=null;for(let i=0;i<RANKS.length;i++){if(xp>=RANKS[i][0]){r=RANKS[i];nx=RANKS[i+1]||null}}return{name:r[1],from:r[0],to:nx?nx[0]:r[0]+1,next:nx}}
-function renderTop(){const {st,xp,solo}=totals(),r=rank(xp);$('#whoName').textContent=S.name||'Exploratorul';
-  $('#whoRank').textContent=r.name+' · '+xp+' XP'+(solo?' · '+solo+' Solo':'');$('#who').title=r.next?'Următorul grad: '+r.next[1]+' la '+r.next[0]+' XP':'Grad maxim';
-  $('#xpFill').style.width=Math.min(100,(xp-r.from)/(r.to-r.from)*100)+'%';$('#starTot').textContent=st;$('#cryTot').textContent=fmtC(CRY?CRY.balance:0)}
+let lastHudBalance=null;
+function renderTop(){const {st,xp}=totals(),r=rank(xp),balance=CRY?.balance??null;
+  $('#whoName').textContent=S.name||'Exploratorul';$('#whoRank').textContent=r.name;$('#who').title='Deschide profilul';
+  $('#xpFill').style.width=Math.min(100,(xp-r.from)/(r.to-r.from)*100)+'%';$('#starTot').textContent=st;
+  $('#cryTot').textContent=fmtC(balance??0);const gem=$('#cryBtn');gem.setAttribute('aria-label','Cristalele tale: '+fmtC(balance??0));
+  if(balance!=null&&lastHudBalance!=null&&balance>lastHudBalance){gem.classList.remove('gain');void gem.offsetWidth;gem.classList.add('gain')}
+  if(balance!=null)lastHudBalance=balance;
+}
+function showExplorerProfile(){
+  const {st,xp,solo}=totals(),r=rank(xp);
+  const md=modal('<div class="hud-profile"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#olimp-explorer-portrait"/></svg><h2>'+escT(S.name||'Exploratorul')+'</h2><p>'+escT(r.name)+'</p><div class="hud-statline"><span>★ '+st+' stele</span><span>'+xp+' XP</span>'+(solo?'<span>'+solo+' SOLO</span>':'')+'</div><p>'+(r.next?'Următorul grad: '+escT(r.next[1])+' la '+r.next[0]+' XP.':'Ai ajuns la gradul maxim.')+'</p><button class="pri" id="profileClose">Închide</button></div>');
+  const close=$('#profileClose',md);close.onclick=()=>{closeModal();$('#who').focus()};close.focus();
+}
 /* ---------- cristale (etapa 4): se calculează pe server ---------- */
 function weekHTML(W){const row=(t,x)=>x.target?`<span>${t}: <b>${x.done} din ${x.target}</b>${x.done>=x.target?' ✓':''}</span>`:'';
   const e=W.engleza,eTxt=!e.target?'':e.ready?row('Engleză',e):`<span>Engleză: <b>${e.done?'testul e gata ✓':'testul de plasare'}</b></span>`;
@@ -481,6 +514,18 @@ function islandSectionDone(n,i){
   const pr=partsOf(n)[i], saved=S.m[n.key]&&S.m[n.key].p&&S.m[n.key].p[i];
   if(!saved)return false;
   const copy=JSON.parse(JSON.stringify(saved));copy.parts=copy.parts||{};return probResolved(pr,copy)
+}
+function englishSectionAccess(n){
+  const done=partsOf(n).map((_,i)=>islandSectionDone(n,i));
+  const next=done.indexOf(false);
+  const started=i=>{
+    const p=S.m[n.key]?.p?.[i];
+    return !!(p&&(p.h||p.ai||p.sol||p.solAid||p.plays||Object.keys(p.solU||{}).length||
+      Object.values(p.parts||{}).some(x=>x&&(x.ok||x.gave||x.tries||x.plays||x.sub||x.partner||x.pend!=null||
+        (typeof x.draft==='string'&&x.draft.trim())||(x.val!=null&&x.val!==''))))||
+      Object.keys(RECS).some(id=>id.startsWith(n.key+':'+i+':')));
+  };
+  return {done,next,open:i=>Number.isInteger(i)&&i>=0&&i<done.length&&(next<0||i<=next||done[i]||started(i))};
 }
 function islandCount(n){return partsOf(n).reduce((sum,_,i)=>sum+Number(islandSectionDone(n,i)),0)}
 
@@ -532,7 +577,7 @@ function campaignArt(regions){
   <path d="M172 287l26-5 17 3-11 5h-21z" fill="#d9ab76"/><path d="M194 285v-19l13 15z" fill="#f3deb6"/><path d="M168 294q23 3 46-2" stroke="#bce3d6" fill="none" class="campaign-wake"/>
   </svg>`
 }
-function campaignAvatar(){return `<div class="campaign-avatar" aria-hidden="true"><svg viewBox="0 0 46 54"><ellipse cx="22" cy="48" rx="14" ry="3" fill="#163340" opacity=".65"/><g class="atlas-scout" stroke="#18283b" stroke-width="2"><path d="M17 37v11h6l3-11m4 0 2 10h6l-2-12" fill="#d2a266"/><path d="M14 37l4-16h16l5 16-14 5z" fill="#78c6ad"/><path d="M17 26l-8 1v10h7" fill="#bd7652"/><circle cx="26" cy="17" r="9" fill="#f1bc8e"/><path d="M15 16l2-9q8-10 18 0l1 7 5 4-25 1-5-3z" fill="#be854e"/><circle cx="39" cy="31" r="5" fill="#ffe292"/></g></svg></div>`}
+function campaignAvatar(){return `<div class="campaign-avatar" aria-hidden="true"><svg viewBox="0 0 46 54"><ellipse cx="22" cy="48" rx="14" ry="3" fill="#163340" opacity=".65"/><g class="atlas-scout" stroke="#18283b" stroke-width="2"><path d="M17 37v11h6l3-11m4 0 2 10h6l-2-12" fill="#d2a266"/><path d="M14 37l4-16h16l5 16-14 5z" fill="#78c6ad"/><path d="M17 26l-8 1v10h7" fill="#bd7652"/><path d="M18 16h18v7q-2 5-9 5t-9-5z" fill="#f1bc8e"/><path d="M15 16l2-9q8-10 18 0l1 7 5 4-25 1-5-3z" fill="#17283c"/><path d="m17 12 19-1 1 4-22 1" stroke="none" fill="#6486f1"/><circle cx="39" cy="31" r="5" fill="#ffe292"/></g></svg></div>`}
 function bindMapNavigation(){
   $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-islands]').forEach(b=>b.onclick=()=>{islandsSet(b.dataset.islands==='on');renderMap();window.scrollTo(0,0)});
@@ -571,10 +616,11 @@ function campaignLandscape(i){
 }
 function campaignRegion(n){return atlasRegions(-1).find(g=>g.missions.some(e=>e.n.key===n.key))}
 function islandTrail(n){
-  const pr=partsOf(n),m=S.m[n.key]||{},done=pr.map((_,i)=>islandSectionDone(n,i)),next=done.indexOf(false),sector=campaignRegion(n),cleared=done.filter(Boolean).length;
+  const pr=partsOf(n),m=S.m[n.key]||{},{done,next,open}=englishSectionAccess(n),sector=campaignRegion(n),cleared=done.filter(Boolean).length;
   return `<section class="i-card" id="islandTrail"><span class="i-kick">${sector?escT(sector.name)+' · ':''}Traseul misiunii</span><h2>${cleared} din ${pr.length} secțiuni parcurse</h2><div class="atlas-meter" role="progressbar" aria-label="Secțiuni parcurse" aria-valuenow="${cleared}" aria-valuemax="${pr.length||1}" aria-valuemin="0"><span style="width:${pr.length?cleared*100/pr.length:0}%"></span></div>
   ${next>=0?`<button type="button" class="i-hot i-wide" data-island-section="${next+1}">Continuă cu secțiunea ${next+1}</button>`:''}
-  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop ${i===next?'atlas-current':''}" type="button" data-island-section="${i+1}" ${done[i]?'data-cleared':''} ${i===next?'data-current aria-current="step"':''}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':'De parcurs'}</small></span><span aria-hidden="true">›</span></button></li>`).join('')}</ol>
+  ${pr.some((_,i)=>!open(i))?'<p class="note">Probele se deschid în ordine.</p>':''}
+  <ol class="i-list i-trail">${pr.map((q,i)=>`<li><button class="i-stop ${i===next?'atlas-current':''}" type="button" data-island-section="${i+1}" ${done[i]?'data-cleared':''} ${i===next?'data-current aria-current="step"':''} ${open(i)?'':'disabled data-locked'}><span class="i-index" aria-hidden="true">${done[i]?'✓':i+1}</span><span><b>${escT(q.title||'Secțiunea '+(i+1))}</b><small class="i-sub">${done[i]?'Parcursă':i===next?'Continuă aici':open(i)?'Începută anterior':'Blocată'}</small></span><span aria-hidden="true">${open(i)?'›':'🔒'}</span></button></li>`).join('')}</ol>
   <details class="i-details"><summary>Stelele misiunii</summary><p>${m.gold||0} aurii · ${m.silver||0} argintii</p></details></section>`
 }
 let campaignSectionView=null;
@@ -585,9 +631,10 @@ function campaignSectionNotice(n,section){
   return done?'<div class="campaign-clear" role="status" '+(completedNow?'data-new':'')+'>⚑ Secțiune parcursă</div>':'';
 }
 function islandSectionNav(n,section,count){
+  const {open}=englishSectionAccess(n);
   return `<div class="i-card i-pager" id="islandProbe"><div><span class="i-kick">Misiunea ${n.nr}</span><b>Secțiunea ${section+1} din ${count}</b></div><div class="island-actions">
-  ${section>0?`<button type="button" class="i-ghost" data-island-section="${section}">← Anterioară</button>`:''}
-  ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}">Următoarea →</button>`:''}</div><div class="probe-meter" aria-hidden="true">${partsOf(n).map((_,i)=>`<i ${i===section?'data-here':''} ${islandSectionDone(n,i)?'data-cleared':''}></i>`).join('')}</div></div>`
+  ${section>0&&open(section-1)?`<button type="button" class="i-ghost" data-island-section="${section}">← Anterioară</button>`:''}
+  ${section+1<count?`<button type="button" class="i-ghost" data-island-section="${section+2}" ${open(section+1)?'':'disabled data-locked'}>${open(section+1)?'Următoarea →':'🔒 Următoarea'}</button>`:''}</div><div class="probe-meter" aria-hidden="true">${partsOf(n).map((_,i)=>`<i ${i===section?'data-here':''} ${islandSectionDone(n,i)?'data-cleared':''}></i>`).join('')}</div></div>`
 }
 
 function renderMap(){syncAtlasTheme();curKey=null;stopTick();if(!EN)TRACK='mate';const inT=n=>TRACK==='en'?!!n.en:!n.en;
@@ -626,24 +673,32 @@ const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60)
 /* ---------- misiune ---------- */
 function renderMission(key){const i=NODES.findIndex(n=>n.key===key);if(i<0||!(unlocked(i)||parentMode)){location.hash='harta';return}
   curKey=key;const n=NODES[i],m=ms(key),d=nodeData(n),boss=n.type==='boss',limit=boss?10800:3600;
-  const island=n.en&&islandsOn&&!parentMode, parsed=island&&parseIsland(),candidate=parsed&&parsed.key===key?parsed.section:null;
-  const section=Number.isInteger(candidate)&&candidate>=0&&candidate<d.probs.length?candidate:null;
+  const childEnglish=n.en&&!parentMode, island=childEnglish&&islandsOn, parsed=childEnglish&&parseIsland(),candidate=parsed&&parsed.key===key?parsed.section:null;
+  const allowed=childEnglish?englishSectionAccess(n):null;
+  if(Number.isInteger(candidate)&&!allowed.open(candidate)){
+    history.replaceState(history.state,'','#'+key);route();return;
+  }
+  const section=Number.isInteger(candidate)?candidate:null;
+  const sequenceView=island||section!==null;
   const region=island?campaignRegion(n):null;
-  let h=`${island?'<div class="island-ui">':''}<div class="mhead${island?' campaign-banner':''}">${island?campaignLandscape(region?.index):''}<button class="back" data-back>${island&&section!==null?'← Traseu':'← Harta'}</button>
+  let h=`${island?'<div class="island-ui">':''}<div class="mhead${island?' campaign-banner':''}">${island?campaignLandscape(region?.index):''}<button class="back" data-back>${section!==null?'← Traseu':'← Harta'}</button>
    <small>${island&&region?escT(region.name)+' · Misiunea '+n.nr:n.en?'Engleză · Misiunea '+n.nr:boss?'Stație de control':'Planeta '+escT(C.planets[n.pl].name)+' · Misiunea '+n.nr}</small>
    <h2>${escT(boss?d.titlu:d.tema)}</h2>${boss?`<p class="note">${escT(d.sub)}</p>`:''}</div>
    <div class="tbar"><span class="pill timer">Timp <span id="tm">${fmt(m.t||0)}</span></span><span class="goal"><i id="goal" style="width:${Math.min(100,(m.t||0)/limit*100)}%"></i></span><span class="note">${boss?'3 ore':'60 min'}</span></div>`;
   if(boss){h+=`<div class="card"><h3>Cum se joacă stația</h3><p class="note">Este o simulare de concurs: ${d.link?'deschide subiectul oficial și lucrează':'lucrează'} pe foaie 3 ore, fără ajutor. Abia apoi introdu răspunsurile mai jos. Indiciile există, dar la concurs nu le vei avea — folosește-le doar după ce ai încercat.</p>
      ${d.link?`<p><a href="${d.link}" target="_blank" rel="noopener">Deschide subiectul oficial (PDF)</a></p>`:''}</div>`}
-  else if(n.en&&d.test&&d.intro&&(!island||section===null))h+=`<div class="card"><p style="margin:0">⏱️ ${d.intro}</p></div>`;
+  else if(n.en&&d.test&&d.intro&&section===null)h+=`<div class="card"><p style="margin:0">⏱️ ${d.intro}</p></div>`;
   else if(!n.en&&n.type!=='grid')h+=`<p class="note">Scrie rezolvarea pe foaie, apoi introdu aici răspunsurile. Fiecare indiciu scade o stea, iar stelele probei devin argintii. După indiciul 3, sau dacă te uiți la soluție înainte să rezolvi, primești o problemă geamănă pe care trebuie s-o rezolvi singur. Misiunile fără niciun ajutor primesc medalia SOLO. La întrebările cu variante gândește înainte să apeși: a doua încercare aduce jumătate, a treia nimic. Probleme în plus: ${escT(d.sursa)}.</p><div class="steps">Ca la concurs: pe foaie scrii toți pașii, nu doar rezultatul. Și o rezolvare parțială primește puncte, iar un rezultat scris fără pași poate pierde puncte, chiar dacă e corect. Pașii te feresc și de greșelile de neatenție.</div>`;
-  if(!island||section===null)campaignSectionView=null;
-  if(island){if(section===null){h+=islandTrail(n)}else{h+=islandSectionNav(n,section,d.probs.length)+campaignSectionNotice(n,section)+probHTML(n,d.probs[section],section,m,boss)}}
-  else if(n.type==='grid')h+=gridHTML(n,m);else d.probs.forEach((pr,pi)=>h+=probHTML(n,pr,pi,m,boss));
+  if(!sequenceView||section===null)campaignSectionView=null;
+  if(sequenceView){if(section===null){h+=islandTrail(n)}else{h+=islandSectionNav(n,section,d.probs.length)+campaignSectionNotice(n,section)+probHTML(n,d.probs[section],section,m,boss)}}
+  else if(n.type==='grid')h+=gridHTML(n,m);else{
+    d.probs.forEach((pr,pi)=>{if(!allowed||allowed.open(pi))h+=probHTML(n,pr,pi,m,boss)});
+    if(allowed){const locked=d.probs.filter((_,pi)=>!allowed.open(pi)).length;if(locked)h+='<p class="note classic-lock">🔒 '+locked+' '+(locked===1?'probă blocată':'probe blocate')+' · Se deschid în ordine.</p>'}
+  }
   h+=`<p class="sync" id="sync"></p>${island?'</div>':''}`;$('#app').innerHTML=h;math($('#app'));bindMission(n);
-  if(island){
+  if(sequenceView){
     $('[data-back]').onclick=()=>tryQuickNav(()=>{location.hash=section===null?'harta':key});
-    $$('[data-island-section]').forEach(b=>b.onclick=()=>tryQuickNav(()=>{location.hash=key+'/proba/'+b.dataset.islandSection}));
+    $$('[data-island-section]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.islandSection)-1;if(englishSectionAccess(n).open(i))tryQuickNav(()=>{location.hash=key+'/proba/'+(i+1)})});
   }
   if(!parentMode)startTick(key,limit);window.scrollTo(0,0)}
 
@@ -1311,7 +1366,7 @@ function showQuickNav(){
   const map=!hash||hash==='#harta';
   quickNav.toggleAttribute('data-map',map);
   syncScrollControls();
-  $('#olimpBack').textContent=islandsOn&&!parentMode&&parseIsland()?.section!=null?'← Traseu':'← Înapoi';
+  $('#olimpBack').textContent=!parentMode&&parseIsland()?.section!=null?'← Traseu':'← Înapoi';
 }
 function restoreQuickScroll(result,hash,epoch,y){if(y===undefined)return;Promise.resolve(result).then(()=>requestAnimationFrame(()=>{
     if(stillOn(epoch,hash))window.scrollTo(0,y)})).catch(()=>{})}
@@ -1321,8 +1376,8 @@ function tryQuickNav(go){
   go()
 }
 $('#olimpBack').onclick=()=>tryQuickNav(()=>{
-  const en=islandsOn&&!parentMode&&parseIsland();
-  if(en){location.hash=en.section===null?'harta':en.key;return}
+  const en=!parentMode&&parseIsland();
+  if(en&&(islandsOn||en.section!==null)){location.hash=en.section===null?'harta':en.key;return}
   const state=history.state&&history.state.olimpUI;
   if(state&&state.canBack)history.back();else location.hash='harta'
 });
@@ -1354,6 +1409,7 @@ function renderGrammar(){curKey=null;if(tick){clearInterval(tick);tick=null}cons
   $('#vq').oninput=e=>{const q=e.target.value.trim().toLowerCase();$$('.vtab tr[data-v]').forEach(r=>r.style.display=!q||r.dataset.v.includes(q)?'':'none')};window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 $('#cryBtn').onclick=showCry;
+$('#who').onclick=showExplorerProfile;
 $('#btnParent').onclick=parentGate;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){cache();return}if(dirty&&!writing){flush();return}
   if(location.hash==='#parinte'){refreshParent();return}

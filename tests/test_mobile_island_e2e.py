@@ -59,6 +59,11 @@ async def main():
             await page.locator("#islandMap [data-go=e1]").first.click()
             await page.locator("#islandTrail").wait_for()
             assert await page.locator("#islandTrail li").count()==11
+            assert await page.locator("#islandTrail li button[disabled]").count()>=9
+            assert await page.locator("#islandTrail li button[data-island-section='2']").is_disabled()
+            await page.evaluate("location.hash='e1/proba/2'")
+            await page.wait_for_url("**/#e1")
+            assert await page.locator("#pr1").count()==0
             assert await page.get_by_role("progressbar",name="Secțiuni parcurse").get_attribute("aria-valuemax")=="11"
             assert await page.locator(".campaign-banner .campaign-lantern").evaluate("(el)=>getComputedStyle(el).animationName")=="camp-lantern"
             await page.emulate_media(reduced_motion="reduce")
@@ -100,15 +105,22 @@ async def main():
             await page.wait_for_timeout(1750)
             await page.reload()
             await page.locator("#pr0").wait_for()
-            await page.locator('#islandProbe [data-island-section="2"]').click()
-            await page.locator("#pr1").wait_for()
-            assert await page.locator("#pr0").count()==0
-            await page.go_back()
+            assert await page.locator('#islandProbe [data-island-section="2"]').is_disabled()
+            await page.evaluate("location.hash='e1/proba/99'")
+            await page.wait_for_url("**/#e1")
+            await page.locator("#islandTrail").wait_for()
+            await page.locator("#islandTrail li [data-island-section='1']").click()
             await page.locator("#pr0").wait_for()
             await page.locator("#olimpBack").click()
             await page.locator("#islandTrail").wait_for()
             en=(await (await c("english.json")).json())["missions"][0]
             wi,wj=next((x,y) for x,q in enumerate(en["probs"]) for y,t in enumerate(q["parts"]) if t["t"]=="write")
+            if width==320:
+                assert await page.locator(f"#islandTrail li [data-island-section='{wi+1}']").is_disabled()
+            await page.evaluate("""([wi,wj])=>{
+                pt(ps(ms('e1'),wi),wj).draft='Draft from the previous release.';
+                touch();renderMission('e1');
+            }""",[wi,wj])
             await page.locator(f"#islandTrail li [data-island-section='{wi+1}']").click()
             field=page.locator(f'[data-wdraft="{wi}:o:{wj}"]')
             assert not await page.locator(".campaign-tip").count()
@@ -137,6 +149,22 @@ async def main():
             await page.wait_for_selector("[data-islands=on]")
             assert await page.locator("#islandMap").count()==0
             assert not await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
+            assert not await page.locator("#starTot").is_visible()
+            assert await page.locator("#who use").get_attribute("href")=="#olimp-explorer-portrait"
+            assert "XP" not in await page.locator("#whoRank").inner_text()
+            await page.get_by_role("button",name="Profilul exploratorului").tap()
+            assert "stele" in await page.locator(".hud-statline").inner_text()
+            await page.locator("#profileClose").tap()
+            await page.get_by_role("button",name="Zona părintelui").tap()
+            await page.locator("#pw").wait_for()
+            await page.locator("#pwNo").tap()
+            await page.locator(".mis[data-go=e1]").click()
+            await page.locator("#pr0").wait_for()
+            assert await page.locator("#pr1").count()==0
+            assert await page.locator(".classic-lock").is_visible()
+            await page.evaluate("location.hash='e1/proba/2'")
+            await page.wait_for_url("**/#e1")
+            assert await page.locator("#pr1").count()==0
             assert (await (await c("api/crystals")).json())["balance"]==before
             assert not errors, errors[:4]
             await ctx.close()
@@ -156,6 +184,12 @@ async def main():
             await page.locator(f"#p0o_{j} .fb.ok").wait_for()
         await page.locator(".campaign-clear[data-new]").wait_for()
         assert await page.locator(".probe-meter i[data-here][data-cleared]").count()==1
+        await page.locator('#islandProbe [data-island-section="2"]').click()
+        await page.locator("#pr1").wait_for()
+        assert await page.locator("#pr0").count()==0
+        assert await page.locator('#islandProbe [data-island-section="3"]').is_disabled()
+        await page.locator('#islandProbe [data-island-section="1"]').click()
+        await page.locator(".campaign-clear").wait_for()
         await page.emulate_media(reduced_motion="reduce")
         assert await page.locator(".campaign-clear").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
         await page.reload()
