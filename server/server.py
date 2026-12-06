@@ -1631,7 +1631,10 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in (extra or {}).items():
+        extra = dict(extra or {})
+        if self.path.split("?", 1)[0].startswith("/api/"):
+            extra["Cache-Control"] = "no-store"
+        for k, v in extra.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":

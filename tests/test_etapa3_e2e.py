@@ -35,7 +35,7 @@ async def main():
         pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
         async def close_toast():
             if await pg.locator('#tOk').count(): await pg.click('#tOk')
-        await pg.goto(URL + '#f1'); await pg.wait_for_timeout(900)
+        await pg.goto(URL + '#f1/proba/1'); await pg.wait_for_timeout(900)
         txt = await pg.text_content('#p0o_2')
         ok('cu toți pașii' in txt and 'Pasul de control' in txt, 'demonstrația cere pașii pe foaie și pasul de control')
         ok('Ca la concurs' in (await pg.text_content('#app')), 'mesajul despre pași apare la începutul misiunii')

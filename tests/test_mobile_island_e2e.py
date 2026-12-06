@@ -14,12 +14,12 @@ async def main():
             page.on("pageerror",lambda e: errors.append(str(e)))
             setup=await page.request.post(BASE+"api/setup",data={"password":"fixture-password","name":"Fixture"})
             assert setup.status in (200,409)
+            await page.add_init_script("localStorage.setItem('olimp-islands-v1','0');localStorage.setItem('olimp-math-space-v1','0')")
             await page.goto(BASE+"#harta")
+            await page.locator("#orbitMap").wait_for()
             await page.locator("[data-track=en]").click()
-            assert await page.locator("#islandMap").count()==0
             c=lambda path: page.request.get(BASE+path)
             before=(await (await c("api/crystals")).json())["balance"]
-            await page.locator("[data-islands=on]").click()
             await page.locator("#islandMap").wait_for()
             assert await page.locator(".atlas-region").count()==4
             assert await page.locator(".atlas-region[data-region-status=current]").count()==1
@@ -154,11 +154,9 @@ async def main():
             assert await page.locator("#modalRoot [data-profile-route=caiet]").is_visible()
             if os.environ.get("OLIMP_SHOTS") and width==390:
                 await page.screenshot(path=os.environ["OLIMP_SHOTS"]+"/profil-explorator.png",animations="disabled")
-            await page.locator("#profileView summary").tap()
-            await page.locator("[data-islands=off]").click()
-            await page.wait_for_selector("[data-islands=on]")
-            assert await page.locator("#islandMap").count()==0
-            assert not await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
+            assert await page.locator("#profileView").count()==0
+            await page.locator("#profileClose").tap()
+            assert await page.evaluate("document.documentElement.hasAttribute('data-atlas')")
             assert not await page.locator("#starTot").is_visible()
             assert await page.locator("#who use").get_attribute("href")=="#olimp-explorer-portrait"
             assert "XP" not in await page.locator("#whoRank").inner_text()
@@ -168,10 +166,9 @@ async def main():
             await page.get_by_role("button",name="Zona părintelui").tap()
             await page.locator("#pw").wait_for()
             await page.locator("#pwNo").tap()
-            await page.locator(".mis[data-go=e1]").click()
-            await page.locator("#pr0").wait_for()
+            await page.locator("#islandMap [data-map-focus][data-go=e1]").first.click()
+            await page.locator("#islandTrail").wait_for()
             assert await page.locator("#pr1").count()==0
-            assert await page.locator(".classic-lock").is_visible()
             await page.evaluate("location.hash='e1/proba/2'")
             await page.wait_for_url("**/#e1")
             assert await page.locator("#pr1").count()==0
@@ -181,7 +178,6 @@ async def main():
         page=await browser.new_page(viewport={"width":390,"height":740},is_mobile=True,has_touch=True)
         await page.goto(BASE+"#harta")
         await page.locator("[data-track=en]").click()
-        await page.locator("[data-islands=on]").click()
         await page.locator("#atlas-zone-0 [data-map-focus][data-go=e1]").click()
         await page.locator("#islandTrail li [data-island-section='1']").click()
         answers=json.loads((Path(__file__).resolve().parents[1]/"server/english_answers.json").read_text())["e1"]["probs"][0]["parts"]

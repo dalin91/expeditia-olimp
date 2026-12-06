@@ -33,7 +33,7 @@ async def main():
             if await pg.locator('#cOk').count(): await pg.click('#cOk')
         async def close_toast():
             if await pg.locator('#tOk').count(): await pg.click('#tOk')
-        await pg.goto(URL + '#f1'); await pg.wait_for_timeout(900)
+        await pg.goto(URL + '#f1/proba/1'); await pg.wait_for_timeout(900)
         # 1) verificare pe server, aceleași mesaje
         await pg.fill('#in_p0o_0', '5'); await pg.click('[data-chk="0:o:0"]'); await pg.wait_for_timeout(500)
         ok(await fb(pg, '#fb_p0o_0') == 'Nu încă. Mai verifică o dată calculul.', 'răspuns greșit → mesajul vechi')
@@ -63,6 +63,8 @@ async def main():
         await pg.fill('#in_p0t_1', '10'); await pg.click('[data-chk="0:t:1"]'); await pg.wait_for_timeout(900)
         ok('Ai rezolvat-o singur' in (await pg.text_content('#pr0 .twin')), 'geamăna rezolvată → stelele se recuperează')
         # 4) offline: răspunsul se păstrează și se verifică singur la revenire
+        await pg.locator('#islandProbe [data-math-section="2"],#mathProbe [data-math-section="2"]').click()
+        await pg.locator("#pr1").wait_for()
         await ctx.set_offline(True)
         await pg.fill('#in_p1o_0', '1584'); await pg.click('[data-chk="1:o:0"]'); await pg.wait_for_timeout(700)
         ok('păstrat' in (await pg.text_content('#p1o_0')), 'offline: răspunsul e păstrat, cu mesaj')

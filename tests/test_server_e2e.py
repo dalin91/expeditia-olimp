@@ -20,13 +20,13 @@ async def main():
         # 2) child phone plays mission 1 partially
         ph=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True)
         cp=await mk(ph); await cp.goto(URL); await cp.wait_for_timeout(800)
-        await cp.evaluate("location.hash='f1'"); await cp.wait_for_timeout(400)
+        await cp.evaluate("location.hash='f1/proba/1'"); await cp.wait_for_timeout(400)
         await cp.fill('#in_p0o_0','4'); await cp.evaluate("document.querySelector('[data-chk=\"0:o:0\"]').click()"); await cp.wait_for_timeout(1800)
         await cp.screenshot(path=OUT+'/s_child.png')
         await ph.close()
         # 3) child "closes browser": brand new context -> progress must come from server
         ph2=await b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True)
-        cp2=await mk(ph2); await cp2.goto(URL+'#f1'); await cp2.wait_for_timeout(900)
+        cp2=await mk(ph2); await cp2.goto(URL+'#f1/proba/1'); await cp2.wait_for_timeout(900)
         ok_text=await cp2.evaluate("(document.querySelector('#p0o_0 .fb.ok')||{}).textContent||''")
         print('progress after reopen on new browser:', repr(ok_text.strip()))
         # 4) parent login on laptop (new context), see report

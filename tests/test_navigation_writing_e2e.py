@@ -26,8 +26,9 @@ async def main():
         await page.goto(BASE+"#harta")
         assert await page.locator("#olimpNav").is_hidden()
         await page.locator("[data-track=en]").click()
-        await page.locator(f"[data-go=e{mid}]").first.click()
+        await page.locator(f"[data-map-focus][data-go=e{mid}]").first.click()
         await page.wait_for_url(f"**/#e{mid}")
+        await page.locator(f"#islandTrail li [data-island-section='{int(write[1])+1}']").click()
         field=page.locator(f'[data-wdraft="{write[0]}"]')
         assert await field.input_value()==draft
         coach=field.locator("..").locator(".wcoach")
@@ -41,8 +42,8 @@ async def main():
         box=await page.locator("#olimpBack").bounding_box()
         assert box and 0<=box["y"]<150
         await page.locator("#olimpBack").click()
-        await page.wait_for_url("**/#harta")
-        await page.locator(f"[data-go=e{mid}]").first.click()
+        await page.wait_for_url(f"**/#e{mid}")
+        await page.locator(f"#islandTrail li [data-island-section='{int(write[1])+1}']").click()
         assert await field.input_value()==updated
         assert await score()==before
         await page.locator("#olimpHome").click()

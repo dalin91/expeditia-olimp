@@ -20,9 +20,8 @@ async def main():
                 token=(await setup.json())["token"]
             await page.goto(BASE+"#harta")
             await page.locator("[data-track=mate]").first.click()
-            assert await page.locator("#orbitMap").count()==0
+            assert await page.locator("#orbitMap").count()==1
             before=(await (await page.request.get(BASE+"api/crystals")).json())["balance"]
-            await page.locator("[data-math-ui=on]").tap()
             await page.locator("#orbitMap").wait_for()
             get_theme=lambda: page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
             assert await get_theme()=="#221622"
@@ -76,7 +75,7 @@ async def main():
             await page.locator("#olimpHome").tap()
             await page.locator("#orbitMap").wait_for()
             await page.locator("[data-track=en]").tap()
-            await page.locator("[data-islands=on]").tap()
+            await page.locator("#islandMap").wait_for()
             assert await get_theme()=="#101a28"
             await page.locator("#islandMap [data-track=mate]").tap()
             await page.locator("#orbitMap").wait_for()
@@ -88,16 +87,14 @@ async def main():
             await page.locator("#olimpBack").tap()
             await page.locator("#orbitMap").wait_for()
             await page.locator("#who").tap()
-            await page.locator("#profileView summary").tap()
-            await page.locator("[data-math-ui=off]").tap()
-            await page.locator("[data-math-ui=on]").wait_for()
-            await page.locator(".mis[data-go=f1]").tap()
-            assert await page.locator('[id^="pr"].card').count()==3
+            assert await page.locator("#profileView").count()==0
+            await page.locator("#profileClose").tap()
+            await page.locator("#orbitMissions [data-map-focus][data-go=f1]").tap()
+            assert await page.locator('[id^="pr"].card').count()==0
             assert (await (await page.request.get(BASE+"api/crystals")).json())["balance"]==before
             assert not errors,errors[:4]
             await page.close()
         page=await browser.new_page(viewport={"width":390,"height":740},is_mobile=True,has_touch=True)
-        await page.add_init_script("localStorage.setItem('olimp-math-space-v1','1')")
         await page.goto(BASE+"#f1/proba/1")
         await page.locator("#pr0").wait_for()
         await page.locator("#in_p0o_0").fill("4")
