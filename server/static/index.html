@@ -372,6 +372,17 @@ table.rep{width:100%;border-collapse:collapse;font-size:14px}table.rep th,table.
 :root[data-math-space] .atlas-meter{background:#2b1d2c}.mathdeck .atlas-meter span,.mathtrail .atlas-meter span{background:linear-gradient(90deg,#c8836b,#ffd8a9)}
 .campaign-map-space{border-color:var(--harbor-edge);background:var(--harbor-deep)}
 .campaign-sat{width:24px;height:20px;display:block}
+.campaign-orbital{margin-top:12px;padding-top:10px;border-top:1px solid var(--i-line)}
+.campaign-orbital .i-kick{display:block;color:var(--acc2);margin-bottom:6px}
+.campaign-orbital-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.campaign-orbital .campaign-orbital-card{grid-template-columns:1fr;align-content:start;justify-items:start;gap:3px;padding:8px;min-height:44px;background:linear-gradient(140deg,#4a3b54,#302838);border-color:#9c80a7}
+.campaign-orbital .campaign-orbital-card[data-orbital="boss"]{background:linear-gradient(140deg,#60404b,#3e2b3c);border-color:#c08379}
+.campaign-orbital-card .campaign-sat{width:53px;height:40px}
+.campaign-orbital-card .campaign-orbital-type{display:block;color:#ffcf9f;font-size:.73rem;font-weight:800}
+.campaign-orbital-card b{display:block;overflow-wrap:anywhere;line-height:1.2}
+.campaign-orbital-card[data-locked] .campaign-sat{filter:saturate(.6)}
+@media(max-width:345px){.campaign-orbital-grid{grid-template-columns:1fr}.campaign-orbital .campaign-orbital-card{grid-template-columns:46px minmax(0,1fr)}.campaign-orbital-card .campaign-sat{width:42px}}
+
 .orbit-map{position:relative;isolation:isolate;overflow:hidden;border:1px solid #bc826e;border-radius:20px;aspect-ratio:380/305;background:#302138;margin:8px 0 10px}
 .orbit-map svg.orbit-art{position:absolute;inset:0;width:100%;height:100%}
 .orbit-map .campaign-sky h1{color:#ffdbad}.orbit-map .campaign-sky .i-kick{color:#fbd7cb}
@@ -834,6 +845,10 @@ function campaignArt(regions){
   </svg>`
 }
 function campaignAvatar(){return `<div class="campaign-avatar" aria-hidden="true"><svg viewBox="0 0 46 54"><ellipse cx="22" cy="48" rx="14" ry="3" fill="#163340" opacity=".65"/><g class="atlas-scout" stroke="#18283b" stroke-width="2"><path d="M17 37v11h6l3-11m4 0 2 10h6l-2-12" fill="#d2a266"/><path d="M14 37l4-16h16l5 16-14 5z" fill="#78c6ad"/><path d="M17 26l-8 1v10h7" fill="#bd7652"/><path d="M18 16h18v7q-2 5-9 5t-9-5z" fill="#f1bc8e"/><path d="M15 16l2-9q8-10 18 0l1 7 5 4-25 1-5-3z" fill="#17283c"/><path d="m17 12 19-1 1 4-22 1" stroke="none" fill="#6486f1"/><circle cx="39" cy="31" r="5" fill="#ffe292"/></g></svg></div>`}
+
+function mathSpaceAvatar(){
+  return `<div class="campaign-avatar campaign-avatar-space" aria-hidden="true"><svg viewBox="0 0 46 54"><ellipse cx="22" cy="48" rx="14" ry="3" fill="#382436" opacity=".8"/><g class="atlas-scout" stroke="#37293e" stroke-width="1.8" stroke-linejoin="round"><path fill="#b87964" d="M11 24H6v14h9V25z"/><path fill="#e1a47d" d="m16 36-2 11 8 1 4-10m1 0 3 10 8-1-3-12"/><path fill="#f3dcc3" d="M15 25h19l4 14-12 3-13-3z"/><path fill="#ad6b63" d="M20 33h12v5H20z"/><path fill="#ffca86" d="M23 34h4v2h-4z" stroke="none"/><circle cx="25" cy="18" r="13" fill="#ead0b8"/><path d="M15 19q0-9 10-10 10 0 11 10l-2 7H17z" fill="#a5c4c9"/><path fill="#f1bc8e" d="M19 18h13v6q-7 6-13 0z"/><path d="m18 18 2-5 12 0 2 4z" fill="#314b68"/><path d="M21 15h11" stroke="#7ea2ed" stroke-width="1.5"/><path d="M18 10q5-4 12-2" stroke="#fff1d2" fill="none" stroke-linecap="round"/><circle cx="37" cy="21" r="2" fill="#ffcb82"/><path d="M40 11v9" fill="none"/><circle cx="40" cy="9" r="2" fill="#ffca86"/></g></svg></div>`
+}
 function bindMapNavigation(){
   $$('[data-track]').forEach(b=>b.onclick=()=>{TRACK=b.dataset.track;try{localStorage.setItem('olimp-track',TRACK)}catch(e){}renderMap();window.scrollTo(0,0)});
   $$('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='gramatica'){location.hash='gramatica';return}const i=NODES.findIndex(n=>n.key===b.dataset.go);if(i<0||(!unlocked(i)&&!parentMode)){toast('Termină întâi misiunea de dinainte.');return}location.hash=b.dataset.go})
@@ -882,9 +897,24 @@ function planetCampaignArt(regions){
   <path class="campaign-route" d="M73 247Q148 215 83 143Q176 121 242 195Q217 137 242 102" fill="none" stroke="#f7d3a5" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>
   </svg>`
 }
+
 function campaignSatelliteIcon(kind){
-  const shape=kind==='grid'?'<path d="M14 11h20v18H14zM21 11v18m6-18v18m-13-12h20m-20 6h20"/>':kind==='boss'?'<path d="M15 29V13h18v16zm4-16V8h10v5m-8 16v5m6-5v5"/><path d="M24 18l3 3-3 3-3-3z"/>':'<path d="M16 14l8-5 8 5v13l-8 5-8-5z"/><circle cx="24" cy="20" r="4"/>';
-  return `<svg viewBox="0 0 48 40" class="campaign-sat" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 15h11v12H3zm31 0h11v12H34zM3 21h11m20 0h11"/>${shape}</g></svg>`
+  const grid=kind==='grid',station=kind==='boss';
+  const craft=grid?
+  '<g stroke="#463657" stroke-width="1.8"><path fill="#8fb9d8" d="M2 14h13v12H2zm31 0h13v12H33z"/><path d="M7 14v12m33-12v12M2 20h13m18 0h13" fill="none"/><path fill="#f5c780" d="m19 11 10 0 5 9-5 9H19l-5-9z"/><path d="M21 16h6v8h-6zM24 16v8m-3-4h6" fill="none"/><path d="M24 11V7" fill="none"/><circle cx="24" cy="6" r="2" fill="#f3e5a9"/></g>':
+  station?
+  '<g stroke="#563341" stroke-width="1.8"><path d="M9 10v19m30-19v19M9 20h30" fill="none" stroke-width="3"/><path fill="#d78c89" d="M3 9h12v9H3zm0 13h12v9H3zM33 9h12v9H33zm0 13h12v9H33z"/><path d="M3 13h12M3 27h12m18-14h12m-12 14h12" fill="none"/><path fill="#f6c38a" d="M20 9h8l4 5v12l-4 5h-8l-4-5V14z"/><circle cx="24" cy="19" r="4" fill="#9274a5"/><path d="M24 9V5m0 26v4" fill="none"/></g>':
+  '<path d="M16 14l8-5 8 5v13l-8 5-8-5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="20" r="4" fill="none" stroke="currentColor"/>';
+  return `<svg viewBox="0 0 48 40" class="campaign-sat" aria-hidden="true">${craft}</svg>`
+}
+function campaignOrbitalDeck(g,curI){
+  const special=g.missions.filter(({n})=>n.type==='grid'||n.type==='boss');
+  if(!special.length)return '';
+  return `<div class="campaign-orbital" aria-label="Destinații orbitale"><p class="i-kick">Destinații orbitale</p><div class="campaign-orbital-grid">${special.map(({n,i})=>{
+    const grid=n.type==='grid',title=grid?nodeData(n).tema:nodeData(n).titlu,ok=unlocked(i)||parentMode,done=isDone(n.key);
+    const state=done?'Parcursă':!ok?'Blocată':i===curI?'Continuă aici':'Disponibilă';
+    return `<button type="button" class="i-stop campaign-orbital-card" data-go="${n.key}" data-orbital="${n.type}" ${i===curI?'data-current aria-current="step"':''} ${ok?'':'disabled data-locked'}>${campaignSatelliteIcon(n.type)}<span><small class="campaign-orbital-type">${grid?'Satelit · fișă-grilă':'Stație orbitală · simulare'}</small><b>${escT(title)}</b><small class="i-sub">${done?'✓ ':!ok?'🔒 ':''}${state}</small></span></button>`
+  }).join('')}</div></div>`
 }
 function campaignMapRow(n,i,curI,math){
   const d=nodeData(n),open=unlocked(i)||parentMode,done=isDone(n.key),title=n.type==='boss'?d.titlu:d.tema;
@@ -900,11 +930,11 @@ function renderIslandMap(curI,math=false){
   const picked=regions[campaignPicked[track]]||first;
   const pinStyles=g=>{const [x,y]=atlasPins[g.index]||atlasPins[0];return `--left:${x/380*100}%;--top:${y/305*100}%`};
   const rows=regions.map(g=>`<section class="atlas-sector campaign-sector" aria-labelledby="atlas-title-${g.index}" id="atlas-zone-${g.index}" ${g===picked?'':'hidden'}><h3 id="atlas-title-${g.index}">${escT(g.name)}</h3><span class="i-sub">${atlasStatus(g)} · ${g.done}/${g.missions.length} misiuni</span>${math&&g.status==='locked'?'<p class="note">🔒 Termină misiunea anterioară ca să deblochezi planeta.</p>':campaignFocus(g.missions,curI)}<details class="map-other"><summary>${math?'Toți sateliții planetei':'Toate misiunile din ținut'}</summary><ol class="i-list">
-  ${g.missions.map(({n,i})=>campaignMapRow(n,i,curI,math)).join('')}</ol></details></section>`).join('');
+  ${g.missions.map(({n,i})=>campaignMapRow(n,i,curI,math)).join('')}</ol></details>${math?campaignOrbitalDeck(g,curI):''}</section>`).join('');
   const choices=regions.map(g=>`<button class="campaign-pin atlas-region" type="button" data-atlas-zone="${g.index}" data-region-status="${g.status}" aria-controls="atlas-zone-${g.index}" aria-pressed="${g===picked}" style="${pinStyles(g)}" aria-label="${escT(g.name)}: ${atlasStatus(g)}"><span class="pin-chip" aria-hidden="true">${g.status==='done'?'✓':g.status==='locked'?'🔒':g.index+1}</span><span class="pin-name">${escT(g.name)}</span></button>`).join('');
   $('#app').innerHTML=`<div class="island-ui" id="${math?'orbitMap':'islandMap'}">
   ${campaignTabs(track)}
-  <section class="campaign-map${math?' campaign-map-space':''}" aria-label="${math?'Alege o planetă':'Alege un ținut'}">${math?planetCampaignArt(regions):campaignArt(regions)}<div class="campaign-sky"><span class="i-kick">Campania Olimp</span><h1>${math?'Observatorul Matematicii':'Insula Engleză'}</h1></div>${campaignAvatar()}${choices}</section>
+  <section class="campaign-map${math?' campaign-map-space':''}" aria-label="${math?'Alege o planetă':'Alege un ținut'}">${math?planetCampaignArt(regions):campaignArt(regions)}<div class="campaign-sky"><span class="i-kick">Campania Olimp</span><h1>${math?'Observatorul Matematicii':'Insula Engleză'}</h1></div>${math?mathSpaceAvatar():campaignAvatar()}${choices}</section>
   <section class="i-card campaign-deck${math?' mathdeck':''}" aria-label="${math?'Atlasul planetelor':'Atlasul ținuturilor'}"><div class="atlas-hud"><b>${secured} din ${regions.length} ${area} cucerite</b></div><div class="atlas-meter" role="progressbar" aria-label="${math?'Planete cucerite':'Ținuturi cucerite'}" aria-valuemin="0" aria-valuemax="${regions.length||1}" aria-valuenow="${secured}"><span style="width:${regions.length?secured*100/regions.length:0}%"></span></div>
   ${rows}</section>
   <p class="sync" id="sync"></p></div>`;
