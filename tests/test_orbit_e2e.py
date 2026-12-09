@@ -34,7 +34,10 @@ async def main():
             avatar=await page.locator("#orbitMap .campaign-avatar").get_attribute("style")
             await page.locator("#orbitMap [data-atlas-zone='3']").tap()
             await page.locator("#orbitMap .campaign-sector:visible").get_by_text("Termină misiunea anterioară",exact=False).wait_for()
-            assert await page.locator("#orbitMap .campaign-avatar").get_attribute("style")==avatar
+            assert await page.locator("#orbitMap .campaign-avatar").get_attribute("style")!=avatar
+            assert await page.locator("#orbitMap .campaign-avatar").get_attribute("style")==await page.locator("#orbitMap [data-atlas-zone='3']").get_attribute("style")
+            assert await page.locator("#orbitMap [data-atlas-zone='3']").get_attribute("data-region-status")=="locked"
+            assert not await page.locator("#orbitMap .campaign-sector:visible [data-map-focus]").count()
             assert await page.locator("#orbitMap .campaign-orbital-card:visible").is_disabled()
             await page.locator("#orbitMap [data-atlas-zone='0']").tap()
             await page.locator("#orbitMap .campaign-sector:visible summary").tap()

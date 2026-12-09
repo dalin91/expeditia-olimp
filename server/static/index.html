@@ -942,7 +942,7 @@ function renderIslandMap(curI,math=false){
   avatar.setAttribute('style',pinStyles(first));
   const select=g=>{if(!g)return;
     campaignPicked[track]=g.index;
-    if(!math||g.status!=='locked')avatar.setAttribute('style',pinStyles(g));
+    avatar.setAttribute('style',pinStyles(g)); // Previzualizare, nu deblocare.
     $$('[data-atlas-zone]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.atlasZone)===g.index)));
     $$('.campaign-sector').forEach(el=>{el.hidden=el.id!=='atlas-zone-'+g.index});
   };
